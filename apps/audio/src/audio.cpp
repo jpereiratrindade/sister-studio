@@ -10,6 +10,7 @@
 #include <fstream>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 
 namespace sister_audio {
 namespace {
@@ -51,6 +52,61 @@ std::filesystem::path configured_soundfont() {
         }
     }
     return {};
+}
+
+bool trim_pcm_wav(const std::filesystem::path& path, double maximum_duration_seconds, std::string& error) {
+    constexpr std::uintmax_t header_size = 44;
+    constexpr std::uintmax_t bytes_per_frame = 4;
+    constexpr std::uintmax_t sample_rate = 44100;
+    if (maximum_duration_seconds <= 0.0) {
+        error = "duracao maxima invalida para o WAV SoundFont";
+        return false;
+    }
+    std::ifstream input(path, std::ios::binary);
+    std::array<char, header_size> header{};
+    input.read(header.data(), static_cast<std::streamsize>(header.size()));
+    if (!input || std::string_view(header.data(), 4) != "RIFF" ||
+        std::string_view(header.data() + 8, 4) != "WAVE" ||
+        std::string_view(header.data() + 36, 4) != "data") {
+        error = "FluidSynth produziu um WAV PCM inesperado";
+        return false;
+    }
+    input.close();
+
+    const auto maximum_frames = static_cast<std::uintmax_t>(
+        std::ceil(maximum_duration_seconds * static_cast<double>(sample_rate)));
+    const auto maximum_size = header_size + maximum_frames * bytes_per_frame;
+    std::error_code filesystem_error;
+    const auto current_size = std::filesystem::file_size(path, filesystem_error);
+    if (filesystem_error) {
+        error = "nao foi possivel medir o WAV SoundFont";
+        return false;
+    }
+    if (current_size <= maximum_size) {
+        return true;
+    }
+    std::filesystem::resize_file(path, maximum_size, filesystem_error);
+    if (filesystem_error) {
+        error = "nao foi possivel limitar a cauda do WAV SoundFont";
+        return false;
+    }
+
+    auto write_u32_at = [&](std::streamoff offset, std::uint32_t value) {
+        std::array<char, 4> bytes{};
+        for (int index = 0; index < 4; ++index) {
+            bytes[static_cast<std::size_t>(index)] = static_cast<char>((value >> (index * 8)) & 0xffU);
+        }
+        std::fstream stream(path, std::ios::binary | std::ios::in | std::ios::out);
+        stream.seekp(offset);
+        stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        return static_cast<bool>(stream);
+    };
+    const auto data_size = static_cast<std::uint32_t>(maximum_size - header_size);
+    if (!write_u32_at(4, static_cast<std::uint32_t>(maximum_size - 8)) || !write_u32_at(40, data_size)) {
+        error = "nao foi possivel atualizar o cabecalho do WAV SoundFont";
+        return false;
+    }
+    return true;
 }
 
 void append_u16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
@@ -216,7 +272,7 @@ std::string configured_soundfont_name() {
 }
 
 bool render_midi_soundfont(const std::filesystem::path& midi_path, const std::filesystem::path& wav_path,
-                           std::string& error) {
+                           double maximum_duration_seconds, std::string& error) {
     const auto executable = executable_path("SISTER_AUDIO_FLUIDSYNTH", "fluidsynth");
     const auto soundfont = configured_soundfont();
     if (executable.empty()) {
@@ -256,7 +312,7 @@ bool render_midi_soundfont(const std::filesystem::path& midi_path, const std::fi
         std::filesystem::remove(wav_path, ignored);
         return false;
     }
-    return true;
+    return trim_pcm_wav(wav_path, maximum_duration_seconds, error);
 }
 
 bool encode_ogg(const std::filesystem::path& wav_path, const std::filesystem::path& ogg_path, std::string& error) {

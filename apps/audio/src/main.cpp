@@ -29,7 +29,7 @@ bool has_argument(int argc, char** argv, const std::string& name) {
 }
 
 void usage() {
-    std::cout << "Sister-Studio 0.3.0-alpha.1 (audio engine)\n"
+    std::cout << "Sister-Studio 0.3.0-alpha.2 (audio engine)\n"
               << "  sister_audio serve [--host 127.0.0.1] [--port 8013] [--web web] [--generated generated]\n"
               << "  sister_audio generate [--preset ambient] [--bpm 90] [--duration 30]\n"
               << "                        [--seed 12345] [--renderer classic|soundfont]\n"
@@ -81,7 +81,9 @@ int main(int argc, char** argv) {
                                       : std::filesystem::path(wav_value);
                 if (request.renderer == "soundfont") {
                     std::string error;
-                    if (!sister_audio::render_midi_soundfont(output, wav_output, error)) {
+                    const double song_duration =
+                        static_cast<double>(song.bars * song.beats_per_bar * 60) / song.bpm;
+                    if (!sister_audio::render_midi_soundfont(output, wav_output, song_duration + 0.35, error)) {
                         throw std::runtime_error(error);
                     }
                 } else {

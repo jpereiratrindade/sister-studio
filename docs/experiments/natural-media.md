@@ -11,6 +11,11 @@ entrega o MIDI gerado ao FluidSynth, usando o banco indicado por
 `SISTER_AUDIO_SOUNDFONT`. A API só anuncia o perfil como disponível quando o
 executável e um arquivo `.sf2` ou `.sf3` válido existem.
 
+No Fedora Silverblue, `scripts/bootstrap_natural_audio.sh` cria o Toolbx
+`sister-studio-media`, instala somente os pacotes de runtime e copia o
+FluidR3 GM para `var/models/soundfonts/`. A imagem rpm-ostree e sua pilha Mesa
+não são alteradas.
+
 Modelos e bancos ficam em `var/models/`, não são enviados ao SisTer e não são
 incluídos no Git. Os metadados da geração registram o perfil e apenas o nome do
 banco, nunca seu caminho local.

@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.2] - 2026-07-23
+
+### Corrigido
+
+- preparação isolada do FluidSynth no Fedora Silverblue, evitando conflitos da
+  pilha Mesa no rpm-ostree;
+- remoção da longa cauda silenciosa produzida pelo render rápido do FluidSynth;
+- descoberta automática do FluidSynth e FluidR3 GM preparados pelo projeto.
+
 ## [0.3.0-alpha.1] - 2026-07-23
 
 ### Adicionado
@@ -47,6 +56,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.2]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
 [0.3.0-alpha.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.1...v0.3.0-alpha.1
 [0.2.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jpereiratrindade/sister-studio/compare/v0.1.0...v0.2.0

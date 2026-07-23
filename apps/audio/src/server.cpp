@@ -248,7 +248,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         const auto soundfont_available = soundfont_renderer_available();
         const auto soundfont_name = configured_soundfont_name();
         return response(200, "OK",
-                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.1","runtime":"C++20","formats":)" +
+                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.2","runtime":"C++20","formats":)" +
                             formats + R"(,"audio_renderers":[{"id":"classic","available":true},{"id":"soundfont","available":)" +
                             (soundfont_available ? "true" : "false") + R"(,"soundfont":)" +
                             (soundfont_name.empty() ? "null" : "\"" + soundfont_name + "\"") +
@@ -325,7 +325,9 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
             write_midi(midi_path, midi);
             if (generation_request.renderer == "soundfont") {
                 std::string render_error;
-                if (!render_midi_soundfont(midi_path, wav_path, render_error)) {
+                const double song_duration =
+                    static_cast<double>(song.bars * song.beats_per_bar * 60) / song.bpm;
+                if (!render_midi_soundfont(midi_path, wav_path, song_duration + 0.35, render_error)) {
                     std::error_code ignored;
                     std::filesystem::remove(midi_path, ignored);
                     throw std::runtime_error(render_error);

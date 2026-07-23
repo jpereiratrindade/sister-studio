@@ -5,7 +5,7 @@ web. O módulo Voz incorpora o Pocket-TTS para criação de perfil e síntese lo
 Com os mesmos parâmetros e a mesma seed, MIDI e WAV são idênticos. A exportação
 OGG usa FFmpeg/Vorbis para arquivos compactos.
 
-Na linha experimental `v0.3.0-alpha.1`, a interface também pode renderizar o
+Na linha experimental `v0.3.0-alpha.2`, a interface também pode renderizar o
 MIDI com FluidSynth e um banco SoundFont local. O sintetizador interno continua
 sendo o padrão e funciona sem dependências adicionais.
 
@@ -18,6 +18,20 @@ export SISTER_AUDIO_SOUNDFONT="$PWD/../../var/models/soundfonts/seu-banco.sf2"
 O executável `fluidsynth` deve estar no `PATH`; alternativamente, configure
 `SISTER_AUDIO_FLUIDSYNTH` com o caminho absoluto. O banco não é baixado nem
 versionado automaticamente porque cada SoundFont possui licença própria.
+
+Em sistemas Fedora imutáveis, o projeto também reconhece automaticamente
+`scripts/fluidsynth-toolbox` e
+`var/models/soundfonts/FluidR3_GM.sf2`. Isso permite manter FluidSynth em um
+Toolbx dedicado, sem adicionar bibliotecas gráficas à imagem rpm-ostree.
+
+Para preparar esse ambiente automaticamente:
+
+```bash
+../../scripts/bootstrap_natural_audio.sh
+```
+
+Não instale `fluidsynth-devel`: o Sister-Studio usa apenas o executável e esse
+pacote de desenvolvimento adicionaria dependências gráficas desnecessárias.
 
 ## Executar o módulo isoladamente
 

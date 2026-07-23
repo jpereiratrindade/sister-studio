@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONTAINER="${SISTER_AUDIO_TOOLBOX_CONTAINER:-sister-studio-media}"
+exec toolbox run --container "$CONTAINER" fluidsynth "$@"

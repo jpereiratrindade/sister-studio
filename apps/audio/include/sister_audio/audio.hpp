@@ -24,7 +24,7 @@ bool ffmpeg_available();
 bool soundfont_renderer_available();
 std::string configured_soundfont_name();
 bool render_midi_soundfont(const std::filesystem::path& midi_path, const std::filesystem::path& wav_path,
-                           std::string& error);
+                           double maximum_duration_seconds, std::string& error);
 bool encode_ogg(const std::filesystem::path& wav_path, const std::filesystem::path& ogg_path,
                 std::string& error);
 
