@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.4] - 2026-07-23
+
+### Adicionado
+
+- conjuntos instrumentais Studio, Acústico, Jazz, Orquestral e Pop;
+- seleção de instrumentos e kits de bateria por programas MIDI do FluidR3 GM.
+
+### Corrigido
+
+- o player da interface agora reproduz o WAV realmente renderizado, permitindo
+  ouvir a diferença entre síntese clássica e SoundFont.
+
 ## [0.3.0-alpha.3] - 2026-07-23
 
 ### Adicionado
@@ -64,6 +76,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.4]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
 [0.3.0-alpha.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.1...v0.3.0-alpha.1

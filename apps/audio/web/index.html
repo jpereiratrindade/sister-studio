@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071e38">
     <title>Sister-Studio · Produção audiovisual</title>
-    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.3">
+    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.4">
   </head>
   <body>
     <div class="system-layout">
@@ -154,6 +154,17 @@
                 </select>
                 <small id="renderer-description">Sempre disponível e reprodutível.</small>
               </label>
+              <label class="field">
+                <span>Conjunto instrumental</span>
+                <select id="ensemble" name="ensemble">
+                  <option value="studio">Studio · timbres originais</option>
+                  <option value="acoustic">Acústico · violão, contrabaixo e flauta</option>
+                  <option value="jazz">Jazz · Rhodes, fretless e sax</option>
+                  <option value="orchestral">Orquestral · cordas, contrabaixo e oboé</option>
+                  <option value="pop">Pop · piano, baixo e guitarra limpa</option>
+                </select>
+                <small id="ensemble-description">O conjunto altera os programas do MIDI e do SoundFont.</small>
+              </label>
 
               <fieldset class="layers">
                 <legend>Camadas</legend>
@@ -265,7 +276,7 @@
                 <span class="result-state">Somente leitura</span>
               </div>
               <div class="contract-facts">
-                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.3</strong></article>
+                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.4</strong></article>
                 <article><span>Contrato</span><strong>integration/1.0.0</strong></article>
                 <article><span>Transporte</span><strong>HTTPS + token</strong></article>
                 <article><span>Escopo</span><strong>Restrito</strong></article>
@@ -297,6 +308,6 @@
         </section>
       </main>
     </div>
-    <script src="/app.js?v=0.3.0-alpha.3"></script>
+    <script src="/app.js?v=0.3.0-alpha.4"></script>
   </body>
 </html>

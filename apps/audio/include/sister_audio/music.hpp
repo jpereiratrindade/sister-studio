@@ -24,6 +24,8 @@ struct Track {
     int midi_channel{};
     int midi_program{};
     std::vector<NoteEvent> notes;
+    int midi_bank{-1};
+    bool midi_program_change{false};
 
     bool operator==(const Track&) const = default;
 };
@@ -63,6 +65,7 @@ struct GenerationRequest {
     std::string scale{"minor"};
     std::uint64_t seed{12345};
     std::string renderer{"classic"};
+    std::string ensemble{"studio"};
     Layers layers{};
     TrackVolumes volumes{};
 };

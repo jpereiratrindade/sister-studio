@@ -29,10 +29,11 @@ bool has_argument(int argc, char** argv, const std::string& name) {
 }
 
 void usage() {
-    std::cout << "Sister-Studio 0.3.0-alpha.3 (audio engine)\n"
+    std::cout << "Sister-Studio 0.3.0-alpha.4 (audio engine)\n"
               << "  sister_audio serve [--host 127.0.0.1] [--port 8013] [--web web] [--generated generated]\n"
               << "  sister_audio generate [--preset ambient] [--bpm 90] [--duration 30]\n"
               << "                        [--seed 12345] [--renderer classic|soundfont]\n"
+              << "                        [--ensemble studio|acoustic|jazz|orchestral|pop]\n"
               << "                        [--output generated.mid]\n"
               << "                        [--wav-output generated.wav] [--ogg-output generated.ogg]\n";
 }
@@ -65,6 +66,7 @@ int main(int argc, char** argv) {
                 std::stoi(argument_value(argc, argv, "--duration", std::to_string(request.duration_seconds)));
             request.seed = std::stoull(argument_value(argc, argv, "--seed", std::to_string(request.seed)));
             request.renderer = argument_value(argc, argv, "--renderer", request.renderer);
+            request.ensemble = argument_value(argc, argv, "--ensemble", request.ensemble);
             if (const auto error = sister_audio::validate(request)) {
                 throw std::invalid_argument(*error);
             }

@@ -9,6 +9,10 @@ cmake --build "$BUILD_DIR"
 ctest --test-dir "$BUILD_DIR" --output-on-failure
 ./scripts/check_canonical_midi.sh
 
+if command -v node >/dev/null 2>&1; then
+    node --check web/app.js
+fi
+
 if command -v clang-format >/dev/null 2>&1; then
     find src include tests -type f \( -name '*.cpp' -o -name '*.hpp' \) -print0 | xargs -0 -r clang-format --dry-run --Werror
 fi

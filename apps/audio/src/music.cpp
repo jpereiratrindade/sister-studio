@@ -59,8 +59,82 @@ std::uint64_t unsigned_value(const std::string& json, const std::string& key, st
     return std::regex_search(json, match, pattern) ? std::stoull(match[1].str()) : fallback;
 }
 
+struct InstrumentChoice {
+    const char* name;
+    int program;
+    int bank{-1};
+    bool program_change{false};
+};
+
+InstrumentChoice instrument_choice(const GenerationRequest& request, TrackRole role) {
+    if (request.ensemble == "acoustic") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria acústica", 0, -1, true};
+            case TrackRole::Bass:
+                return {"Contrabaixo acústico", 32};
+            case TrackRole::Harmony:
+                return {"Violão de nylon", 24};
+            case TrackRole::Melody:
+                return {"Flauta", 73};
+        }
+    }
+    if (request.ensemble == "jazz") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria jazz", 32, -1, true};
+            case TrackRole::Bass:
+                return {"Baixo fretless", 35};
+            case TrackRole::Harmony:
+                return {"Rhodes", 4};
+            case TrackRole::Melody:
+                return {"Sax alto", 65};
+        }
+    }
+    if (request.ensemble == "orchestral") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Percussão orquestral", 0, -1, true};
+            case TrackRole::Bass:
+                return {"Contrabaixo", 43};
+            case TrackRole::Harmony:
+                return {"Cordas", 48};
+            case TrackRole::Melody:
+                return {"Oboé", 68};
+        }
+    }
+    if (request.ensemble == "pop") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria room", 8, -1, true};
+            case TrackRole::Bass:
+                return {"Baixo dedilhado", 33};
+            case TrackRole::Harmony:
+                return {"Piano Yamaha", 0};
+            case TrackRole::Melody:
+                return {"Guitarra limpa", 27};
+        }
+    }
+    switch (role) {
+        case TrackRole::Drums:
+            return {"Bateria", 0};
+        case TrackRole::Bass:
+            return {"Baixo", 33};
+        case TrackRole::Harmony:
+            return {"Harmonia", request.style == "ambient" ? 89 : 4};
+        case TrackRole::Melody:
+            return {"Melodia", 81};
+    }
+    return {"Instrumento", 0};
+}
+
 Track generate_drums(const GenerationRequest& request, int bars, std::mt19937_64& random) {
     Track track{"Bateria", TrackRole::Drums, 9, 0, {}};
+    const auto instrument = instrument_choice(request, TrackRole::Drums);
+    track.name = instrument.name;
+    track.midi_program = instrument.program;
+    track.midi_bank = instrument.bank;
+    track.midi_program_change = instrument.program_change;
     std::uniform_real_distribution<double> chance(0.0, 1.0);
     const int eighth = kTicksPerQuarter / 2;
     for (int bar = 0; bar < bars; ++bar) {
@@ -98,6 +172,10 @@ std::vector<int> progression(const GenerationRequest& request) {
 
 Track generate_bass(const GenerationRequest& request, int bars, int root) {
     Track track{"Baixo", TrackRole::Bass, 1, 33, {}};
+    const auto instrument = instrument_choice(request, TrackRole::Bass);
+    track.name = instrument.name;
+    track.midi_program = instrument.program;
+    track.midi_bank = instrument.bank;
     const auto chords = progression(request);
     const int notes_per_bar = request.intensity > 0.65 ? 4 : (request.complexity > 0.5 ? 2 : 1);
     const int note_ticks = 4 * kTicksPerQuarter / notes_per_bar;
@@ -115,6 +193,10 @@ Track generate_bass(const GenerationRequest& request, int bars, int root) {
 
 Track generate_harmony(const GenerationRequest& request, int bars, int root) {
     Track track{"Harmonia", TrackRole::Harmony, 2, request.style == "ambient" ? 89 : 4, {}};
+    const auto instrument = instrument_choice(request, TrackRole::Harmony);
+    track.name = instrument.name;
+    track.midi_program = instrument.program;
+    track.midi_bank = instrument.bank;
     const auto chords = progression(request);
     for (int bar = 0; bar < bars; ++bar) {
         const int degree = chords[static_cast<std::size_t>(bar) % chords.size()];
@@ -130,6 +212,10 @@ Track generate_harmony(const GenerationRequest& request, int bars, int root) {
 
 Track generate_melody(const GenerationRequest& request, int bars, int root, std::mt19937_64& random) {
     Track track{"Melodia", TrackRole::Melody, 3, 81, {}};
+    const auto instrument = instrument_choice(request, TrackRole::Melody);
+    track.name = instrument.name;
+    track.midi_program = instrument.program;
+    track.midi_bank = instrument.bank;
     std::uniform_int_distribution<int> degree(0, 6);
     std::uniform_real_distribution<double> chance(0.0, 1.0);
     const int eighth = kTicksPerQuarter / 2;
@@ -226,6 +312,10 @@ std::optional<std::string> validate(const GenerationRequest& request) {
     if (request.renderer != "classic" && request.renderer != "soundfont") {
         return "O renderizador deve ser classic ou soundfont.";
     }
+    const std::array ensembles{"studio", "acoustic", "jazz", "orchestral", "pop"};
+    if (std::ranges::find(ensembles, request.ensemble) == ensembles.end()) {
+        return "O conjunto instrumental informado nao e reconhecido.";
+    }
     const std::array volumes{
         request.volumes.drums,
         request.volumes.bass,
@@ -297,7 +387,8 @@ std::string song_to_json(const Song& song) {
         }
         const auto& track = song.tracks[track_index];
         out << "{\"name\":\"" << escape_json(track.name) << "\",\"role\":\"" << role_name(track.role)
-            << "\",\"channel\":" << track.midi_channel << ",\"program\":" << track.midi_program << ",\"notes\":[";
+            << "\",\"channel\":" << track.midi_channel << ",\"program\":" << track.midi_program
+            << ",\"bank\":" << track.midi_bank << ",\"notes\":[";
         for (std::size_t note_index = 0; note_index < track.notes.size(); ++note_index) {
             if (note_index != 0) {
                 out << ',';
@@ -356,6 +447,7 @@ GenerationRequest request_from_json(const std::string& json) {
     request.scale = string_value(json, "scale", request.scale);
     request.seed = unsigned_value(json, "seed", request.seed);
     request.renderer = string_value(json, "renderer", request.renderer);
+    request.ensemble = string_value(json, "ensemble", request.ensemble);
     request.layers.drums = bool_value(json, "drums", request.layers.drums);
     request.layers.bass = bool_value(json, "bass", request.layers.bass);
     request.layers.harmony = bool_value(json, "harmony", request.layers.harmony);

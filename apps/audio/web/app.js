@@ -1,8 +1,7 @@
 const state = {
   presets: [],
   generation: null,
-  audioContext: null,
-  sources: [],
+  audioElement: null,
   startedAt: 0,
   duration: 0,
 };
@@ -44,6 +43,7 @@ function requestFromForm() {
     scale: $("#scale").value,
     seed: Number($("#seed").value),
     renderer: $("#renderer").value,
+    ensemble: $("#ensemble").value,
     layers: {
       drums: $("#drums").checked,
       bass: $("#bass").checked,
@@ -100,7 +100,7 @@ function renderGeneration(generation) {
   $("#timeline").classList.remove("hidden");
   $("#result-state").textContent = "Áudio concluído";
   $("#track-title").textContent = `${request.style.toUpperCase()} · ${request.key} ${request.scale === "minor" ? "menor" : "maior"}`;
-  $("#track-summary").textContent = `${request.bpm} BPM · seed ${generation.seed} · ${song.bars} compassos`;
+  $("#track-summary").textContent = `${request.bpm} BPM · ${request.ensemble || "studio"} · seed ${generation.seed} · ${song.bars} compassos`;
   const downloads = {
     "#download-midi": generation.midi_url,
     "#download-wav": generation.wav_url,
@@ -144,65 +144,43 @@ function renderGeneration(generation) {
   });
 }
 
-function midiFrequency(note) {
-  return 440 * Math.pow(2, (note - 69) / 12);
-}
-
-function scheduleNote(context, destination, track, note, secondsPerTick, offset) {
-  const start = context.currentTime + offset + note.start_tick * secondsPerTick;
-  const end = start + Math.max(.04, note.duration_ticks * secondsPerTick);
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-  oscillator.type = track.role === "bass" ? "square" : track.role === "harmony" ? "sine" : "triangle";
-  oscillator.frequency.value = track.role === "drums"
-    ? ({36: 72, 38: 180, 42: 460, 49: 700}[note.pitch] || 220)
-    : midiFrequency(note.pitch);
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(Math.max(.012, note.velocity / 127 * .11), start + .008);
-  gain.gain.exponentialRampToValueAtTime(.0001, end);
-  oscillator.connect(gain).connect(destination);
-  oscillator.start(start);
-  oscillator.stop(end + .02);
-  state.sources.push(oscillator);
-}
-
-function play() {
+async function play() {
   if (!state.generation) return;
+  if (state.audioElement?.paused && state.audioElement.currentTime > 0) {
+    await state.audioElement.play();
+    $("#playhead").style.animationPlayState = "running";
+    $("#result-state").textContent = `Reproduzindo ${state.generation.renderer.id}`;
+    return;
+  }
   stopPlayback();
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  state.audioContext = new AudioContext();
-  const master = state.audioContext.createGain();
-  master.gain.value = .7;
-  master.connect(state.audioContext.destination);
-  const song = state.generation.song;
-  const secondsPerTick = 60 / song.bpm / song.ticks_per_quarter;
-  song.tracks.forEach((track) => track.notes.forEach((note) => scheduleNote(state.audioContext, master, track, note, secondsPerTick, .08)));
+  state.audioElement = new Audio(state.generation.wav_url);
+  state.audioElement.addEventListener("ended", () => {
+    state.audioElement = null;
+    $("#playhead").classList.remove("playing");
+    $("#result-state").textContent = "Áudio concluído";
+  });
+  await state.audioElement.play();
   state.startedAt = performance.now();
   const playhead = $("#playhead");
   playhead.classList.remove("playing");
   void playhead.offsetWidth;
   playhead.classList.add("playing");
-  $("#result-state").textContent = "Reproduzindo prévia";
+  $("#result-state").textContent = `Reproduzindo ${state.generation.renderer.id}`;
 }
 
 function pause() {
-  if (!state.audioContext) return;
-  if (state.audioContext.state === "running") {
-    state.audioContext.suspend();
-    $("#playhead").style.animationPlayState = "paused";
-    $("#result-state").textContent = "Prévia pausada";
-  } else {
-    state.audioContext.resume();
-    $("#playhead").style.animationPlayState = "running";
-    $("#result-state").textContent = "Reproduzindo prévia";
-  }
+  if (!state.audioElement || state.audioElement.paused) return;
+  state.audioElement.pause();
+  $("#playhead").style.animationPlayState = "paused";
+  $("#result-state").textContent = "Áudio pausado";
 }
 
 function stopPlayback() {
-  state.sources.forEach((source) => { try { source.stop(); } catch (_) {} });
-  state.sources = [];
-  if (state.audioContext) state.audioContext.close();
-  state.audioContext = null;
+  if (state.audioElement) {
+    state.audioElement.pause();
+    state.audioElement.currentTime = 0;
+  }
+  state.audioElement = null;
   const playhead = $("#playhead");
   playhead?.classList.remove("playing");
   if (playhead) playhead.style.animationPlayState = "";
@@ -214,9 +192,10 @@ function saveHistory() {
 }
 
 function applyRequest(request) {
-  ["style", "bpm", "duration_seconds", "intensity", "complexity", "key", "scale", "seed", "renderer"].forEach((key) => {
+  ["style", "bpm", "duration_seconds", "intensity", "complexity", "key", "scale", "seed", "renderer", "ensemble"].forEach((key) => {
     const elementId = key === "duration_seconds" ? "duration" : key;
     let value = request[key];
+    if (value === undefined) return;
     if (key === "intensity" || key === "complexity") value = Math.round(value * 100);
     if ($(`#${elementId}`)) $(`#${elementId}`).value = value;
   });
@@ -382,7 +361,19 @@ async function init() {
       ? "Renderização instrumental pelo banco SoundFont configurado."
       : "Síntese interna estável da versão atual.";
   });
-  $("#play-button").addEventListener("click", play);
+  $("#ensemble").addEventListener("change", () => {
+    const descriptions = {
+      studio: "Timbres originais; no modo natural inclui pad e lead sintetizados.",
+      acoustic: "Violão de nylon, contrabaixo acústico, flauta e bateria acústica.",
+      jazz: "Rhodes, baixo fretless, sax alto e kit Jazz.",
+      orchestral: "Cordas, contrabaixo, oboé e percussão orquestral.",
+      pop: "Piano Yamaha, baixo dedilhado, guitarra limpa e kit Room.",
+    };
+    $("#ensemble-description").textContent = descriptions[$("#ensemble").value];
+  });
+  $("#play-button").addEventListener("click", () => play().catch(() => {
+    $("#result-state").textContent = "Não foi possível reproduzir o WAV";
+  }));
   $("#pause-button").addEventListener("click", pause);
   $("#stop-button").addEventListener("click", stopPlayback);
   $("#platform-logout").addEventListener("click", async () => {

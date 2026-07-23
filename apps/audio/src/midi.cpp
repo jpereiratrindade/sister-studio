@@ -74,7 +74,17 @@ Bytes note_track(const Track& source) {
     append_variable(track, 0);
     track.insert(track.end(), {0xFF, 0x03, static_cast<std::uint8_t>(source.name.size())});
     append_text(track, source.name);
-    if (source.role != TrackRole::Drums) {
+    if (source.midi_bank >= 0) {
+        append_variable(track, 0);
+        track.push_back(static_cast<std::uint8_t>(0xB0 | source.midi_channel));
+        track.push_back(0);
+        track.push_back(static_cast<std::uint8_t>((source.midi_bank >> 7) & 0x7f));
+        append_variable(track, 0);
+        track.push_back(static_cast<std::uint8_t>(0xB0 | source.midi_channel));
+        track.push_back(32);
+        track.push_back(static_cast<std::uint8_t>(source.midi_bank & 0x7f));
+    }
+    if (source.role != TrackRole::Drums || source.midi_program_change) {
         append_variable(track, 0);
         track.push_back(static_cast<std::uint8_t>(0xC0 | source.midi_channel));
         track.push_back(static_cast<std::uint8_t>(source.midi_program));

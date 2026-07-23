@@ -108,6 +108,24 @@ int main() {
             "zero volume must mute the MIDI track");
     quieter.volumes.drums = 1.1;
     require(sister_audio::validate(quieter).has_value(), "track volume above one must be rejected");
+    quieter.volumes.drums = 1.0;
+    auto jazz = sister_audio::request_from_json(R"({"style":"upbeat","ensemble":"jazz"})");
+    const auto jazz_song = sister_audio::generate_song(jazz);
+    const auto jazz_drums = std::find_if(jazz_song.tracks.begin(), jazz_song.tracks.end(), [](const auto& track) {
+        return track.role == sister_audio::TrackRole::Drums;
+    });
+    const auto jazz_melody = std::find_if(jazz_song.tracks.begin(), jazz_song.tracks.end(), [](const auto& track) {
+        return track.role == sister_audio::TrackRole::Melody;
+    });
+    require(jazz_drums != jazz_song.tracks.end() && jazz_drums->midi_program_change &&
+                jazz_drums->midi_program == 32,
+            "jazz ensemble must select the Jazz drum kit");
+    require(jazz_melody != jazz_song.tracks.end() && jazz_melody->midi_program == 65,
+            "jazz ensemble must select alto sax");
+    require(sister_audio::export_midi(jazz_song) != sister_audio::export_midi(sister_audio::generate_song(quieter)),
+            "instrument ensembles must produce distinct MIDI");
+    jazz.ensemble = "unknown";
+    require(sister_audio::validate(jazz).has_value(), "unknown ensemble must be rejected");
 
     std::cout << "sister_audio tests ok\n";
     return 0;
