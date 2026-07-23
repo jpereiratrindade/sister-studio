@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.8] - 2026-07-23
+
+### Adicionado
+
+- camadas de percussão auxiliar e textura/contramelodia, elevando cada conjunto
+  a seis instrumentos controláveis;
+- volumes individuais e canais MIDI independentes para as novas camadas;
+- endpoint `GET /api/ensembles` como fonte canônica dos instrumentos e
+  programas MIDI de cada conjunto.
+
+### Alterado
+
+- ativação e volume agora formam um único canal visual no mixer;
+- controles inativos desabilitam o respectivo volume;
+- histórico preserva conjuntamente conjunto, camadas e volumes.
+
 ## [0.3.0-alpha.7] - 2026-07-23
 
 ### Adicionado
@@ -105,6 +121,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.8]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.7...v0.3.0-alpha.8
 [0.3.0-alpha.7]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.6...v0.3.0-alpha.7
 [0.3.0-alpha.6]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.5...v0.3.0-alpha.6
 [0.3.0-alpha.5]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.4...v0.3.0-alpha.5

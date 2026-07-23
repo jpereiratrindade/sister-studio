@@ -5,6 +5,8 @@
 - baixo nas fundamentais da progressão;
 - tríades diatônicas sustentadas;
 - melodia opcional limitada à escala;
+- percussão auxiliar em canal MIDI independente;
+- textura ou contramelodia diatônica em canal MIDI independente;
 - variações de bateria controladas por intensidade, complexidade e seed;
 - progressões escolhidas por preset e modo maior/menor.
 
@@ -12,7 +14,7 @@ O cenário canônico de regressão usa Ambient, 80 BPM, 30 segundos, C menor,
 seed 12345 e as camadas padrão do preset. Seu SHA-256 é:
 
 ```text
-c41517043bc87e986f7ca6fb637490947095416f9304ebf126c88b05708e593a
+87bd8cc742a7c972c5e08d149e9891969b3434b513ed1a095a1ef00b04db7e94
 ```
 
 O teste automatizado exige esse hash e também compara duas exportações byte a

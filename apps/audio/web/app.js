@@ -8,25 +8,44 @@ const state = {
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const ensembleInstruments = {
-  studio: {drums: "Bateria", bass: "Baixo", harmony: "Harmonia", melody: "Melodia"},
-  acoustic: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Flauta"},
-  jazz: {drums: "Bateria jazz", bass: "Baixo fretless", harmony: "Rhodes", melody: "Sax alto"},
-  orchestral: {drums: "Percussão orquestral", bass: "Contrabaixo", harmony: "Cordas", melody: "Oboé"},
-  pop: {drums: "Bateria room", bass: "Baixo dedilhado", harmony: "Piano Yamaha", melody: "Guitarra limpa"},
-  rock: {drums: "Bateria power", bass: "Baixo com palheta", harmony: "Guitarra com overdrive", melody: "Guitarra com distorção"},
-  blues: {drums: "Bateria com vassourinhas", bass: "Baixo dedilhado", harmony: "Piano elétrico", melody: "Gaita"},
-  chamber: {drums: "Percussão orquestral", bass: "Violoncelo", harmony: "Cordas de câmara", melody: "Clarinete"},
-  folk: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de aço", melody: "Rabeca"},
-  brazilian: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Acordeão"},
-  electronic: {drums: "Bateria eletrônica", bass: "Baixo sintetizado", harmony: "Pad quente", melody: "Lead serrilhado"},
+const instrumentRoles = ["drums", "percussion", "bass", "harmony", "melody", "texture"];
+let ensembleInstruments = {
+  studio: {drums: "Bateria", percussion: "Percussão sintetizada", bass: "Baixo", harmony: "Harmonia", melody: "Melodia", texture: "Textura ambiente"},
+  acoustic: {drums: "Bateria acústica", percussion: "Bloco de madeira", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Flauta", texture: "Acordeão suave"},
+  jazz: {drums: "Bateria jazz", percussion: "Vibrafone", bass: "Baixo fretless", harmony: "Rhodes", melody: "Sax alto", texture: "Trompete com surdina"},
+  orchestral: {drums: "Percussão orquestral", percussion: "Tímpanos", bass: "Contrabaixo", harmony: "Cordas", melody: "Oboé", texture: "Trompa"},
+  pop: {drums: "Bateria room", percussion: "Marimba", bass: "Baixo dedilhado", harmony: "Piano Yamaha", melody: "Guitarra limpa", texture: "Pad quente"},
+  rock: {drums: "Bateria power", percussion: "Agogô", bass: "Baixo com palheta", harmony: "Guitarra com overdrive", melody: "Guitarra com distorção", texture: "Órgão Hammond"},
+  blues: {drums: "Bateria com vassourinhas", percussion: "Vibrafone", bass: "Baixo dedilhado", harmony: "Piano elétrico", melody: "Gaita", texture: "Guitarra limpa"},
+  chamber: {drums: "Percussão orquestral", percussion: "Tímpanos", bass: "Violoncelo", harmony: "Cordas de câmara", melody: "Clarinete", texture: "Trompa"},
+  folk: {drums: "Bateria acústica", percussion: "Bloco de madeira", bass: "Contrabaixo acústico", harmony: "Violão de aço", melody: "Rabeca", texture: "Acordeão"},
+  brazilian: {drums: "Bateria acústica", percussion: "Agogô", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Acordeão", texture: "Flauta"},
+  electronic: {drums: "Bateria eletrônica", percussion: "Bateria sintetizada", bass: "Baixo sintetizado", harmony: "Pad quente", melody: "Lead serrilhado", texture: "Pad new age"},
 };
+
+async function loadEnsembles() {
+  const response = await fetch("/api/ensembles");
+  if (!response.ok) throw new Error("Não foi possível carregar os conjuntos instrumentais.");
+  const ensembles = await response.json();
+  ensembleInstruments = Object.fromEntries(ensembles.map((ensemble) => [
+    ensemble.id,
+    Object.fromEntries(Object.entries(ensemble.instruments).map(([role, instrument]) => [role, instrument.name])),
+  ]));
+}
 
 function updateEnsembleLabels() {
   const instruments = ensembleInstruments[$("#ensemble").value] || ensembleInstruments.studio;
   Object.entries(instruments).forEach(([role, name]) => {
-    $(`#${role}-layer-label`).textContent = name;
-    $(`#${role}-volume-label`).textContent = name;
+    $(`#${role}-instrument-label`).textContent = name;
+  });
+}
+
+function syncInstrumentControls() {
+  instrumentRoles.forEach((role) => {
+    const enabled = $(`#${role}`).checked;
+    const volume = $(`#${role}-volume`);
+    volume.disabled = !enabled;
+    volume.closest(".instrument-control").classList.toggle("is-muted", !enabled);
   });
 }
 
@@ -51,6 +70,7 @@ function applyPreset(id) {
   });
   $("#preset-description").textContent = preset.description;
   updateRangeLabels();
+  syncInstrumentControls();
 }
 
 function requestFromForm() {
@@ -67,21 +87,25 @@ function requestFromForm() {
     ensemble: $("#ensemble").value,
     layers: {
       drums: $("#drums").checked,
+      percussion: $("#percussion").checked,
       bass: $("#bass").checked,
       harmony: $("#harmony").checked,
       melody: $("#melody").checked,
+      texture: $("#texture").checked,
     },
     drums_volume: Number($("#drums-volume").value) / 100,
+    percussion_volume: Number($("#percussion-volume").value) / 100,
     bass_volume: Number($("#bass-volume").value) / 100,
     harmony_volume: Number($("#harmony-volume").value) / 100,
     melody_volume: Number($("#melody-volume").value) / 100,
+    texture_volume: Number($("#texture-volume").value) / 100,
   };
 }
 
 function updateRangeLabels() {
   $("#intensity-value").textContent = `${$("#intensity").value}%`;
   $("#complexity-value").textContent = `${$("#complexity").value}%`;
-  ["drums", "bass", "harmony", "melody"].forEach((track) => {
+  instrumentRoles.forEach((track) => {
     $(`#${track}-volume-value`).textContent = `${$(`#${track}-volume`).value}%`;
   });
   $("#active-seed").textContent = $("#seed").value;
@@ -226,6 +250,7 @@ function applyRequest(request) {
   });
   updateRangeLabels();
   updateEnsembleLabels();
+  syncInstrumentControls();
   showView("studio");
 }
 
@@ -371,8 +396,12 @@ async function init() {
     (button) => button.addEventListener("click", () => showView(button.dataset.view)),
   );
   $("#style").addEventListener("change", (event) => applyPreset(event.target.value));
-  ["intensity", "complexity", "seed", "drums-volume", "bass-volume", "harmony-volume", "melody-volume"]
+  ["intensity", "complexity", "seed", "drums-volume", "percussion-volume", "bass-volume",
+    "harmony-volume", "melody-volume", "texture-volume"]
     .forEach((id) => $(`#${id}`).addEventListener("input", updateRangeLabels));
+  instrumentRoles.forEach((role) => {
+    $(`#${role}`).addEventListener("change", syncInstrumentControls);
+  });
   $("#random-seed").addEventListener("click", () => {
     $("#seed").value = crypto.getRandomValues(new Uint32Array(1))[0];
     updateRangeLabels();
@@ -385,20 +414,21 @@ async function init() {
   });
   $("#ensemble").addEventListener("change", () => {
     const descriptions = {
-      studio: "Timbres originais; no modo natural inclui pad e lead sintetizados.",
-      acoustic: "Violão de nylon, contrabaixo acústico, flauta e bateria acústica.",
-      jazz: "Rhodes, baixo fretless, sax alto e kit Jazz.",
-      orchestral: "Cordas, contrabaixo, oboé e percussão orquestral.",
-      pop: "Piano Yamaha, baixo dedilhado, guitarra limpa e kit Room.",
-      rock: "Guitarras com overdrive e distorção, baixo com palheta e kit Power.",
-      blues: "Piano elétrico, baixo dedilhado, gaita e bateria com vassourinhas.",
-      chamber: "Cordas de câmara, violoncelo, clarinete e percussão orquestral.",
-      folk: "Violão de aço, contrabaixo acústico, rabeca e bateria acústica.",
-      brazilian: "Violão de nylon, contrabaixo acústico, acordeão e bateria acústica.",
-      electronic: "Pad quente, baixo sintetizado, lead serrilhado e kit eletrônico.",
+      studio: "Timbres originais com percussão sintetizada e textura ambiente.",
+      acoustic: "Violão, contrabaixo, flauta, acordeão, bloco de madeira e bateria acústica.",
+      jazz: "Rhodes, fretless, sax, trompete com surdina, vibrafone e kit Jazz.",
+      orchestral: "Cordas, contrabaixo, oboé, trompa, tímpanos e percussão orquestral.",
+      pop: "Piano, baixo, guitarra, pad, marimba e kit Room.",
+      rock: "Guitarras, baixo com palheta, órgão Hammond, agogô e kit Power.",
+      blues: "Piano elétrico, baixo, gaita, guitarra, vibrafone e vassourinhas.",
+      chamber: "Cordas, violoncelo, clarinete, trompa, tímpanos e percussão orquestral.",
+      folk: "Violão de aço, contrabaixo, rabeca, acordeão, bloco de madeira e bateria.",
+      brazilian: "Violão, contrabaixo, acordeão, flauta, agogô e bateria acústica.",
+      electronic: "Pad, synth bass, lead, pad new age, synth drums e kit eletrônico.",
     };
     $("#ensemble-description").textContent = descriptions[$("#ensemble").value];
     updateEnsembleLabels();
+    syncInstrumentControls();
   });
   $("#play-button").addEventListener("click", () => play().catch(() => {
     $("#result-state").textContent = "Não foi possível reproduzir o WAV";
@@ -425,8 +455,10 @@ async function init() {
     option.textContent = soundfont?.available
       ? `Natural · ${soundfont.soundfont}`
       : "Natural · requer FluidSynth + SoundFont";
+    await loadEnsembles();
     await loadPresets();
     updateEnsembleLabels();
+    syncInstrumentControls();
     if (new URLSearchParams(location.search).get("view") === "sister") showView("sister");
   } catch (error) {
     $("#service-status").textContent = "Motor indisponível";

@@ -14,6 +14,18 @@ namespace {
 constexpr int kTicksPerQuarter = 480;
 constexpr std::array<int, 7> kMajorScale{0, 2, 4, 5, 7, 9, 11};
 constexpr std::array<int, 7> kMinorScale{0, 2, 3, 5, 7, 8, 10};
+constexpr std::array<const char*, 11> kEnsembleIds{
+    "studio", "acoustic", "jazz", "orchestral", "pop", "rock",
+    "blues", "chamber", "folk", "brazilian", "electronic",
+};
+constexpr std::array<TrackRole, 6> kTrackRoles{
+    TrackRole::Drums,
+    TrackRole::Percussion,
+    TrackRole::Bass,
+    TrackRole::Harmony,
+    TrackRole::Melody,
+    TrackRole::Texture,
+};
 
 int key_pitch_class(const std::string& key) {
     static const std::array<std::pair<const char*, int>, 12> keys{{
@@ -71,131 +83,175 @@ InstrumentChoice instrument_choice(const GenerationRequest& request, TrackRole r
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria acústica", 0, -1, true};
+            case TrackRole::Percussion:
+                return {"Bloco de madeira", 115};
             case TrackRole::Bass:
                 return {"Contrabaixo acústico", 32};
             case TrackRole::Harmony:
                 return {"Violão de nylon", 24};
             case TrackRole::Melody:
                 return {"Flauta", 73};
+            case TrackRole::Texture:
+                return {"Acordeão suave", 21};
         }
     }
     if (request.ensemble == "jazz") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria jazz", 32, -1, true};
+            case TrackRole::Percussion:
+                return {"Vibrafone", 11};
             case TrackRole::Bass:
                 return {"Baixo fretless", 35};
             case TrackRole::Harmony:
                 return {"Rhodes", 4};
             case TrackRole::Melody:
                 return {"Sax alto", 65};
+            case TrackRole::Texture:
+                return {"Trompete com surdina", 59};
         }
     }
     if (request.ensemble == "orchestral") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Percussão orquestral", 48, -1, true};
+            case TrackRole::Percussion:
+                return {"Tímpanos", 47};
             case TrackRole::Bass:
                 return {"Contrabaixo", 43};
             case TrackRole::Harmony:
                 return {"Cordas", 48};
             case TrackRole::Melody:
                 return {"Oboé", 68};
+            case TrackRole::Texture:
+                return {"Trompa", 60};
         }
     }
     if (request.ensemble == "pop") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria room", 8, -1, true};
+            case TrackRole::Percussion:
+                return {"Marimba", 12};
             case TrackRole::Bass:
                 return {"Baixo dedilhado", 33};
             case TrackRole::Harmony:
                 return {"Piano Yamaha", 0};
             case TrackRole::Melody:
                 return {"Guitarra limpa", 27};
+            case TrackRole::Texture:
+                return {"Pad quente", 89};
         }
     }
     if (request.ensemble == "rock") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria power", 16, -1, true};
+            case TrackRole::Percussion:
+                return {"Agogô", 113};
             case TrackRole::Bass:
                 return {"Baixo com palheta", 34};
             case TrackRole::Harmony:
                 return {"Guitarra com overdrive", 29};
             case TrackRole::Melody:
                 return {"Guitarra com distorção", 30};
+            case TrackRole::Texture:
+                return {"Órgão Hammond", 17};
         }
     }
     if (request.ensemble == "blues") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria com vassourinhas", 40, -1, true};
+            case TrackRole::Percussion:
+                return {"Vibrafone", 11};
             case TrackRole::Bass:
                 return {"Baixo dedilhado", 33};
             case TrackRole::Harmony:
                 return {"Piano elétrico", 4};
             case TrackRole::Melody:
                 return {"Gaita", 22};
+            case TrackRole::Texture:
+                return {"Guitarra limpa", 27};
         }
     }
     if (request.ensemble == "chamber") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Percussão orquestral", 48, -1, true};
+            case TrackRole::Percussion:
+                return {"Tímpanos", 47};
             case TrackRole::Bass:
                 return {"Violoncelo", 42};
             case TrackRole::Harmony:
                 return {"Cordas de câmara", 48};
             case TrackRole::Melody:
                 return {"Clarinete", 71};
+            case TrackRole::Texture:
+                return {"Trompa", 60};
         }
     }
     if (request.ensemble == "folk") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria acústica", 0, -1, true};
+            case TrackRole::Percussion:
+                return {"Bloco de madeira", 115};
             case TrackRole::Bass:
                 return {"Contrabaixo acústico", 32};
             case TrackRole::Harmony:
                 return {"Violão de aço", 25};
             case TrackRole::Melody:
                 return {"Rabeca", 110};
+            case TrackRole::Texture:
+                return {"Acordeão", 21};
         }
     }
     if (request.ensemble == "brazilian") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria acústica", 0, -1, true};
+            case TrackRole::Percussion:
+                return {"Agogô", 113};
             case TrackRole::Bass:
                 return {"Contrabaixo acústico", 32};
             case TrackRole::Harmony:
                 return {"Violão de nylon", 24};
             case TrackRole::Melody:
                 return {"Acordeão", 21};
+            case TrackRole::Texture:
+                return {"Flauta", 73};
         }
     }
     if (request.ensemble == "electronic") {
         switch (role) {
             case TrackRole::Drums:
                 return {"Bateria eletrônica", 24, -1, true};
+            case TrackRole::Percussion:
+                return {"Bateria sintetizada", 118};
             case TrackRole::Bass:
                 return {"Baixo sintetizado", 38};
             case TrackRole::Harmony:
                 return {"Pad quente", 89};
             case TrackRole::Melody:
                 return {"Lead serrilhado", 81};
+            case TrackRole::Texture:
+                return {"Pad new age", 88};
         }
     }
     switch (role) {
         case TrackRole::Drums:
             return {"Bateria", 0};
+        case TrackRole::Percussion:
+            return {"Percussão sintetizada", 118};
         case TrackRole::Bass:
             return {"Baixo", 33};
         case TrackRole::Harmony:
             return {"Harmonia", request.style == "ambient" ? 89 : 4};
         case TrackRole::Melody:
             return {"Melodia", 81};
+        case TrackRole::Texture:
+            return {"Textura ambiente", 89};
     }
     return {"Instrumento", 0};
 }
@@ -240,6 +296,31 @@ std::vector<int> progression(const GenerationRequest& request) {
         return request.style == "upbeat" ? std::vector<int>{0, 4, 5, 3} : std::vector<int>{0, 3, 4, 0};
     }
     return request.style == "ambient" ? std::vector<int>{0, 5, 2, 6} : std::vector<int>{0, 3, 4, 0};
+}
+
+Track generate_percussion(const GenerationRequest& request, int bars, int root) {
+    Track track{"Percussão auxiliar", TrackRole::Percussion, 4, 118, {}};
+    const auto instrument = instrument_choice(request, TrackRole::Percussion);
+    track.name = instrument.name;
+    track.midi_program = instrument.program;
+    track.midi_bank = instrument.bank;
+    const auto chords = progression(request);
+    const int hits_per_bar = request.complexity > 0.58 ? 4 : 2;
+    const int interval = 4 * kTicksPerQuarter / hits_per_bar;
+    const int octave = instrument.program == 47 ? 3 : 5;
+    for (int bar = 0; bar < bars; ++bar) {
+        const int degree = chords[static_cast<std::size_t>(bar) % chords.size()];
+        for (int hit = 0; hit < hits_per_bar; ++hit) {
+            const int note_degree = degree + (hit % 2 == 0 ? 0 : 4);
+            track.notes.push_back({
+                diatonic_pitch(root, request.scale, note_degree, octave),
+                42 + static_cast<int>(request.intensity * 28.0),
+                static_cast<std::int64_t>(bar * 4 * kTicksPerQuarter + hit * interval),
+                std::max(60, interval / 3),
+            });
+        }
+    }
+    return track;
 }
 
 Track generate_bass(const GenerationRequest& request, int bars, int root) {
@@ -306,6 +387,30 @@ Track generate_melody(const GenerationRequest& request, int bars, int root, std:
     return track;
 }
 
+Track generate_texture(const GenerationRequest& request, int bars, int root) {
+    Track track{"Textura", TrackRole::Texture, 5, 89, {}};
+    const auto instrument = instrument_choice(request, TrackRole::Texture);
+    track.name = instrument.name;
+    track.midi_program = instrument.program;
+    track.midi_bank = instrument.bank;
+    const auto chords = progression(request);
+    const int note_ticks = request.style == "ambient" ? 4 * kTicksPerQuarter - 50 : 2 * kTicksPerQuarter - 45;
+    const int notes_per_bar = request.style == "ambient" ? 1 : 2;
+    for (int bar = 0; bar < bars; ++bar) {
+        const int degree = chords[static_cast<std::size_t>(bar) % chords.size()];
+        for (int note = 0; note < notes_per_bar; ++note) {
+            const int counter_degree = degree + (note % 2 == 0 ? 4 : 2);
+            track.notes.push_back({
+                diatonic_pitch(root, request.scale, counter_degree, 4),
+                38 + static_cast<int>(request.intensity * 24.0),
+                static_cast<std::int64_t>(bar * 4 * kTicksPerQuarter + note * 2 * kTicksPerQuarter),
+                note_ticks,
+            });
+        }
+    }
+    return track;
+}
+
 std::string escape_json(const std::string& value) {
     std::string result;
     for (const char character : value) {
@@ -321,12 +426,16 @@ double track_volume(const GenerationRequest& request, TrackRole role) {
     switch (role) {
         case TrackRole::Drums:
             return request.volumes.drums;
+        case TrackRole::Percussion:
+            return request.volumes.percussion;
         case TrackRole::Bass:
             return request.volumes.bass;
         case TrackRole::Harmony:
             return request.volumes.harmony;
         case TrackRole::Melody:
             return request.volumes.melody;
+        case TrackRole::Texture:
+            return request.volumes.texture;
     }
     return 1.0;
 }
@@ -341,6 +450,8 @@ std::vector<Preset> presets() {
     minimal.complexity = 0.20;
     minimal.scale = "minor";
     minimal.layers.melody = false;
+    minimal.layers.percussion = false;
+    minimal.layers.texture = false;
 
     GenerationRequest ambient = minimal;
     ambient.bpm = 76;
@@ -348,6 +459,7 @@ std::vector<Preset> presets() {
     ambient.intensity = 0.35;
     ambient.complexity = 0.40;
     ambient.layers.drums = false;
+    ambient.layers.texture = true;
 
     GenerationRequest upbeat = minimal;
     upbeat.bpm = 118;
@@ -356,6 +468,8 @@ std::vector<Preset> presets() {
     upbeat.complexity = 0.67;
     upbeat.scale = "major";
     upbeat.layers.melody = true;
+    upbeat.layers.percussion = true;
+    upbeat.layers.texture = true;
 
     return {
         {"minimal", "Minimal", "Pulso contido, baixo espaçado e harmonia limpa.", minimal},
@@ -384,32 +498,22 @@ std::optional<std::string> validate(const GenerationRequest& request) {
     if (request.renderer != "classic" && request.renderer != "soundfont") {
         return "O renderizador deve ser classic ou soundfont.";
     }
-    const std::array ensembles{
-        "studio",
-        "acoustic",
-        "jazz",
-        "orchestral",
-        "pop",
-        "rock",
-        "blues",
-        "chamber",
-        "folk",
-        "brazilian",
-        "electronic",
-    };
-    if (std::ranges::find(ensembles, request.ensemble) == ensembles.end()) {
+    if (std::ranges::find(kEnsembleIds, request.ensemble) == kEnsembleIds.end()) {
         return "O conjunto instrumental informado nao e reconhecido.";
     }
     const std::array volumes{
         request.volumes.drums,
+        request.volumes.percussion,
         request.volumes.bass,
         request.volumes.harmony,
         request.volumes.melody,
+        request.volumes.texture,
     };
     if (std::ranges::any_of(volumes, [](double volume) { return volume < 0.0 || volume > 1.0; })) {
         return "O volume de cada faixa deve estar entre 0 e 1.";
     }
-    if (!request.layers.drums && !request.layers.bass && !request.layers.harmony && !request.layers.melody) {
+    if (!request.layers.drums && !request.layers.percussion && !request.layers.bass &&
+        !request.layers.harmony && !request.layers.melody && !request.layers.texture) {
         return "Ative ao menos uma camada musical.";
     }
     return std::nullopt;
@@ -428,6 +532,9 @@ Song generate_song(const GenerationRequest& request) {
     if (request.layers.drums) {
         song.tracks.push_back(generate_drums(request, bars, random));
     }
+    if (request.layers.percussion) {
+        song.tracks.push_back(generate_percussion(request, bars, root));
+    }
     if (request.layers.bass) {
         song.tracks.push_back(generate_bass(request, bars, root));
     }
@@ -436,6 +543,9 @@ Song generate_song(const GenerationRequest& request) {
     }
     if (request.layers.melody) {
         song.tracks.push_back(generate_melody(request, bars, root, random));
+    }
+    if (request.layers.texture) {
+        song.tracks.push_back(generate_texture(request, bars, root));
     }
     for (auto& track : song.tracks) {
         const auto volume = track_volume(request, track.role);
@@ -450,12 +560,16 @@ std::string role_name(TrackRole role) {
     switch (role) {
         case TrackRole::Drums:
             return "drums";
+        case TrackRole::Percussion:
+            return "percussion";
         case TrackRole::Bass:
             return "bass";
         case TrackRole::Harmony:
             return "harmony";
         case TrackRole::Melody:
             return "melody";
+        case TrackRole::Texture:
+            return "texture";
     }
     return "unknown";
 }
@@ -500,13 +614,41 @@ std::string presets_to_json() {
             << escape_json(preset.description) << "\",\"bpm\":" << preset.request.bpm << ",\"intensity\":"
             << preset.request.intensity << ",\"complexity\":" << preset.request.complexity << ",\"scale\":\""
             << preset.request.scale << "\",\"layers\":{\"drums\":"
-            << (preset.request.layers.drums ? "true" : "false") << ",\"bass\":"
+            << (preset.request.layers.drums ? "true" : "false") << ",\"percussion\":"
+            << (preset.request.layers.percussion ? "true" : "false") << ",\"bass\":"
             << (preset.request.layers.bass ? "true" : "false") << ",\"harmony\":"
             << (preset.request.layers.harmony ? "true" : "false") << ",\"melody\":"
-            << (preset.request.layers.melody ? "true" : "false") << "},\"volumes\":{\"drums\":"
-            << preset.request.volumes.drums << ",\"bass\":" << preset.request.volumes.bass
+            << (preset.request.layers.melody ? "true" : "false") << ",\"texture\":"
+            << (preset.request.layers.texture ? "true" : "false") << "},\"volumes\":{\"drums\":"
+            << preset.request.volumes.drums << ",\"percussion\":" << preset.request.volumes.percussion
+            << ",\"bass\":" << preset.request.volumes.bass
             << ",\"harmony\":" << preset.request.volumes.harmony << ",\"melody\":"
-            << preset.request.volumes.melody << "}}";
+            << preset.request.volumes.melody << ",\"texture\":" << preset.request.volumes.texture << "}}";
+    }
+    out << ']';
+    return out.str();
+}
+
+std::string ensembles_to_json() {
+    std::ostringstream out;
+    out << '[';
+    for (std::size_t ensemble_index = 0; ensemble_index < kEnsembleIds.size(); ++ensemble_index) {
+        if (ensemble_index != 0) {
+            out << ',';
+        }
+        GenerationRequest request;
+        request.ensemble = kEnsembleIds[ensemble_index];
+        out << "{\"id\":\"" << request.ensemble << "\",\"instruments\":{";
+        for (std::size_t role_index = 0; role_index < kTrackRoles.size(); ++role_index) {
+            if (role_index != 0) {
+                out << ',';
+            }
+            const auto role = kTrackRoles[role_index];
+            const auto instrument = instrument_choice(request, role);
+            out << '"' << role_name(role) << "\":{\"name\":\"" << escape_json(instrument.name)
+                << "\",\"program\":" << instrument.program << '}';
+        }
+        out << "}}";
     }
     out << ']';
     return out.str();
@@ -533,13 +675,17 @@ GenerationRequest request_from_json(const std::string& json) {
     request.renderer = string_value(json, "renderer", request.renderer);
     request.ensemble = string_value(json, "ensemble", request.ensemble);
     request.layers.drums = bool_value(json, "drums", request.layers.drums);
+    request.layers.percussion = bool_value(json, "percussion", request.layers.percussion);
     request.layers.bass = bool_value(json, "bass", request.layers.bass);
     request.layers.harmony = bool_value(json, "harmony", request.layers.harmony);
     request.layers.melody = bool_value(json, "melody", request.layers.melody);
+    request.layers.texture = bool_value(json, "texture", request.layers.texture);
     request.volumes.drums = number_value(json, "drums_volume", request.volumes.drums);
+    request.volumes.percussion = number_value(json, "percussion_volume", request.volumes.percussion);
     request.volumes.bass = number_value(json, "bass_volume", request.volumes.bass);
     request.volumes.harmony = number_value(json, "harmony_volume", request.volumes.harmony);
     request.volumes.melody = number_value(json, "melody_volume", request.volumes.melody);
+    request.volumes.texture = number_value(json, "texture_volume", request.volumes.texture);
     return request;
 }
 

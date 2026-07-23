@@ -10,7 +10,7 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
   --preset ambient --bpm 80 --duration 30 --seed 12345 \
   --output "$TEMP_DIR/canonical.mid" >/dev/null
 
-EXPECTED="c41517043bc87e986f7ca6fb637490947095416f9304ebf126c88b05708e593a"
+EXPECTED="87bd8cc742a7c972c5e08d149e9891969b3434b513ed1a095a1ef00b04db7e94"
 ACTUAL="$(sha256sum "$TEMP_DIR/canonical.mid" | awk '{print $1}')"
 if [[ "$ACTUAL" != "$EXPECTED" ]]; then
   echo "Canonical MIDI changed: expected ${EXPECTED}, got ${ACTUAL}" >&2

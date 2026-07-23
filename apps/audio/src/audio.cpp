@@ -136,11 +136,17 @@ double oscillator(TrackRole role, int pitch, double phase, std::uint64_t noise_s
         const auto noise = static_cast<double>((noise_state >> 24U) & 0xffffU) / 32767.5 - 1.0;
         return noise * 0.65;
     }
+    if (role == TrackRole::Percussion) {
+        return std::sin(phase) * 0.72 + std::sin(phase * 2.0) * 0.28;
+    }
     if (role == TrackRole::Bass) {
         return std::sin(phase) * 0.72 + (std::sin(phase) >= 0.0 ? 0.28 : -0.28);
     }
     if (role == TrackRole::Harmony) {
         return std::sin(phase);
+    }
+    if (role == TrackRole::Texture) {
+        return std::sin(phase) * 0.78 + std::sin(phase * 0.5) * 0.22;
     }
     return std::asin(std::sin(phase)) * (2.0 / pi);
 }
@@ -149,12 +155,16 @@ double role_gain(TrackRole role) {
     switch (role) {
     case TrackRole::Drums:
         return 0.30;
+    case TrackRole::Percussion:
+        return 0.11;
     case TrackRole::Bass:
         return 0.20;
     case TrackRole::Harmony:
         return 0.13;
     case TrackRole::Melody:
         return 0.17;
+    case TrackRole::Texture:
+        return 0.09;
     }
     return 0.1;
 }
@@ -194,6 +204,8 @@ PcmAudio render_audio(const Song& song) {
                 double envelope = attack * release;
                 if (track.role == TrackRole::Drums) {
                     envelope *= std::exp(-6.0 * local / std::max(1.0, static_cast<double>(note_frames)));
+                } else if (track.role == TrackRole::Percussion) {
+                    envelope *= std::exp(-3.2 * local / std::max(1.0, static_cast<double>(note_frames)));
                 }
                 noise = noise * 6364136223846793005ULL + 1442695040888963407ULL;
                 const double phase = 2.0 * pi * frequency * local / result.sample_rate;

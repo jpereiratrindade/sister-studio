@@ -17,10 +17,12 @@ FluidR3 GM para `var/models/soundfonts/`. A imagem rpm-ostree e sua pilha Mesa
 não são alteradas.
 
 Os conjuntos disponíveis são Studio, Acústico, Jazz, Orquestral, Pop, Rock,
-Blues, Câmara, Folk, Brasileiro e Eletrônico. Cada conjunto troca os quatro
-papéis controláveis da composição — percussão, baixo, harmonia e melodia — por
-programas General MIDI coerentes. A qualidade final depende do banco SoundFont
-selecionado.
+Blues, Câmara, Folk, Brasileiro e Eletrônico. Cada conjunto associa seis
+camadas controláveis — bateria, percussão auxiliar, baixo, harmonia, melodia e
+textura/contramelodia — a programas General MIDI coerentes. Ativação e volume
+pertencem ao mesmo canal do mixer. O motor C++ publica a associação canônica em
+`GET /api/ensembles`; a interface não decide os instrumentos de forma
+independente. A qualidade final depende do banco SoundFont selecionado.
 
 Modelos e bancos ficam em `var/models/`, não são enviados ao SisTer e não são
 incluídos no Git. Os metadados da geração registram o perfil e apenas o nome do

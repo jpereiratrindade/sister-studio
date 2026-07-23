@@ -35,12 +35,13 @@ int main() {
     request.key = "C";
     request.scale = "minor";
     request.seed = 12345;
-    request.layers = {true, true, true, true};
+    request.layers = {true, true, true, true, true, true};
 
     require(!sister_audio::validate(request).has_value(), "valid request should pass");
     const auto first = sister_audio::generate_song(request);
     const auto second = sister_audio::generate_song(request);
     require(first == second, "same parameters and seed must produce the same song");
+    require(first.tracks.size() == 6, "six enabled instrument layers must generate six MIDI tracks");
 
     const auto first_midi = sister_audio::export_midi(first);
     const auto second_midi = sister_audio::export_midi(second);
@@ -61,14 +62,24 @@ int main() {
             "WAV format marker must be valid");
 
     bool found_drums = false;
+    bool found_percussion = false;
     bool found_melody = false;
+    bool found_texture = false;
     for (const auto& track : first.tracks) {
         if (track.role == sister_audio::TrackRole::Drums) {
             found_drums = true;
             require(track.midi_channel == 9, "drums must use General MIDI channel 10");
         }
+        if (track.role == sister_audio::TrackRole::Percussion) {
+            found_percussion = true;
+            require(track.midi_channel == 4, "auxiliary percussion must use an independent MIDI channel");
+        }
         if (track.role == sister_audio::TrackRole::Melody) {
             found_melody = true;
+        }
+        if (track.role == sister_audio::TrackRole::Texture) {
+            found_texture = true;
+            require(track.midi_channel == 5, "texture must use an independent MIDI channel");
         }
         for (const auto& note : track.notes) {
             require(note.pitch >= 0 && note.pitch <= 127, "pitch must fit MIDI");
@@ -79,17 +90,26 @@ int main() {
             }
         }
     }
-    require(found_drums && found_melody, "requested layers must be generated");
+    require(found_drums && found_percussion && found_melody && found_texture,
+            "all requested layers must be generated");
 
     request.bpm = 20;
     require(sister_audio::validate(request).has_value(), "invalid BPM must be rejected");
     request.bpm = 80;
-    request.layers = {false, false, false, false};
+    request.layers = {false, false, false, false, false, false};
     require(sister_audio::validate(request).has_value(), "at least one layer is required");
 
     const auto preset_json = sister_audio::presets_to_json();
     require(preset_json.find("\"ambient\"") != std::string::npos, "ambient preset must be exposed");
     require(sister_audio::presets().size() >= 3, "at least three presets are required");
+    const auto ensemble_json = sister_audio::ensembles_to_json();
+    require(ensemble_json.find(R"("electronic")") != std::string::npos,
+            "electronic ensemble metadata must be exposed");
+    require(ensemble_json.find(R"("percussion":{"name":"Bateria sintetizada","program":118})") !=
+                std::string::npos,
+            "ensemble metadata must match the canonical MIDI instrument");
+    require(ensemble_json.find(R"("texture":{"name":"Pad new age","program":88})") != std::string::npos,
+            "ensemble metadata must expose the texture instrument");
     const auto parsed = sister_audio::request_from_json(R"({"seed":18446744073709551615,"style":"minimal"})");
     require(parsed.seed == 18446744073709551615ULL, "uint64 seed must be parsed without precision loss");
     const auto soundfont_request =
@@ -99,7 +119,7 @@ int main() {
     invalid_renderer.renderer = "unknown";
     require(sister_audio::validate(invalid_renderer).has_value(), "unknown renderer must be rejected");
     auto quieter = sister_audio::request_from_json(
-        R"({"style":"upbeat","drums_volume":0.5,"bass_volume":0,"harmony_volume":0.75,"melody_volume":1})");
+        R"({"style":"upbeat","drums_volume":0.5,"percussion_volume":0.6,"bass_volume":0,"harmony_volume":0.75,"melody_volume":1,"texture_volume":0.4})");
     const auto quieter_song = sister_audio::generate_song(quieter);
     const auto bass = std::find_if(quieter_song.tracks.begin(), quieter_song.tracks.end(), [](const auto& track) {
         return track.role == sister_audio::TrackRole::Bass;
@@ -110,6 +130,9 @@ int main() {
     quieter.volumes.drums = 1.1;
     require(sister_audio::validate(quieter).has_value(), "track volume above one must be rejected");
     quieter.volumes.drums = 1.0;
+    quieter.volumes.texture = -0.1;
+    require(sister_audio::validate(quieter).has_value(), "texture volume below zero must be rejected");
+    quieter.volumes.texture = 0.4;
     auto jazz = sister_audio::request_from_json(R"({"style":"upbeat","ensemble":"jazz"})");
     const auto jazz_song = sister_audio::generate_song(jazz);
     const auto jazz_drums = std::find_if(jazz_song.tracks.begin(), jazz_song.tracks.end(), [](const auto& track) {

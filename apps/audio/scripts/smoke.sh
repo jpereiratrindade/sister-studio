@@ -14,8 +14,13 @@ grep -q 'id="ensemble"' "$TEMP_DIR/index.html"
 grep -q 'new Audio(state.generation.wav_url)' "$TEMP_DIR/app.js"
 grep -q 'jazz: {drums: "Bateria jazz"' "$TEMP_DIR/app.js"
 grep -q 'brazilian: {drums: "Bateria acústica"' "$TEMP_DIR/app.js"
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.7"'
+grep -q 'percussion: "Bateria sintetizada"' "$TEMP_DIR/app.js"
+grep -q 'texture: "Pad new age"' "$TEMP_DIR/app.js"
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.8"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
+curl -fsS "$BASE_URL/api/ensembles" >"$TEMP_DIR/ensembles.json"
+grep -q '"percussion":{"name":"Bateria sintetizada","program":118}' "$TEMP_DIR/ensembles.json"
+grep -q '"texture":{"name":"Pad new age","program":88}' "$TEMP_DIR/ensembles.json"
 INVALID_STATUS="$(
   curl -sS -o "$TEMP_DIR/invalid.json" -w '%{http_code}' \
     -H "$TEST_USER_HEADER" -H 'Content-Type: application/json' \
@@ -25,7 +30,7 @@ INVALID_STATUS="$(
 test "$INVALID_STATUS" = "400"
 grep -q '"INVALID_GENERATION_REQUEST"' "$TEMP_DIR/invalid.json"
 
-REQUEST='{"bpm":80,"duration_seconds":30,"style":"ambient","intensity":0.35,"complexity":0.4,"key":"C","scale":"minor","seed":12345,"layers":{"drums":true,"bass":true,"harmony":true,"melody":true}}'
+REQUEST='{"bpm":80,"duration_seconds":30,"style":"ambient","intensity":0.35,"complexity":0.4,"key":"C","scale":"minor","seed":12345,"layers":{"drums":true,"percussion":true,"bass":true,"harmony":true,"melody":true,"texture":true},"percussion_volume":0.72,"texture_volume":0.68}'
 curl -fsS -H "$TEST_USER_HEADER" -H 'Content-Type: application/json' -d "$REQUEST" "$BASE_URL/api/generations" >"$TEMP_DIR/first.json"
 curl -fsS -H "$TEST_USER_HEADER" -H 'Content-Type: application/json' -d "$REQUEST" "$BASE_URL/api/generations" >"$TEMP_DIR/second.json"
 

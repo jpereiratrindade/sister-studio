@@ -7,7 +7,7 @@
 
 namespace sister_audio {
 
-enum class TrackRole { Drums, Bass, Harmony, Melody };
+enum class TrackRole { Drums, Percussion, Bass, Harmony, Melody, Texture };
 
 struct NoteEvent {
     int pitch{};
@@ -43,16 +43,20 @@ struct Song {
 
 struct Layers {
     bool drums{true};
+    bool percussion{false};
     bool bass{true};
     bool harmony{true};
     bool melody{false};
+    bool texture{true};
 };
 
 struct TrackVolumes {
     double drums{1.0};
+    double percussion{0.72};
     double bass{1.0};
     double harmony{1.0};
     double melody{1.0};
+    double texture{0.68};
 };
 
 struct GenerationRequest {
@@ -82,6 +86,7 @@ std::optional<std::string> validate(const GenerationRequest& request);
 Song generate_song(const GenerationRequest& request);
 std::string song_to_json(const Song& song);
 std::string presets_to_json();
+std::string ensembles_to_json();
 std::string role_name(TrackRole role);
 GenerationRequest request_from_json(const std::string& json);
 
