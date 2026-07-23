@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.6] - 2026-07-23
+
+### Corrigido
+
+- smoke test da interface evita falso negativo de `curl` com `pipefail` ao
+  validar arquivos maiores.
+
 ## [0.3.0-alpha.5] - 2026-07-23
 
 ### Alterado
@@ -85,6 +92,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.6]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.5...v0.3.0-alpha.6
 [0.3.0-alpha.5]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
 [0.3.0-alpha.4]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.2...v0.3.0-alpha.3

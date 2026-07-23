@@ -7,11 +7,13 @@ TEST_USER_HEADER="X-Sister-User-Id: 00000000-0000-4000-8000-000000000001"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
-curl -fsS "$BASE_URL/" | grep -q "Integração SisTer"
-curl -fsS "$BASE_URL/" | grep -q 'id="ensemble"'
-curl -fsS "$BASE_URL/app.js" | grep -q 'new Audio(state.generation.wav_url)'
-curl -fsS "$BASE_URL/app.js" | grep -q 'jazz: {drums: "Bateria jazz"'
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.5"'
+curl -fsS "$BASE_URL/" >"$TEMP_DIR/index.html"
+curl -fsS "$BASE_URL/app.js" >"$TEMP_DIR/app.js"
+grep -q "Integração SisTer" "$TEMP_DIR/index.html"
+grep -q 'id="ensemble"' "$TEMP_DIR/index.html"
+grep -q 'new Audio(state.generation.wav_url)' "$TEMP_DIR/app.js"
+grep -q 'jazz: {drums: "Bateria jazz"' "$TEMP_DIR/app.js"
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.6"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 INVALID_STATUS="$(
   curl -sS -o "$TEMP_DIR/invalid.json" -w '%{http_code}' \
