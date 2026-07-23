@@ -1,0 +1,21 @@
+# Changelog
+
+Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
+
+## [0.1.0] - 2026-07-23
+
+### Adicionado
+
+- gateway HTTPS e shell de produto em C++20;
+- composição procedural com exportação MIDI, WAV e OGG;
+- síntese e clonagem de voz com Pocket TTS;
+- editor e renderizador de vídeo com FFmpeg;
+- autenticação multiusuário e administração de contas;
+- isolamento de arquivos e workspaces por usuário;
+- biblioteca para download, reutilização e exclusão de arquivos;
+- supressão de perfis vocais personalizados;
+- governança de engenharia, LGPD e proposta da API SisTer;
+- pipeline de qualidade e integração contínua;
+- licença GPL-3.0-only.
+
+[0.1.0]: https://github.com/jpereiratrindade/sister-studio/releases/tag/v0.1.0

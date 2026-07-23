@@ -121,6 +121,8 @@ Antes da primeira publicação, use o
 [checklist de publicação](docs/publication-checklist.md) e revise
 [os componentes de terceiros](THIRD_PARTY_NOTICES.md).
 
+Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
+
 ## Migração
 
 As bases antigas são preservadas durante a homologação. Para importar novamente

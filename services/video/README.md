@@ -128,7 +128,6 @@ python3 gerar_video.py \
 ├── gerar_video.py          pipeline de renderização FFmpeg
 ├── iniciar.sh              inicializador completo
 ├── project.example.json    modelo versionado do projeto inicial
-├── project.example.json    modelo versionado do projeto inicial
 ├── requirements.txt        dependências Python
 ├── templates/index.html    interface web
 ├── contracts/              manifesto de integração SisTer
