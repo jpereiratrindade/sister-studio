@@ -11,15 +11,21 @@ Licença do monorepo: `GPL-3.0-only`.
 
 ## API com o SisTer
 
-O contrato inicial está em
-`contracts/sister_api_v1.proposal.json`. Ele é uma proposta de governança e
-**ainda não representa endpoints implementados**.
+O contrato versionado está em `contracts/sister_api_v1.json`. A fase 1
+implementa descoberta de capacidades e saúde sanitizada. Trabalhos delegados e
+troca de artefatos permanecem explicitamente planejados e desabilitados.
 
 A integração começa com descoberta de capacidades e saúde sanitizada. Dados de
 usuários, voz, textos, mídia, caminhos e auditoria não são ofertados por padrão.
 Troca de artefatos depende de autorização explícita, finalidade, base
 autorizativa, retenção e escopo expirável.
 
-Antes da implementação, devem ser decididos os papéis de controlador e operador,
-o mecanismo de identidade de serviço e o registro das operações de tratamento.
-Consulte `docs/governance/DATA_PROTECTION.md`.
+O gateway exige um token de serviço gerado em `var/run/` e o SisTer valida o
+certificado TLS. A configuração do consumidor usa `SISTER_STUDIO_TOKEN_FILE`,
+`SISTER_STUDIO_CA_FILE`, `SISTER_STUDIO_HOST` e `SISTER_STUDIO_PORT`; nenhum
+segredo ou caminho de implantação integra o contrato.
+
+Antes de qualquer fase que trate conteúdo ou artefatos, devem ser decididos os
+papéis de controlador e operador e criado o registro das operações de
+tratamento. Consulte `docs/governance/DATA_PROTECTION.md` e
+`docs/governance/SISTER_API.md`.

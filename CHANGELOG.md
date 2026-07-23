@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.2.0] - 2026-07-23
+
+### Adicionado
+
+- API autenticada para descoberta de capacidades e saúde sanitizada pelo SisTer;
+- contratos JSON Schema compartilhados entre produtor e consumidor;
+- token de serviço fora do repositório e TLS com validação obrigatória;
+- governança da evolução da integração, incluindo LGPD e risco de
+  reidentificação.
+
 ## [0.1.0] - 2026-07-23
 
 ### Adicionado
@@ -18,4 +28,5 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.2.0]: https://github.com/jpereiratrindade/sister-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jpereiratrindade/sister-studio/releases/tag/v0.1.0

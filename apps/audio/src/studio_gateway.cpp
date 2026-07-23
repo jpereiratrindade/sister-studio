@@ -1,5 +1,6 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
 #include <sys/socket.h>
@@ -8,11 +9,16 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <csignal>
 #include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <optional>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -111,6 +117,94 @@ bool send_tls(SSL* ssl, const char* data, std::size_t size) {
     return true;
 }
 
+void send_json(SSL* ssl, int status, std::string_view reason, const std::string& body) {
+    const auto response = "HTTP/1.1 " + std::to_string(status) + " " + std::string(reason) +
+                          "\r\nContent-Type: application/json; charset=utf-8\r\n"
+                          "Cache-Control: no-store\r\nContent-Length: " +
+                          std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+    send_tls(ssl, response.data(), response.size());
+}
+
+std::string read_secret(const std::string& path) {
+    std::ifstream input(path);
+    std::string secret;
+    std::getline(input, secret);
+    while (!secret.empty() && std::isspace(static_cast<unsigned char>(secret.back()))) {
+        secret.pop_back();
+    }
+    return secret;
+}
+
+bool secure_equal(std::string_view left, std::string_view right) {
+    return left.size() == right.size() &&
+           CRYPTO_memcmp(left.data(), right.data(), left.size()) == 0;
+}
+
+bool module_available(int port) {
+    const int probe = socket(AF_INET, SOCK_STREAM, 0);
+    if (probe < 0) {
+        return false;
+    }
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(static_cast<std::uint16_t>(port));
+    inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
+    const bool available = connect(probe, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0;
+    close(probe);
+    return available;
+}
+
+std::string utc_now() {
+    const auto now = std::chrono::system_clock::now();
+    const auto value = std::chrono::system_clock::to_time_t(now);
+    std::tm utc{};
+    gmtime_r(&value, &utc);
+    std::ostringstream output;
+    output << std::put_time(&utc, "%Y-%m-%dT%H:%M:%SZ");
+    return output.str();
+}
+
+std::string capabilities_json() {
+    return R"json({"contract_id":"sister-studio.integration","contract_version":"1.0.0","system":{"id":"sister_studio","name":"Sister-Studio","version":"0.2.0"},"capabilities":[{"id":"composition","name":"Composição musical","inputs":["generation_parameters"],"outputs":["midi","wav","ogg"],"operation_data_class":"may_contain_personal_data"},{"id":"voice","name":"Síntese e clonagem de voz","inputs":["text","voice_sample"],"outputs":["wav","srt","voice_profile"],"operation_data_class":"high_risk_personal_data"},{"id":"video","name":"Composição de vídeo","inputs":["images","audio","subtitles","project_configuration"],"outputs":["mp4"],"operation_data_class":"may_contain_personal_data"}],"sharing":{"scope":"restricted","contains_personal_data":false,"contains_sensitive_data":false,"content_included":false}})json";
+}
+
+std::string health_json() {
+    const bool composition = module_available(18013);
+    const bool voice = module_available(18043);
+    const bool video = module_available(18014);
+    const auto state = [](bool available) { return available ? "available" : "offline"; };
+    const auto status = composition && voice && video ? "ok" : "degraded";
+    return "{\"contract_id\":\"sister-studio.integration\",\"contract_version\":\"1.0.0\","
+           "\"status\":\"" +
+           std::string(status) + "\",\"checked_at\":\"" + utc_now() +
+           "\",\"modules\":[{\"id\":\"composition\",\"status\":\"" + state(composition) +
+           "\"},{\"id\":\"voice\",\"status\":\"" + state(voice) +
+           "\"},{\"id\":\"video\",\"status\":\"" + state(video) + "\"}]}";
+}
+
+bool handle_sister_integration(SSL* ssl, const std::string& method, const std::string& path,
+                               const std::string& headers, const std::string& token) {
+    const auto query = path.find('?');
+    const auto clean_path = path.substr(0, query);
+    if (clean_path != "/api/sister/v1/capabilities" && clean_path != "/api/sister/v1/health") {
+        return false;
+    }
+    if (method != "GET") {
+        send_json(ssl, 405, "Method Not Allowed", "{\"error\":\"method_not_allowed\"}");
+        return true;
+    }
+    const auto authorization = header_value(headers, "Authorization");
+    constexpr std::string_view bearer = "Bearer ";
+    if (authorization.rfind(bearer, 0) != 0 ||
+        !secure_equal(std::string_view(authorization).substr(bearer.size()), token)) {
+        send_json(ssl, 401, "Unauthorized", "{\"error\":\"integration_authentication_required\"}");
+        return true;
+    }
+    send_json(ssl, 200, "OK",
+              clean_path.ends_with("/capabilities") ? capabilities_json() : health_json());
+    return true;
+}
+
 bool public_path(const std::string& path) {
     const auto query = path.find('?');
     const auto clean_path = path.substr(0, query);
@@ -194,7 +288,7 @@ void fail(SSL* ssl, int status, const std::string& message) {
     send_tls(ssl, response.data(), response.size());
 }
 
-void handle_client(int client, SSL_CTX* context) {
+void handle_client(int client, SSL_CTX* context, const std::string& integration_token) {
     SSL* ssl = SSL_new(context);
     SSL_set_fd(ssl, client);
     if (SSL_accept(ssl) <= 0) {
@@ -234,8 +328,15 @@ void handle_client(int client, SSL_CTX* context) {
         close(client);
         return;
     }
+    const auto method = first_line.substr(0, method_end);
     const auto path = first_line.substr(method_end + 1, path_end - method_end - 1);
     const auto headers = buffered.substr(first_end + 2, header_end - first_end - 2);
+    if (handle_sister_integration(ssl, method, path, headers, integration_token)) {
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
     const auto user_id = public_path(path) ? std::optional<std::string>{} : authenticated_user(headers);
     if (!public_path(path) && !user_id) {
         require_login(ssl, api_path(path));
@@ -267,7 +368,6 @@ void handle_client(int client, SSL_CTX* context) {
         return;
     }
 
-    const auto method = first_line.substr(0, method_end);
     const auto version = first_line.substr(path_end + 1);
     std::string forwarded = method + " " + destination.path + " " + version + "\r\n";
     std::size_t position = 0;
@@ -330,8 +430,14 @@ int main(int argc, char** argv) {
     const auto port = std::stoi(argument(argc, argv, "--port", "8443"));
     const auto certificate = argument(argc, argv, "--cert", "");
     const auto key = argument(argc, argv, "--key", "");
-    if (certificate.empty() || key.empty()) {
-        std::cerr << "certificate_and_key_required\n";
+    const auto integration_token_file = argument(argc, argv, "--integration-token-file", "");
+    const auto integration_token = read_secret(integration_token_file);
+    if (certificate.empty() || key.empty() || integration_token_file.empty()) {
+        std::cerr << "certificate_key_and_integration_token_file_required\n";
+        return 1;
+    }
+    if (integration_token.size() < 32) {
+        std::cerr << "integration_token_invalid\n";
         return 1;
     }
     SSL_CTX* context = SSL_CTX_new(TLS_server_method());
@@ -361,7 +467,7 @@ int main(int argc, char** argv) {
     while (running) {
         const int client = accept(server, nullptr, nullptr);
         if (client >= 0) {
-            std::thread(handle_client, client, context).detach();
+            std::thread(handle_client, client, context, integration_token).detach();
         }
     }
     close(server);

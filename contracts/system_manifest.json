@@ -1,11 +1,14 @@
 {
   "system_id": "sister_studio",
   "system_name": "Sister-Studio",
-  "system_version": "0.1.0",
+  "system_version": "0.2.0",
   "contract_version": "sister-contracts/0.1.0",
   "license": "GPL-3.0-only",
   "type": "audiovisual_production_studio",
   "primary_runtime": "C++20",
+  "operational_mode": ["local_web", "local_cli", "local_network"],
+  "integration_modes": ["authenticated_local_api"],
+  "responsible_repository": "jpereiratrindade/sister-studio",
   "identity": {
     "authority": "sister_studio",
     "registry": "postgresql",
@@ -13,8 +16,8 @@
     "public_entrypoint": "/login"
   },
   "sister_integration": {
-    "status": "proposed",
-    "contract": "contracts/sister_api_v1.proposal.json",
+    "status": "phase_1_implemented",
+    "contract": "contracts/sister_api_v1.json",
     "default_data_sharing": "none",
     "personal_data_by_default": false,
     "artifact_exchange_by_default": false
@@ -26,12 +29,64 @@
     {"id": "video", "path": "services/video", "runtime": "Python/FFmpeg", "role": "audiovisual_editor_and_renderer"}
   ],
   "imports": ["voice_sample", "generation_parameters", "text"],
-  "exports": ["midi_file", "wav_file", "ogg_file", "srt_file", "voice_profile"],
-  "access": {"platform_url": "https://127.0.0.1:8443", "access_label": "Abrir Sister-Studio", "access_mode": "local"},
+  "exports": ["capability_catalog", "sanitized_service_health"],
+  "access": {"platform_url": "https://127.0.0.1:8443", "access_label": "Abrir Sister-Studio", "access_mode": "local_network"},
+  "sharing_policy": {
+    "shareable_with_sister": [
+      "capability_catalog",
+      "supported_format_matrix",
+      "contract_versions",
+      "sanitized_service_health"
+    ],
+    "native_to_system": [
+      "user_identity",
+      "voice_samples",
+      "voice_profiles",
+      "input_text",
+      "generated_media",
+      "projects",
+      "audit_events"
+    ],
+    "public_outputs": [
+      "system_identity",
+      "system_version",
+      "contract_version"
+    ],
+    "restricted_outputs": [
+      "capability_catalog",
+      "supported_format_matrix",
+      "sanitized_service_health"
+    ],
+    "private_outputs": [
+      "user_identity",
+      "voice_samples",
+      "voice_profiles",
+      "input_text",
+      "generated_media",
+      "projects",
+      "audit_events"
+    ],
+    "sensitive_topics": [
+      "voice_biometrics",
+      "personal_data",
+      "user_authored_content",
+      "copyrighted_media"
+    ],
+    "dikw_role": {
+      "offers_as_information": [
+        "creative_capabilities",
+        "interoperability_formats",
+        "sanitized_operational_health"
+      ],
+      "received_by_sister_as": "data",
+      "sister_transforms_into": ["information", "knowledge"]
+    }
+  },
   "data_policy": {
     "runtime_root": "var",
     "ownership_key": "user_id",
     "user_file_isolation": true,
+    "allows_offline_sync": false,
     "requires_provenance": true,
     "requires_schema_validation": true,
     "secrets_in_repository": false,

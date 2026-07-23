@@ -1,14 +1,15 @@
 {
   "schema_version": "sister-integration-contract/1",
-  "contract_id": "sister-studio.sister-api",
-  "version": "1.0.0-proposal",
-  "status": "proposal_not_implemented",
+  "contract_id": "sister-studio.integration",
+  "version": "1.0.0",
+  "status": "phase_1_implemented",
   "transport": {
     "protocol": "https",
     "base_path": "/api/sister/v1",
-    "authentication": "service_identity_required",
-    "authorization": "deny_by_default_scoped_grants",
-    "network_policy": "explicit_allowlist"
+    "authentication": "bearer_token_from_runtime_secret",
+    "authorization": "deny_by_default",
+    "tls_peer_verification": true,
+    "network_policy": "gateway_scope_with_firewall_restriction_when_remote"
   },
   "privacy": {
     "default": "no_personal_data",
@@ -22,6 +23,7 @@
   },
   "resources": {
     "capabilities": {
+      "status": "implemented",
       "method": "GET",
       "path": "/capabilities",
       "purpose": "service_discovery",
@@ -35,6 +37,7 @@
       ]
     },
     "health": {
+      "status": "implemented",
       "method": "GET",
       "path": "/health",
       "purpose": "availability_monitoring",
@@ -53,6 +56,7 @@
       ]
     },
     "jobs_create": {
+      "status": "planned",
       "method": "POST",
       "path": "/jobs",
       "purpose": "delegated_audiovisual_operation",
@@ -77,6 +81,7 @@
       ]
     },
     "jobs_status": {
+      "status": "planned",
       "method": "GET",
       "path": "/jobs/{job_id}",
       "purpose": "delegated_job_tracking",
@@ -96,6 +101,7 @@
       ]
     },
     "artifact_grant": {
+      "status": "planned",
       "method": "POST",
       "path": "/artifacts/{artifact_id}/grants",
       "purpose": "explicit_scoped_artifact_exchange",
@@ -129,8 +135,7 @@
     "filesystem_path"
   ],
   "open_decisions": [
-    "controller_and_operator_roles",
-    "service_authentication_mechanism",
+    "controller_and_operator_roles_for_personal_data_flows",
     "approved_purposes_and_legal_bases",
     "artifact_exchange_policy",
     "retention_schedule",

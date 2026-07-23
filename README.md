@@ -101,9 +101,9 @@ somente o usuário obtido de uma sessão válida. Consulta, download e exclusão
 repetem a verificação de propriedade. Veja
 [acesso e arquivos](docs/access-and-files.md).
 
-A futura API com o SisTer está em fase de contrato. Por padrão ela oferece
-somente capacidades e saúde sanitizada, sem dados pessoais, voz, texto ou mídia.
-Veja a [proposta de integração](SISTER_INTEGRATION.md).
+A API inicial com o SisTer oferece somente capacidades e saúde sanitizada, com
+token de serviço e TLS verificado, sem dados pessoais, voz, texto ou mídia.
+Veja a [integração](SISTER_INTEGRATION.md).
 
 ## Desenvolvimento e testes
 
