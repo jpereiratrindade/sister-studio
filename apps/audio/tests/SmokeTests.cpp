@@ -112,6 +112,61 @@ int main() {
             "ensemble metadata must expose the texture instrument");
     const auto parsed = sister_audio::request_from_json(R"({"seed":18446744073709551615,"style":"minimal"})");
     require(parsed.seed == 18446744073709551615ULL, "uint64 seed must be parsed without precision loss");
+    auto harmonic = sister_audio::request_from_json(
+        R"({"style":"minimal","progression":"jazz","register":"high","voicing":"open","harmonic_tension":0.8,"drums":false,"percussion":false,"bass":true,"harmony":true,"melody":false,"texture":false})");
+    require(harmonic.progression == "jazz" && harmonic.register_range == "high" &&
+                harmonic.voicing == "open" && harmonic.harmonic_tension == 0.8,
+            "harmonic controls must be parsed");
+    const auto high_song = sister_audio::generate_song(harmonic);
+    auto middle = harmonic;
+    middle.register_range = "middle";
+    const auto middle_song = sister_audio::generate_song(middle);
+    const auto high_bass =
+        std::find_if(high_song.tracks.begin(), high_song.tracks.end(), [](const auto& track) {
+            return track.role == sister_audio::TrackRole::Bass;
+        });
+    const auto middle_bass =
+        std::find_if(middle_song.tracks.begin(), middle_song.tracks.end(), [](const auto& track) {
+            return track.role == sister_audio::TrackRole::Bass;
+        });
+    require(high_bass != high_song.tracks.end() && middle_bass != middle_song.tracks.end() &&
+                high_bass->notes.front().pitch == middle_bass->notes.front().pitch + 12,
+            "high register must transpose pitched tracks by one octave");
+    auto low_tension = middle;
+    low_tension.voicing = "close";
+    low_tension.harmonic_tension = 0.0;
+    auto high_tension = low_tension;
+    high_tension.harmonic_tension = 0.8;
+    const auto low_tension_song = sister_audio::generate_song(low_tension);
+    const auto high_tension_song = sister_audio::generate_song(high_tension);
+    const auto low_harmony =
+        std::find_if(low_tension_song.tracks.begin(), low_tension_song.tracks.end(), [](const auto& track) {
+            return track.role == sister_audio::TrackRole::Harmony;
+        });
+    const auto high_harmony =
+        std::find_if(high_tension_song.tracks.begin(), high_tension_song.tracks.end(), [](const auto& track) {
+            return track.role == sister_audio::TrackRole::Harmony;
+        });
+    require(low_harmony != low_tension_song.tracks.end() && high_harmony != high_tension_song.tracks.end() &&
+                high_harmony->notes.size() > low_harmony->notes.size(),
+            "harmonic tension must add chord extensions");
+    auto pedal = middle;
+    pedal.progression = "pedal";
+    require(sister_audio::export_midi(sister_audio::generate_song(pedal)) !=
+                sister_audio::export_midi(middle_song),
+            "different chord progressions must produce distinct MIDI");
+    auto invalid_harmony = harmonic;
+    invalid_harmony.progression = "unknown";
+    require(sister_audio::validate(invalid_harmony).has_value(), "unknown progression must be rejected");
+    invalid_harmony = harmonic;
+    invalid_harmony.register_range = "unknown";
+    require(sister_audio::validate(invalid_harmony).has_value(), "unknown register must be rejected");
+    invalid_harmony = harmonic;
+    invalid_harmony.voicing = "unknown";
+    require(sister_audio::validate(invalid_harmony).has_value(), "unknown voicing must be rejected");
+    invalid_harmony = harmonic;
+    invalid_harmony.harmonic_tension = 1.1;
+    require(sister_audio::validate(invalid_harmony).has_value(), "harmonic tension above one must be rejected");
     const auto soundfont_request =
         sister_audio::request_from_json(R"({"style":"minimal","renderer":"soundfont"})");
     require(soundfont_request.renderer == "soundfont", "soundfont renderer must be parsed");

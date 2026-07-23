@@ -11,12 +11,14 @@ curl -fsS "$BASE_URL/" >"$TEMP_DIR/index.html"
 curl -fsS "$BASE_URL/app.js" >"$TEMP_DIR/app.js"
 grep -q "Integração SisTer" "$TEMP_DIR/index.html"
 grep -q 'id="ensemble"' "$TEMP_DIR/index.html"
+grep -q 'id="progression"' "$TEMP_DIR/index.html"
+grep -q 'id="harmonic-tension"' "$TEMP_DIR/index.html"
 grep -q 'new Audio(state.generation.wav_url)' "$TEMP_DIR/app.js"
 grep -q 'jazz: {drums: "Bateria jazz"' "$TEMP_DIR/app.js"
 grep -q 'brazilian: {drums: "Bateria acústica"' "$TEMP_DIR/app.js"
 grep -q 'percussion: "Bateria sintetizada"' "$TEMP_DIR/app.js"
 grep -q 'texture: "Pad new age"' "$TEMP_DIR/app.js"
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.8"'
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.9"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 curl -fsS "$BASE_URL/api/ensembles" >"$TEMP_DIR/ensembles.json"
 grep -q '"percussion":{"name":"Bateria sintetizada","program":118}' "$TEMP_DIR/ensembles.json"
@@ -30,9 +32,11 @@ INVALID_STATUS="$(
 test "$INVALID_STATUS" = "400"
 grep -q '"INVALID_GENERATION_REQUEST"' "$TEMP_DIR/invalid.json"
 
-REQUEST='{"bpm":80,"duration_seconds":30,"style":"ambient","intensity":0.35,"complexity":0.4,"key":"C","scale":"minor","seed":12345,"layers":{"drums":true,"percussion":true,"bass":true,"harmony":true,"melody":true,"texture":true},"percussion_volume":0.72,"texture_volume":0.68}'
+REQUEST='{"bpm":80,"duration_seconds":30,"style":"ambient","intensity":0.35,"complexity":0.4,"key":"C","scale":"minor","progression":"cinematic","register":"middle","voicing":"open","harmonic_tension":0.55,"seed":12345,"layers":{"drums":true,"percussion":true,"bass":true,"harmony":true,"melody":true,"texture":true},"percussion_volume":0.72,"texture_volume":0.68}'
 curl -fsS -H "$TEST_USER_HEADER" -H 'Content-Type: application/json' -d "$REQUEST" "$BASE_URL/api/generations" >"$TEMP_DIR/first.json"
 curl -fsS -H "$TEST_USER_HEADER" -H 'Content-Type: application/json' -d "$REQUEST" "$BASE_URL/api/generations" >"$TEMP_DIR/second.json"
+grep -q '"progression":"cinematic"' "$TEMP_DIR/first.json"
+grep -q '"harmonic_tension":0.55' "$TEMP_DIR/first.json"
 
 FIRST_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$TEMP_DIR/first.json")"
 SECOND_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$TEMP_DIR/second.json")"

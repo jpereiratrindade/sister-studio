@@ -5,7 +5,7 @@ web. O módulo Voz incorpora o Pocket-TTS para criação de perfil e síntese lo
 Com os mesmos parâmetros e a mesma seed, MIDI e WAV são idênticos. A exportação
 OGG usa FFmpeg/Vorbis para arquivos compactos.
 
-Na linha experimental `v0.3.0-alpha.8`, a interface também pode renderizar o
+Na linha experimental `v0.3.0-alpha.9`, a interface também pode renderizar o
 MIDI com FluidSynth e um banco SoundFont local. O sintetizador interno continua
 sendo o padrão e funciona sem dependências adicionais.
 

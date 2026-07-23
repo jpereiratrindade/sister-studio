@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071e38">
     <title>Sister-Studio · Produção audiovisual</title>
-    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.8">
+    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.9">
   </head>
   <body>
     <div class="system-layout">
@@ -133,6 +133,42 @@
                   <select id="scale" name="scale"><option value="minor">Menor</option><option value="major">Maior</option></select>
                 </label>
               </div>
+
+              <fieldset class="harmonic-controls">
+                <legend>Exploração harmônica</legend>
+                <label class="field">
+                  <span>Progressão</span>
+                  <select id="progression" name="progression">
+                    <option value="auto">Automática pelo preset</option>
+                    <option value="four_chords">Quatro acordes · I–V–vi–IV</option>
+                    <option value="cinematic">Cinemática · ampla e narrativa</option>
+                    <option value="jazz">Jazz · ii–V–I–vi</option>
+                    <option value="pedal">Pedal · I–IV–I–V</option>
+                  </select>
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span>Registro</span>
+                    <select id="register" name="register">
+                      <option value="low">Grave</option>
+                      <option value="middle" selected>Médio</option>
+                      <option value="high">Agudo</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Voicing</span>
+                    <select id="voicing" name="voicing">
+                      <option value="close" selected>Fechado</option>
+                      <option value="open">Aberto</option>
+                      <option value="inverted">Invertido</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="range-field">
+                  <span><b>Tensão harmônica</b><output id="harmonic-tension-value">25%</output></span>
+                  <input id="harmonic-tension" name="harmonic_tension" type="range" min="0" max="100" value="25">
+                </label>
+              </fieldset>
 
               <label class="range-field">
                 <span><b>Intensidade</b><output id="intensity-value">35%</output></span>
@@ -294,7 +330,7 @@
                 <span class="result-state">Somente leitura</span>
               </div>
               <div class="contract-facts">
-                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.8</strong></article>
+                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.9</strong></article>
                 <article><span>Contrato</span><strong>integration/1.0.0</strong></article>
                 <article><span>Transporte</span><strong>HTTPS + token</strong></article>
                 <article><span>Escopo</span><strong>Restrito</strong></article>
@@ -326,6 +362,6 @@
         </section>
       </main>
     </div>
-    <script src="/app.js?v=0.3.0-alpha.8"></script>
+    <script src="/app.js?v=0.3.0-alpha.9"></script>
   </body>
 </html>

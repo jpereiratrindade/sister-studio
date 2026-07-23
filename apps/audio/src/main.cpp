@@ -29,10 +29,13 @@ bool has_argument(int argc, char** argv, const std::string& name) {
 }
 
 void usage() {
-    std::cout << "Sister-Studio 0.3.0-alpha.8 (audio engine)\n"
+    std::cout << "Sister-Studio 0.3.0-alpha.9 (audio engine)\n"
               << "  sister_audio serve [--host 127.0.0.1] [--port 8013] [--web web] [--generated generated]\n"
               << "  sister_audio generate [--preset ambient] [--bpm 90] [--duration 30]\n"
               << "                        [--seed 12345] [--renderer classic|soundfont]\n"
+              << "                        [--progression auto|four_chords|cinematic|jazz|pedal]\n"
+              << "                        [--register low|middle|high] [--voicing close|open|inverted]\n"
+              << "                        [--harmonic-tension 0.0..1.0]\n"
               << "                        [--ensemble studio|acoustic|jazz|orchestral|pop|rock|blues|\n"
               << "                                    chamber|folk|brazilian|electronic]\n"
               << "                        [--output generated.mid]\n"
@@ -68,6 +71,12 @@ int main(int argc, char** argv) {
             request.seed = std::stoull(argument_value(argc, argv, "--seed", std::to_string(request.seed)));
             request.renderer = argument_value(argc, argv, "--renderer", request.renderer);
             request.ensemble = argument_value(argc, argv, "--ensemble", request.ensemble);
+            request.progression = argument_value(argc, argv, "--progression", request.progression);
+            request.register_range = argument_value(argc, argv, "--register", request.register_range);
+            request.voicing = argument_value(argc, argv, "--voicing", request.voicing);
+            request.harmonic_tension =
+                std::stod(argument_value(argc, argv, "--harmonic-tension",
+                                         std::to_string(request.harmonic_tension)));
             if (const auto error = sister_audio::validate(request)) {
                 throw std::invalid_argument(*error);
             }

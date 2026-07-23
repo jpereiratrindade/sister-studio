@@ -64,6 +64,10 @@ function applyPreset(id) {
   $("#intensity").value = Math.round(preset.intensity * 100);
   $("#complexity").value = Math.round(preset.complexity * 100);
   $("#scale").value = preset.scale;
+  $("#progression").value = preset.progression;
+  $("#register").value = preset.register;
+  $("#voicing").value = preset.voicing;
+  $("#harmonic-tension").value = Math.round(preset.harmonic_tension * 100);
   Object.entries(preset.layers).forEach(([layer, enabled]) => { $(`#${layer}`).checked = enabled; });
   Object.entries(preset.volumes || {}).forEach(([track, volume]) => {
     $(`#${track}-volume`).value = Math.round(volume * 100);
@@ -82,6 +86,10 @@ function requestFromForm() {
     complexity: Number($("#complexity").value) / 100,
     key: $("#key").value,
     scale: $("#scale").value,
+    progression: $("#progression").value,
+    register: $("#register").value,
+    voicing: $("#voicing").value,
+    harmonic_tension: Number($("#harmonic-tension").value) / 100,
     seed: Number($("#seed").value),
     renderer: $("#renderer").value,
     ensemble: $("#ensemble").value,
@@ -105,6 +113,7 @@ function requestFromForm() {
 function updateRangeLabels() {
   $("#intensity-value").textContent = `${$("#intensity").value}%`;
   $("#complexity-value").textContent = `${$("#complexity").value}%`;
+  $("#harmonic-tension-value").textContent = `${$("#harmonic-tension").value}%`;
   instrumentRoles.forEach((track) => {
     $(`#${track}-volume-value`).textContent = `${$(`#${track}-volume`).value}%`;
   });
@@ -237,11 +246,15 @@ function saveHistory() {
 }
 
 function applyRequest(request) {
-  ["style", "bpm", "duration_seconds", "intensity", "complexity", "key", "scale", "seed", "renderer", "ensemble"].forEach((key) => {
-    const elementId = key === "duration_seconds" ? "duration" : key;
+  ["style", "bpm", "duration_seconds", "intensity", "complexity", "key", "scale", "progression",
+    "register", "voicing", "harmonic_tension", "seed", "renderer", "ensemble"].forEach((key) => {
+    const elementId = key === "duration_seconds" ? "duration" :
+      key === "harmonic_tension" ? "harmonic-tension" : key;
     let value = request[key];
     if (value === undefined) return;
-    if (key === "intensity" || key === "complexity") value = Math.round(value * 100);
+    if (key === "intensity" || key === "complexity" || key === "harmonic_tension") {
+      value = Math.round(value * 100);
+    }
     if ($(`#${elementId}`)) $(`#${elementId}`).value = value;
   });
   Object.entries(request.layers || {}).forEach(([key, value]) => { $(`#${key}`).checked = value; });
@@ -396,7 +409,7 @@ async function init() {
     (button) => button.addEventListener("click", () => showView(button.dataset.view)),
   );
   $("#style").addEventListener("change", (event) => applyPreset(event.target.value));
-  ["intensity", "complexity", "seed", "drums-volume", "percussion-volume", "bass-volume",
+  ["intensity", "complexity", "harmonic-tension", "seed", "drums-volume", "percussion-volume", "bass-volume",
     "harmony-volume", "melody-volume", "texture-volume"]
     .forEach((id) => $(`#${id}`).addEventListener("input", updateRangeLabels));
   instrumentRoles.forEach((role) => {

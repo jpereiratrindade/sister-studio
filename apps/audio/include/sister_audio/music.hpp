@@ -67,6 +67,10 @@ struct GenerationRequest {
     double complexity{0.40};
     std::string key{"C"};
     std::string scale{"minor"};
+    std::string progression{"auto"};
+    std::string register_range{"middle"};
+    std::string voicing{"close"};
+    double harmonic_tension{0.25};
     std::uint64_t seed{12345};
     std::string renderer{"classic"};
     std::string ensemble{"studio"};

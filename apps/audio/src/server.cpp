@@ -191,6 +191,8 @@ std::string request_summary(const GenerationRequest& request) {
     out << "{\"bpm\":" << request.bpm << ",\"duration_seconds\":" << request.duration_seconds << ",\"style\":\""
         << request.style << "\",\"intensity\":" << request.intensity << ",\"complexity\":" << request.complexity
         << ",\"key\":\"" << request.key << "\",\"scale\":\"" << request.scale << "\",\"seed\":" << request.seed
+        << ",\"progression\":\"" << request.progression << "\",\"register\":\"" << request.register_range
+        << "\",\"voicing\":\"" << request.voicing << "\",\"harmonic_tension\":" << request.harmonic_tension
         << ",\"renderer\":\"" << request.renderer << "\",\"layers\":{\"drums\":"
         << (request.layers.drums ? "true" : "false") << ",\"percussion\":"
         << (request.layers.percussion ? "true" : "false") << ",\"bass\":"
@@ -259,7 +261,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         const auto soundfont_available = soundfont_renderer_available();
         const auto soundfont_name = configured_soundfont_name();
         return response(200, "OK",
-                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.8","runtime":"C++20","formats":)" +
+                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.9","runtime":"C++20","formats":)" +
                             formats + R"(,"audio_renderers":[{"id":"classic","available":true},{"id":"soundfont","available":)" +
                             (soundfont_available ? "true" : "false") + R"(,"soundfont":)" +
                             (soundfont_name.empty() ? "null" : "\"" + soundfont_name + "\"") +

@@ -292,10 +292,50 @@ Track generate_drums(const GenerationRequest& request, int bars, std::mt19937_64
 }
 
 std::vector<int> progression(const GenerationRequest& request) {
+    if (request.progression == "four_chords") {
+        return request.scale == "major" ? std::vector<int>{0, 4, 5, 3} : std::vector<int>{0, 5, 2, 6};
+    }
+    if (request.progression == "cinematic") {
+        return request.scale == "major" ? std::vector<int>{0, 5, 3, 4} : std::vector<int>{0, 5, 3, 6};
+    }
+    if (request.progression == "jazz") {
+        return {1, 4, 0, 5};
+    }
+    if (request.progression == "pedal") {
+        return {0, 3, 0, 4};
+    }
     if (request.scale == "major") {
         return request.style == "upbeat" ? std::vector<int>{0, 4, 5, 3} : std::vector<int>{0, 3, 4, 0};
     }
     return request.style == "ambient" ? std::vector<int>{0, 5, 2, 6} : std::vector<int>{0, 3, 4, 0};
+}
+
+int register_shift(const GenerationRequest& request) {
+    if (request.register_range == "low") {
+        return -1;
+    }
+    if (request.register_range == "high") {
+        return 1;
+    }
+    return 0;
+}
+
+std::vector<int> harmony_offsets(const GenerationRequest& request) {
+    std::vector<int> offsets;
+    if (request.voicing == "open") {
+        offsets = {0, 4, 9};
+    } else if (request.voicing == "inverted") {
+        offsets = {2, 4, 7};
+    } else {
+        offsets = {0, 2, 4};
+    }
+    if (request.harmonic_tension >= 0.34) {
+        offsets.push_back(6);
+    }
+    if (request.harmonic_tension >= 0.72) {
+        offsets.push_back(8);
+    }
+    return offsets;
 }
 
 Track generate_percussion(const GenerationRequest& request, int bars, int root) {
@@ -334,7 +374,7 @@ Track generate_bass(const GenerationRequest& request, int bars, int root) {
     const int note_ticks = 4 * kTicksPerQuarter / notes_per_bar;
     for (int bar = 0; bar < bars; ++bar) {
         const int degree = chords[static_cast<std::size_t>(bar) % chords.size()];
-        const int pitch = diatonic_pitch(root, request.scale, degree, 3);
+        const int pitch = diatonic_pitch(root, request.scale, degree, 3 + register_shift(request));
         for (int note = 0; note < notes_per_bar; ++note) {
             track.notes.push_back({pitch, 66 + static_cast<int>(request.intensity * 28.0),
                                    static_cast<std::int64_t>((bar * 4 * kTicksPerQuarter) + note * note_ticks),
@@ -351,11 +391,13 @@ Track generate_harmony(const GenerationRequest& request, int bars, int root) {
     track.midi_program = instrument.program;
     track.midi_bank = instrument.bank;
     const auto chords = progression(request);
+    const auto offsets = harmony_offsets(request);
     for (int bar = 0; bar < bars; ++bar) {
         const int degree = chords[static_cast<std::size_t>(bar) % chords.size()];
         const auto tick = static_cast<std::int64_t>(bar * 4 * kTicksPerQuarter);
-        for (int offset : {0, 2, 4}) {
-            track.notes.push_back({diatonic_pitch(root, request.scale, degree + offset, 4),
+        for (const int offset : offsets) {
+            track.notes.push_back({diatonic_pitch(root, request.scale, degree + offset,
+                                                 4 + register_shift(request)),
                                    48 + static_cast<int>(request.intensity * 24.0), tick,
                                    4 * kTicksPerQuarter - 40});
         }
@@ -380,7 +422,8 @@ Track generate_melody(const GenerationRequest& request, int bars, int root, std:
         const int candidate = degree(random);
         previous_degree += std::clamp(candidate - previous_degree, -2, 2);
         previous_degree = std::clamp(previous_degree, 0, 6);
-        track.notes.push_back({diatonic_pitch(root, request.scale, previous_degree, 5),
+        track.notes.push_back({diatonic_pitch(root, request.scale, previous_degree,
+                                              5 + register_shift(request)),
                                58 + static_cast<int>(request.intensity * 32.0),
                                static_cast<std::int64_t>(step * eighth), eighth - 35});
     }
@@ -399,9 +442,10 @@ Track generate_texture(const GenerationRequest& request, int bars, int root) {
     for (int bar = 0; bar < bars; ++bar) {
         const int degree = chords[static_cast<std::size_t>(bar) % chords.size()];
         for (int note = 0; note < notes_per_bar; ++note) {
-            const int counter_degree = degree + (note % 2 == 0 ? 4 : 2);
+            const int counter_degree =
+                degree + (note % 2 == 0 ? (request.harmonic_tension >= 0.6 ? 6 : 4) : 2);
             track.notes.push_back({
-                diatonic_pitch(root, request.scale, counter_degree, 4),
+                diatonic_pitch(root, request.scale, counter_degree, 4 + register_shift(request)),
                 38 + static_cast<int>(request.intensity * 24.0),
                 static_cast<std::int64_t>(bar * 4 * kTicksPerQuarter + note * 2 * kTicksPerQuarter),
                 note_ticks,
@@ -449,6 +493,10 @@ std::vector<Preset> presets() {
     minimal.intensity = 0.30;
     minimal.complexity = 0.20;
     minimal.scale = "minor";
+    minimal.progression = "pedal";
+    minimal.register_range = "middle";
+    minimal.voicing = "close";
+    minimal.harmonic_tension = 0.10;
     minimal.layers.melody = false;
     minimal.layers.percussion = false;
     minimal.layers.texture = false;
@@ -458,6 +506,9 @@ std::vector<Preset> presets() {
     ambient.style = "ambient";
     ambient.intensity = 0.35;
     ambient.complexity = 0.40;
+    ambient.progression = "cinematic";
+    ambient.voicing = "open";
+    ambient.harmonic_tension = 0.55;
     ambient.layers.drums = false;
     ambient.layers.texture = true;
 
@@ -467,6 +518,9 @@ std::vector<Preset> presets() {
     upbeat.intensity = 0.78;
     upbeat.complexity = 0.67;
     upbeat.scale = "major";
+    upbeat.progression = "four_chords";
+    upbeat.voicing = "inverted";
+    upbeat.harmonic_tension = 0.25;
     upbeat.layers.melody = true;
     upbeat.layers.percussion = true;
     upbeat.layers.texture = true;
@@ -494,6 +548,21 @@ std::optional<std::string> validate(const GenerationRequest& request) {
     }
     if (request.scale != "major" && request.scale != "minor") {
         return "A escala deve ser major ou minor.";
+    }
+    const std::array<const char*, 5> progressions{"auto", "four_chords", "cinematic", "jazz", "pedal"};
+    if (std::ranges::find(progressions, request.progression) == progressions.end()) {
+        return "A progressao harmonica informada nao e reconhecida.";
+    }
+    const std::array<const char*, 3> registers{"low", "middle", "high"};
+    if (std::ranges::find(registers, request.register_range) == registers.end()) {
+        return "O registro instrumental informado nao e reconhecido.";
+    }
+    const std::array<const char*, 3> voicings{"close", "open", "inverted"};
+    if (std::ranges::find(voicings, request.voicing) == voicings.end()) {
+        return "O voicing informado nao e reconhecido.";
+    }
+    if (request.harmonic_tension < 0.0 || request.harmonic_tension > 1.0) {
+        return "A tensao harmonica deve estar entre 0 e 1.";
     }
     if (request.renderer != "classic" && request.renderer != "soundfont") {
         return "O renderizador deve ser classic ou soundfont.";
@@ -613,7 +682,10 @@ std::string presets_to_json() {
         out << "{\"id\":\"" << preset.id << "\",\"name\":\"" << preset.name << "\",\"description\":\""
             << escape_json(preset.description) << "\",\"bpm\":" << preset.request.bpm << ",\"intensity\":"
             << preset.request.intensity << ",\"complexity\":" << preset.request.complexity << ",\"scale\":\""
-            << preset.request.scale << "\",\"layers\":{\"drums\":"
+            << preset.request.scale << "\",\"progression\":\"" << preset.request.progression
+            << "\",\"register\":\"" << preset.request.register_range << "\",\"voicing\":\""
+            << preset.request.voicing << "\",\"harmonic_tension\":" << preset.request.harmonic_tension
+            << ",\"layers\":{\"drums\":"
             << (preset.request.layers.drums ? "true" : "false") << ",\"percussion\":"
             << (preset.request.layers.percussion ? "true" : "false") << ",\"bass\":"
             << (preset.request.layers.bass ? "true" : "false") << ",\"harmony\":"
@@ -671,6 +743,10 @@ GenerationRequest request_from_json(const std::string& json) {
     request.complexity = number_value(json, "complexity", request.complexity);
     request.key = string_value(json, "key", request.key);
     request.scale = string_value(json, "scale", request.scale);
+    request.progression = string_value(json, "progression", request.progression);
+    request.register_range = string_value(json, "register", request.register_range);
+    request.voicing = string_value(json, "voicing", request.voicing);
+    request.harmonic_tension = number_value(json, "harmonic_tension", request.harmonic_tension);
     request.seed = unsigned_value(json, "seed", request.seed);
     request.renderer = string_value(json, "renderer", request.renderer);
     request.ensemble = string_value(json, "ensemble", request.ensemble);

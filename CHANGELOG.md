@@ -2,6 +2,23 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.9] - 2026-07-23
+
+### Adicionado
+
+- progressões Automática, Quatro acordes, Cinemática, Jazz e Pedal;
+- registros Grave, Médio e Agudo para as faixas tonais;
+- voicings Fechado, Aberto e Invertido;
+- tensão harmônica graduada com extensões diatônicas de sétima e nona;
+- controles harmônicos editáveis preenchidos pelos presets e preservados no
+  histórico.
+
+### Alterado
+
+- presets Minimal, Ambient e Upbeat agora possuem identidades harmônicas
+  próprias;
+- cenário MIDI canônico atualizado para refletir a nova harmonia Ambient.
+
 ## [0.3.0-alpha.8] - 2026-07-23
 
 ### Adicionado
@@ -121,6 +138,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.9]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.8...v0.3.0-alpha.9
 [0.3.0-alpha.8]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.7...v0.3.0-alpha.8
 [0.3.0-alpha.7]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.6...v0.3.0-alpha.7
 [0.3.0-alpha.6]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.5...v0.3.0-alpha.6

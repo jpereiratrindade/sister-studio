@@ -24,6 +24,12 @@ pertencem ao mesmo canal do mixer. O motor C++ publica a associação canônica 
 `GET /api/ensembles`; a interface não decide os instrumentos de forma
 independente. A qualidade final depende do banco SoundFont selecionado.
 
+A exploração harmônica combina tonalidade e escala com progressão, registro,
+voicing e tensão. Esses parâmetros pertencem ao pedido de geração, são
+preservados no histórico e também são preenchidos pelos presets. O mesmo
+conjunto e a mesma seed permanecem determinísticos quando todos os parâmetros
+harmônicos coincidem.
+
 Modelos e bancos ficam em `var/models/`, não são enviados ao SisTer e não são
 incluídos no Git. Os metadados da geração registram o perfil e apenas o nome do
 banco, nunca seu caminho local.

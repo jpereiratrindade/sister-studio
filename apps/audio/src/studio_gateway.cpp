@@ -165,7 +165,7 @@ std::string utc_now() {
 }
 
 std::string capabilities_json() {
-    return R"json({"contract_id":"sister-studio.integration","contract_version":"1.0.0","system":{"id":"sister_studio","name":"Sister-Studio","version":"0.3.0-alpha.8"},"capabilities":[{"id":"composition","name":"Composição musical","inputs":["generation_parameters"],"outputs":["midi","wav","ogg"],"operation_data_class":"may_contain_personal_data"},{"id":"voice","name":"Síntese e clonagem de voz","inputs":["text","voice_sample"],"outputs":["wav","srt","voice_profile"],"operation_data_class":"high_risk_personal_data"},{"id":"video","name":"Composição de vídeo","inputs":["images","audio","subtitles","project_configuration"],"outputs":["mp4"],"operation_data_class":"may_contain_personal_data"}],"sharing":{"scope":"restricted","contains_personal_data":false,"contains_sensitive_data":false,"content_included":false}})json";
+    return R"json({"contract_id":"sister-studio.integration","contract_version":"1.0.0","system":{"id":"sister_studio","name":"Sister-Studio","version":"0.3.0-alpha.9"},"capabilities":[{"id":"composition","name":"Composição musical","inputs":["generation_parameters"],"outputs":["midi","wav","ogg"],"operation_data_class":"may_contain_personal_data"},{"id":"voice","name":"Síntese e clonagem de voz","inputs":["text","voice_sample"],"outputs":["wav","srt","voice_profile"],"operation_data_class":"high_risk_personal_data"},{"id":"video","name":"Composição de vídeo","inputs":["images","audio","subtitles","project_configuration"],"outputs":["mp4"],"operation_data_class":"may_contain_personal_data"}],"sharing":{"scope":"restricted","contains_personal_data":false,"contains_sensitive_data":false,"content_included":false}})json";
 }
 
 std::string health_json() {
