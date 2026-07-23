@@ -209,6 +209,9 @@ std::optional<std::string> validate(const GenerationRequest& request) {
     if (request.scale != "major" && request.scale != "minor") {
         return "A escala deve ser major ou minor.";
     }
+    if (request.renderer != "classic" && request.renderer != "soundfont") {
+        return "O renderizador deve ser classic ou soundfont.";
+    }
     if (!request.layers.drums && !request.layers.bass && !request.layers.harmony && !request.layers.melody) {
         return "Ative ao menos uma camada musical.";
     }
@@ -320,6 +323,7 @@ GenerationRequest request_from_json(const std::string& json) {
     request.key = string_value(json, "key", request.key);
     request.scale = string_value(json, "scale", request.scale);
     request.seed = unsigned_value(json, "seed", request.seed);
+    request.renderer = string_value(json, "renderer", request.renderer);
     request.layers.drums = bool_value(json, "drums", request.layers.drums);
     request.layers.bass = bool_value(json, "bass", request.layers.bass);
     request.layers.harmony = bool_value(json, "harmony", request.layers.harmony);

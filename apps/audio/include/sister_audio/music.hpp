@@ -55,6 +55,7 @@ struct GenerationRequest {
     std::string key{"C"};
     std::string scale{"minor"};
     std::uint64_t seed{12345};
+    std::string renderer{"classic"};
     Layers layers{};
 };
 

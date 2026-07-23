@@ -31,6 +31,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(payload["public_path"], "/video/")
         self.assertIn("ogg", payload["audio_imports"])
         self.assertEqual(payload["audio_internal"], "wav-pcm-s16le-44100-stereo")
+        self.assertTrue(any(profile["id"] == "enhanced" for profile in payload["video_profiles"]))
 
     def test_scene_list_has_distinct_section_and_grid_targets(self) -> None:
         response = self.client.get("/")
@@ -43,6 +44,7 @@ class AppTests(unittest.TestCase):
         self.assertIn('id="subtitleFontSize"', markup)
         self.assertIn('id="subtitlePosition"', markup)
         self.assertIn('id="clearVideo"', markup)
+        self.assertIn('id="enhanced"', markup)
 
     def test_invalid_audio_extension_is_rejected(self) -> None:
         response = self.client.post(
@@ -114,6 +116,27 @@ class AppTests(unittest.TestCase):
             )
             self.assertEqual(count, 0)
             self.assertEqual(subtitle.read_text(encoding="utf-8"), "")
+
+    def test_enhanced_profile_reaches_ffmpeg_filter(self) -> None:
+        with patch("gerar_video.run") as run:
+            finish_video(
+                Path("input.mp4"),
+                Path("output.mp4"),
+                narration=None,
+                music=None,
+                music_volume=0.1,
+                subtitles=None,
+                subtitle_options={},
+                target_duration=1,
+                video_encoder=["-c:v", "libx264"],
+                enhanced=True,
+                output_fps=30,
+            )
+        command = run.call_args.args[0]
+        filter_graph = command[command.index("-filter_complex") + 1]
+        self.assertIn("hqdn3d=", filter_graph)
+        self.assertIn("unsharp=", filter_graph)
+        self.assertIn("minterpolate=fps=60", filter_graph)
 
     def test_empty_subtitle_source_is_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

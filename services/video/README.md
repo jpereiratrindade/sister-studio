@@ -43,8 +43,9 @@ Para encerrar essa execução:
 3. Carregue uma imagem para cada cena e informe sua legenda.
 4. Opcionalmente, selecione narração, trilha e um arquivo SRT.
 5. Ajuste resolução, FPS e duração da transição.
-6. Clique em **Gerar vídeo** e acompanhe o status e o log.
-7. Assista ou baixe o MP4 pela própria interface.
+6. Opcionalmente, ative o acabamento e movimento aprimorados.
+7. Clique em **Gerar vídeo** e acompanhe o status e o log.
+8. Assista ou baixe o MP4 pela própria interface.
 
 No modo isolado, o resultado padrão é gravado em:
 
@@ -78,6 +79,8 @@ existente sem compartilhá-lo com as contas seguintes.
 - saída MP4 com AAC e seleção automática de vídeo: H.264/libx264 quando
   funcional, ou AV1/SVT como fallback aberto e compatível com navegadores
   atuais;
+- perfil experimental com redução de ruído, nitidez e interpolação de
+  movimento para o dobro do FPS (mínimo de 48 FPS);
 
 ## Linha de comando
 
@@ -101,6 +104,7 @@ Opções:
 --output ARQUIVO     altera o caminho do MP4 final
 --preview            ignora narração e trilha
 --no-subtitles       renderiza sem queimar legendas
+--enhanced           ativa acabamento e movimento experimentais
 ```
 
 Exemplo:

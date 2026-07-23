@@ -142,12 +142,12 @@ def snapshot() -> dict[str, Any]:
     return data
 
 
-def render_worker(user_id: str, preview: bool, subtitles: bool) -> None:
+def render_worker(user_id: str, preview: bool, subtitles: bool, enhanced: bool) -> None:
     with app.test_request_context(headers={"X-Sister-User-Id": user_id}):
-        _render_worker(preview, subtitles)
+        _render_worker(preview, subtitles, enhanced)
 
 
-def _render_worker(preview: bool, subtitles: bool) -> None:
+def _render_worker(preview: bool, subtitles: bool, enhanced: bool) -> None:
     command = [
         sys.executable,
         "-u",
@@ -161,6 +161,8 @@ def _render_worker(preview: bool, subtitles: bool) -> None:
         command.append("--preview")
     if not subtitles:
         command.append("--no-subtitles")
+    if enhanced:
+        command.append("--enhanced")
 
     with state_lock:
         render_state.update(
@@ -228,10 +230,19 @@ def health():
     return jsonify(
         status="ok",
         service="sister-video",
-        version="0.1.0",
+        version="0.3.0-alpha.1",
         public_path="/video/",
         audio_imports=sorted(extension.lstrip(".") for extension in SUPPORTED_AUDIO_EXTENSIONS),
         audio_internal="wav-pcm-s16le-44100-stereo",
+        video_profiles=[
+            {"id": "standard", "available": True},
+            {
+                "id": "enhanced",
+                "available": True,
+                "experimental": True,
+                "pipeline": ["denoise", "sharpen", "motion_interpolation"],
+            },
+        ],
     )
 
 
@@ -274,7 +285,12 @@ def start_render():
 
     thread = threading.Thread(
         target=render_worker,
-        args=(current_user_id(), bool(options.get("preview")), bool(options.get("subtitles", True))),
+        args=(
+            current_user_id(),
+            bool(options.get("preview")),
+            bool(options.get("subtitles", True)),
+            bool(options.get("enhanced")),
+        ),
         daemon=True,
     )
     thread.start()

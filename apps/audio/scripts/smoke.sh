@@ -8,7 +8,7 @@ TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
 curl -fsS "$BASE_URL/" | grep -q "Integração SisTer"
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.2.1"'
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.1"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 INVALID_STATUS="$(
   curl -sS -o "$TEMP_DIR/invalid.json" -w '%{http_code}' \

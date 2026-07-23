@@ -5,6 +5,20 @@ web. O módulo Voz incorpora o Pocket-TTS para criação de perfil e síntese lo
 Com os mesmos parâmetros e a mesma seed, MIDI e WAV são idênticos. A exportação
 OGG usa FFmpeg/Vorbis para arquivos compactos.
 
+Na linha experimental `v0.3.0-alpha.1`, a interface também pode renderizar o
+MIDI com FluidSynth e um banco SoundFont local. O sintetizador interno continua
+sendo o padrão e funciona sem dependências adicionais.
+
+Para habilitar o modo:
+
+```bash
+export SISTER_AUDIO_SOUNDFONT="$PWD/../../var/models/soundfonts/seu-banco.sf2"
+```
+
+O executável `fluidsynth` deve estar no `PATH`; alternativamente, configure
+`SISTER_AUDIO_FLUIDSYNTH` com o caminho absoluto. O banco não é baixado nem
+versionado automaticamente porque cada SoundFont possui licença própria.
+
 ## Executar o módulo isoladamente
 
 ```bash

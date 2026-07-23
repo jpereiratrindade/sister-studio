@@ -45,9 +45,13 @@ Não salva o projeto por conta própria; a interface chama antes
 ```json
 {
   "preview": false,
-  "subtitles": true
+  "subtitles": true,
+  "enhanced": false
 }
 ```
+
+`enhanced` ativa redução de ruído, nitidez e interpolação de movimento. É
+opcional, experimental e aumenta significativamente o tempo de render.
 
 Retorna HTTP 202 ao aceitar. Se já houver render em andamento, retorna HTTP 409.
 

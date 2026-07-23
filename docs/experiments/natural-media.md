@@ -1,0 +1,38 @@
+# Experimento de mídia natural
+
+Esta linha valida melhorias de áudio e vídeo sem alterar o comportamento
+estável da `v0.2.1`. Os perfis novos são opcionais e a síntese e o render
+anteriores continuam disponíveis.
+
+## Áudio instrumental
+
+O perfil `classic` usa o sintetizador C++20 interno. O perfil `soundfont`
+entrega o MIDI gerado ao FluidSynth, usando o banco indicado por
+`SISTER_AUDIO_SOUNDFONT`. A API só anuncia o perfil como disponível quando o
+executável e um arquivo `.sf2` ou `.sf3` válido existem.
+
+Modelos e bancos ficam em `var/models/`, não são enviados ao SisTer e não são
+incluídos no Git. Os metadados da geração registram o perfil e apenas o nome do
+banco, nunca seu caminho local.
+
+## Vídeo
+
+O perfil `standard` preserva o pipeline atual. O perfil `enhanced` acrescenta,
+na finalização pelo FFmpeg:
+
+- redução moderada de ruído com `hqdn3d`;
+- recuperação de nitidez com `unsharp`;
+- interpolação de movimento com `minterpolate`, dobrando o FPS e respeitando o
+  limite de 120 FPS.
+
+O processamento é local, determinístico e não envia imagens, voz, legendas ou
+vídeos a terceiros. Ele consome mais CPU e deve ser comparado ao perfil padrão
+antes de uso em produção.
+
+## Critérios de homologação
+
+- comparar os dois perfis com os mesmos parâmetros e a mesma seed;
+- verificar duração, sincronismo, artefatos, tamanho e tempo de processamento;
+- registrar nome e licença do SoundFont testado;
+- manter a `v0.2.1` como referência até a aprovação explícita;
+- não promover a versão alfa automaticamente para produção.

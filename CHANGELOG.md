@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.1] - 2026-07-23
+
+### Adicionado
+
+- renderização instrumental opcional por FluidSynth e SoundFont, mantendo a
+  síntese interna como padrão;
+- perfil experimental de vídeo com redução de ruído, nitidez e interpolação de
+  movimento;
+- descoberta de disponibilidade dos novos perfis pelas APIs de saúde;
+- documentação de operação, proveniência e licenças dos bancos externos.
+
 ## [0.2.1] - 2026-07-23
 
 ### Alterado
@@ -36,6 +47,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.1...v0.3.0-alpha.1
 [0.2.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jpereiratrindade/sister-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jpereiratrindade/sister-studio/releases/tag/v0.1.0

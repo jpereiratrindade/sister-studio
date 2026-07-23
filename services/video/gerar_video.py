@@ -415,6 +415,8 @@ def finish_video(
     subtitle_options: dict[str, Any],
     target_duration: float,
     video_encoder: list[str],
+    enhanced: bool = False,
+    output_fps: int = 30,
 ) -> None:
     command = ["ffmpeg", "-y", "-i", str(video)]
     audio_inputs = 0
@@ -430,14 +432,25 @@ def finish_video(
     filters: list[str] = []
     video_label = "0:v"
 
+    if enhanced:
+        smooth_fps = min(120, max(48, output_fps * 2))
+        filters.append(
+            f"[0:v]hqdn3d=1.5:1.5:6:6,"
+            f"unsharp=5:5:0.65:3:3:0.25,"
+            f"minterpolate=fps={smooth_fps}:mi_mode=mci:mc_mode=aobmc:"
+            f"me_mode=bidir:vsbmc=1[vquality]"
+        )
+        video_label = "[vquality]"
+
     if subtitles:
         font = subtitle_options.get("font", "DejaVu Sans")
         font_size = int(subtitle_options.get("font_size", 32))
         alignment = int(subtitle_options.get("alignment", 2))
         margin_v = int(subtitle_options.get("margin_v", 64))
         subtitle_path = escape_subtitle_path(subtitles)
+        video_input = video_label if video_label.startswith("[") else f"[{video_label}]"
         filters.append(
-            f"[{video_label}]subtitles='{subtitle_path}':"
+            f"{video_input}subtitles='{subtitle_path}':"
             f"force_style='FontName={font},FontSize={font_size},"
             f"PrimaryColour=&H00FFFFFF,OutlineColour=&H90000000,"
             f"BorderStyle=1,Outline=2,Shadow=0,Alignment={alignment},MarginV={margin_v}'[vout]"
@@ -493,12 +506,18 @@ def main() -> int:
         help="Ignora narração e trilha, mantendo as durações definidas no JSON.",
     )
     parser.add_argument("--no-subtitles", action="store_true")
+    parser.add_argument(
+        "--enhanced",
+        action="store_true",
+        help="Aplica redução de ruído, nitidez e interpolação de movimento experimental.",
+    )
     args = parser.parse_args()
 
     require_binary("ffmpeg")
     require_binary("ffprobe")
     encoder_name, video_encoder = select_video_encoder()
     print(f"Codificador de vídeo: {encoder_name}")
+    print(f"Perfil de vídeo: {'enhanced (experimental)' if args.enhanced else 'standard'}")
 
     if args.project:
         project_path = Path(args.project).resolve()
@@ -580,6 +599,8 @@ def main() -> int:
             subtitle_options=subtitle_config,
             target_duration=final_duration,
             video_encoder=video_encoder,
+            enhanced=args.enhanced,
+            output_fps=fps,
         )
         shutil.move(completed, final_path)
 

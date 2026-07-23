@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071e38">
     <title>Sister-Studio · Produção audiovisual</title>
-    <link rel="stylesheet" href="/styles.css?v=0.2.1">
+    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.1">
   </head>
   <body>
     <div class="system-layout">
@@ -146,6 +146,14 @@
                 <span>Seed reprodutível</span>
                 <input id="seed" name="seed" type="number" min="0" value="12345">
               </label>
+              <label class="field">
+                <span>Instrumentos</span>
+                <select id="renderer" name="renderer">
+                  <option value="classic">Clássico · síntese interna</option>
+                  <option value="soundfont" disabled>Natural · SoundFont experimental</option>
+                </select>
+                <small id="renderer-description">Sempre disponível e reprodutível.</small>
+              </label>
 
               <fieldset class="layers">
                 <legend>Camadas</legend>
@@ -249,7 +257,7 @@
                 <span class="result-state">Somente leitura</span>
               </div>
               <div class="contract-facts">
-                <article><span>Sistema</span><strong>Sister-Studio 0.2.1</strong></article>
+                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.1</strong></article>
                 <article><span>Contrato</span><strong>integration/1.0.0</strong></article>
                 <article><span>Transporte</span><strong>HTTPS + token</strong></article>
                 <article><span>Escopo</span><strong>Restrito</strong></article>
@@ -281,6 +289,6 @@
         </section>
       </main>
     </div>
-    <script src="/app.js?v=0.2.1"></script>
+    <script src="/app.js?v=0.3.0-alpha.1"></script>
   </body>
 </html>

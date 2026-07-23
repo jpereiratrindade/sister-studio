@@ -16,6 +16,43 @@ namespace {
 
 constexpr double pi = 3.14159265358979323846;
 
+std::filesystem::path executable_path(const char* environment_name, const char* default_name) {
+    if (const char* configured = std::getenv(environment_name); configured && *configured) {
+        const std::filesystem::path path(configured);
+        if (std::filesystem::is_regular_file(path) && access(path.c_str(), X_OK) == 0) {
+            return path;
+        }
+    }
+    if (const char* path = std::getenv("PATH")) {
+        std::string paths(path);
+        std::size_t begin = 0;
+        while (begin <= paths.size()) {
+            const auto end = paths.find(':', begin);
+            const auto directory = paths.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+            const auto candidate = std::filesystem::path(directory) / default_name;
+            if (!directory.empty() && access(candidate.c_str(), X_OK) == 0) {
+                return candidate;
+            }
+            if (end == std::string::npos) {
+                break;
+            }
+            begin = end + 1;
+        }
+    }
+    return {};
+}
+
+std::filesystem::path configured_soundfont() {
+    if (const char* value = std::getenv("SISTER_AUDIO_SOUNDFONT"); value && *value) {
+        const std::filesystem::path path(value);
+        if (std::filesystem::is_regular_file(path) &&
+            (path.extension() == ".sf2" || path.extension() == ".sf3")) {
+            return path;
+        }
+    }
+    return {};
+}
+
 void append_u16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
     bytes.push_back(static_cast<std::uint8_t>(value & 0xffU));
     bytes.push_back(static_cast<std::uint8_t>((value >> 8U) & 0xffU));
@@ -165,22 +202,61 @@ void write_wav(const std::filesystem::path& path, const PcmAudio& audio) {
 }
 
 bool ffmpeg_available() {
-    if (const char* path = std::getenv("PATH")) {
-        std::string paths(path);
-        std::size_t begin = 0;
-        while (begin <= paths.size()) {
-            const auto end = paths.find(':', begin);
-            const auto directory = paths.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
-            if (!directory.empty() && access((std::filesystem::path(directory) / "ffmpeg").c_str(), X_OK) == 0) {
-                return true;
-            }
-            if (end == std::string::npos) {
-                break;
-            }
-            begin = end + 1;
-        }
+    return !executable_path("SISTER_AUDIO_FFMPEG", "ffmpeg").empty();
+}
+
+bool soundfont_renderer_available() {
+    return !executable_path("SISTER_AUDIO_FLUIDSYNTH", "fluidsynth").empty() &&
+           !configured_soundfont().empty();
+}
+
+std::string configured_soundfont_name() {
+    const auto path = configured_soundfont();
+    return path.empty() ? std::string{} : path.filename().string();
+}
+
+bool render_midi_soundfont(const std::filesystem::path& midi_path, const std::filesystem::path& wav_path,
+                           std::string& error) {
+    const auto executable = executable_path("SISTER_AUDIO_FLUIDSYNTH", "fluidsynth");
+    const auto soundfont = configured_soundfont();
+    if (executable.empty()) {
+        error = "FluidSynth nao esta disponivel";
+        return false;
     }
-    return false;
+    if (soundfont.empty()) {
+        error = "SISTER_AUDIO_SOUNDFONT deve apontar para um arquivo SF2 ou SF3";
+        return false;
+    }
+
+    const std::array<std::string, 9> values = {
+        executable.string(), "-ni", "-q", "-F", wav_path.string(), "-r", "44100",
+        soundfont.string(), midi_path.string(),
+    };
+    std::vector<char*> arguments;
+    arguments.reserve(values.size() + 1);
+    for (const auto& value : values) {
+        arguments.push_back(const_cast<char*>(value.c_str()));
+    }
+    arguments.push_back(nullptr);
+
+    const pid_t child = fork();
+    if (child == 0) {
+        execv(arguments[0], arguments.data());
+        _exit(127);
+    }
+    if (child < 0) {
+        error = "nao foi possivel iniciar o FluidSynth";
+        return false;
+    }
+    int status = 0;
+    if (waitpid(child, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0 ||
+        !std::filesystem::is_regular_file(wav_path)) {
+        error = "FluidSynth nao conseguiu renderizar o MIDI";
+        std::error_code ignored;
+        std::filesystem::remove(wav_path, ignored);
+        return false;
+    }
+    return true;
 }
 
 bool encode_ogg(const std::filesystem::path& wav_path, const std::filesystem::path& ogg_path, std::string& error) {

@@ -129,7 +129,7 @@
         <a class="nav-item subitem" href="#media">Mídia</a>
       </div>
     </nav>
-    <div class="sidebar-footer"><span>SISTER-STUDIO</span><strong>video/0.1.0</strong><small>Python · Flask · FFmpeg</small></div>
+    <div class="sidebar-footer"><span>SISTER-STUDIO</span><strong>video/0.3.0-alpha.1</strong><small>Python · Flask · FFmpeg</small></div>
   </aside>
 <main class="workspace" id="studio">
   <div class="page-heading">
@@ -155,6 +155,7 @@
       <div class="row"><div><label>Tamanho da legenda</label><input id="subtitleFontSize" type="number" min="12" max="96" step="1"></div><div><label>Posição da legenda</label><select id="subtitlePosition"><option value="7">Superior · esquerda</option><option value="8">Superior · centro</option><option value="9">Superior · direita</option><option value="4">Centro · esquerda</option><option value="5">Centro</option><option value="6">Centro · direita</option><option value="1">Inferior · esquerda</option><option value="2">Inferior · centro</option><option value="3">Inferior · direita</option></select></div></div>
       <label class="check"><input id="previewMode" type="checkbox"> Prévia silenciosa (ignora áudios)</label>
       <label class="check"><input id="subtitles" type="checkbox" checked> Incluir legendas</label>
+      <label class="check"><input id="enhanced" type="checkbox"> Movimento e acabamento aprimorados <span class="badge">experimental</span></label>
       <button class="primary" id="render">Gerar vídeo</button>
       <div class="audio" id="media">
         <div class="eyebrow">Mídia opcional</div>
@@ -185,7 +186,7 @@
   function collect() { project.format.width=+$('width').value; project.format.height=+$('height').value; project.format.fps=+$('fps').value; project.transition.duration=+$('transition').value; project.subtitles=project.subtitles||{}; project.subtitles.font_size=+$('subtitleFontSize').value; project.subtitles.alignment=+$('subtitlePosition').value; document.querySelectorAll('.scene').forEach(el=>{ const s=project.scenes[+el.dataset.index]; el.querySelectorAll('[data-key]').forEach(input=>s[input.dataset.key]=input.dataset.key==='duration'?+input.value:input.value); }); return project; }
   async function save() { await json('/api/project',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())}); toast('Ajustes salvos.'); }
   $('save').onclick=()=>save().catch(e=>toast(e.message));
-  $('render').onclick=async()=>{ try { await save(); await json('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preview:$('previewMode').checked,subtitles:$('subtitles').checked})}); toast('Render iniciado.'); poll(); } catch(e) { toast(e.message); } };
+  $('render').onclick=async()=>{ try { await save(); await json('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preview:$('previewMode').checked,subtitles:$('subtitles').checked,enhanced:$('enhanced').checked})}); toast($('enhanced').checked?'Render aprimorado iniciado; ele leva mais tempo.':'Render iniciado.'); poll(); } catch(e) { toast(e.message); } };
   async function upload(kind,input) { if(!input.files[0]) return; const form=new FormData(); form.append('file',input.files[0]); const badge=$(kind+'Badge'); badge.textContent='processando'; try { const result=await json('/api/audio/'+kind,{method:'POST',body:form}); project.audio[kind]=result.path; project.audio[kind+'_name']=result.name; input.value=''; toast(`Áudio pronto: ${result.name}`); await poll(); } catch(e) { toast(e.message); await poll(); } }
   async function removeAudio(kind) { try { await json('/api/audio/'+kind,{method:'DELETE'}); project.audio[kind]=''; delete project.audio[kind+'_name']; const player=$(kind+'Player'); player.pause(); player.removeAttribute('src'); player.load(); toast('Áudio removido.'); poll(); } catch(e) { toast(e.message); } }
   async function uploadSubtitle(input) { if(!input.files[0]) return; const form=new FormData(); form.append('file',input.files[0]); try { const result=await json('/api/subtitles',{method:'POST',body:form}); project.subtitles.file=result.path; project.subtitles.original_name=result.name; project.subtitles.enabled=true; input.value=''; $('subtitles').checked=true; toast('SRT selecionado.'); poll(); } catch(e) { toast(e.message); } }

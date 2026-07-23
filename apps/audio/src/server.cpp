@@ -191,7 +191,7 @@ std::string request_summary(const GenerationRequest& request) {
     out << "{\"bpm\":" << request.bpm << ",\"duration_seconds\":" << request.duration_seconds << ",\"style\":\""
         << request.style << "\",\"intensity\":" << request.intensity << ",\"complexity\":" << request.complexity
         << ",\"key\":\"" << request.key << "\",\"scale\":\"" << request.scale << "\",\"seed\":" << request.seed
-        << '}';
+        << ",\"renderer\":\"" << request.renderer << "\"}";
     return out.str();
 }
 
@@ -203,6 +203,13 @@ std::string generation_json(const std::string& id, const Generation& generation)
     if (std::filesystem::is_regular_file(generation.ogg_path)) {
         out << ",\"ogg_url\":\"/api/generations/" << id << "/ogg\"";
     }
+    out << ",\"renderer\":{\"id\":\"" << generation.request.renderer << "\",\"soundfont\":";
+    if (generation.request.renderer == "soundfont") {
+        out << '"' << configured_soundfont_name() << '"';
+    } else {
+        out << "null";
+    }
+    out << '}';
     out << ",\"metadata_url\":\"/api/generations/" << id
         << "\",\"formats\":[\"midi\",\"wav\"";
     if (std::filesystem::is_regular_file(generation.ogg_path)) {
@@ -238,9 +245,14 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
                       const std::filesystem::path& generated_root, std::uint64_t& sequence) {
     if (request.method == "GET" && request.path == "/api/health") {
         const std::string formats = ffmpeg_available() ? R"(["midi","wav","ogg"])" : R"(["midi","wav"])";
+        const auto soundfont_available = soundfont_renderer_available();
+        const auto soundfont_name = configured_soundfont_name();
         return response(200, "OK",
-                        R"({"status":"ok","service":"sister-studio","version":"0.2.1","runtime":"C++20","formats":)" +
-                            formats + R"(,"modules":["composition","voice","video"]})",
+                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.1","runtime":"C++20","formats":)" +
+                            formats + R"(,"audio_renderers":[{"id":"classic","available":true},{"id":"soundfont","available":)" +
+                            (soundfont_available ? "true" : "false") + R"(,"soundfont":)" +
+                            (soundfont_name.empty() ? "null" : "\"" + soundfont_name + "\"") +
+                            R"(}],"modules":["composition","voice","video"]})",
                         "application/json; charset=utf-8");
     }
     if (request.method == "GET" && request.path == "/api/modules/voice") {
@@ -297,6 +309,11 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
             if (const auto error = validate(generation_request)) {
                 return json_error(400, "INVALID_GENERATION_REQUEST", *error);
             }
+            if (generation_request.renderer == "soundfont" && !soundfont_renderer_available()) {
+                return json_error(
+                    400, "RENDERER_UNAVAILABLE",
+                    "O modo SoundFont requer FluidSynth e SISTER_AUDIO_SOUNDFONT configurados.");
+            }
             auto song = generate_song(generation_request);
             auto midi = export_midi(song);
             const auto id = generation_id(++sequence, generation_request.seed);
@@ -306,7 +323,16 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
             const auto wav_path = user_root / (id + ".wav");
             const auto ogg_path = user_root / (id + ".ogg");
             write_midi(midi_path, midi);
-            write_wav(wav_path, render_audio(song));
+            if (generation_request.renderer == "soundfont") {
+                std::string render_error;
+                if (!render_midi_soundfont(midi_path, wav_path, render_error)) {
+                    std::error_code ignored;
+                    std::filesystem::remove(midi_path, ignored);
+                    throw std::runtime_error(render_error);
+                }
+            } else {
+                write_wav(wav_path, render_audio(song));
+            }
             std::string ogg_error;
             if (!encode_ogg(wav_path, ogg_path, ogg_error)) {
                 std::cerr << "ogg_unavailable id=" << id << " error=" << ogg_error << '\n';

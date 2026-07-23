@@ -7,10 +7,11 @@ interface HTTPS, com autenticação compartilhada e arquivos isolados por conta.
 ## Capacidades
 
 - composição procedural determinística com exportação MIDI, WAV e OGG;
+- renderização instrumental opcional com FluidSynth e SoundFont;
 - síntese e clonagem local de voz com Pocket TTS;
 - geração de legendas SRT sincronizadas;
 - editor de cenas com imagens, narração, trilha e legendas;
-- renderização MP4 com FFmpeg;
+- renderização MP4 com FFmpeg e perfil experimental de acabamento e movimento;
 - contas administrativas e comuns, sessões protegidas e auditoria;
 - biblioteca privada de arquivos gerados e carregados;
 - download, reutilização e exclusão controlados pelo proprietário.
@@ -55,6 +56,10 @@ tratem dados também seguem a
 
 O Pocket TTS e seus modelos podem exigir recursos consideráveis de CPU, memória
 e armazenamento.
+
+Os recursos experimentais de mídia são opt-in. Consulte
+[o experimento de mídia natural](docs/experiments/natural-media.md) antes de
+ativá-los; o comportamento estável permanece como padrão.
 
 ## Início rápido
 

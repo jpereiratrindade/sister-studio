@@ -91,6 +91,12 @@ int main() {
     require(sister_audio::presets().size() >= 3, "at least three presets are required");
     const auto parsed = sister_audio::request_from_json(R"({"seed":18446744073709551615,"style":"minimal"})");
     require(parsed.seed == 18446744073709551615ULL, "uint64 seed must be parsed without precision loss");
+    const auto soundfont_request =
+        sister_audio::request_from_json(R"({"style":"minimal","renderer":"soundfont"})");
+    require(soundfont_request.renderer == "soundfont", "soundfont renderer must be parsed");
+    auto invalid_renderer = soundfont_request;
+    invalid_renderer.renderer = "unknown";
+    require(sister_audio::validate(invalid_renderer).has_value(), "unknown renderer must be rejected");
 
     std::cout << "sister_audio tests ok\n";
     return 0;

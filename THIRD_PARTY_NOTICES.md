@@ -22,6 +22,13 @@ utilizá-los comercialmente.
 O Sister-Studio chama executáveis FFmpeg/FFprobe instalados no sistema. A
 licença efetiva do binário depende de como o FFmpeg foi compilado e distribuído.
 
+## FluidSynth e SoundFonts
+
+O renderizador instrumental opcional chama um executável FluidSynth instalado
+pelo operador. Bancos `.sf2` e `.sf3` são dados de runtime em `var/models/` e
+não fazem parte do repositório. Cada banco mantém sua própria licença; o
+operador deve verificá-la antes do uso ou redistribuição.
+
 ## Outras dependências
 
 As dependências C++ e Python estão declaradas em `apps/audio/CMakeLists.txt`,

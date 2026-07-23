@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -28,10 +29,11 @@ bool has_argument(int argc, char** argv, const std::string& name) {
 }
 
 void usage() {
-    std::cout << "Sister-Studio 0.1.0 (audio engine)\n"
+    std::cout << "Sister-Studio 0.3.0-alpha.1 (audio engine)\n"
               << "  sister_audio serve [--host 127.0.0.1] [--port 8013] [--web web] [--generated generated]\n"
               << "  sister_audio generate [--preset ambient] [--bpm 90] [--duration 30]\n"
-              << "                        [--seed 12345] [--output generated.mid]\n"
+              << "                        [--seed 12345] [--renderer classic|soundfont]\n"
+              << "                        [--output generated.mid]\n"
               << "                        [--wav-output generated.wav] [--ogg-output generated.ogg]\n";
 }
 
@@ -62,6 +64,10 @@ int main(int argc, char** argv) {
             request.duration_seconds =
                 std::stoi(argument_value(argc, argv, "--duration", std::to_string(request.duration_seconds)));
             request.seed = std::stoull(argument_value(argc, argv, "--seed", std::to_string(request.seed)));
+            request.renderer = argument_value(argc, argv, "--renderer", request.renderer);
+            if (const auto error = sister_audio::validate(request)) {
+                throw std::invalid_argument(*error);
+            }
             const auto output = std::filesystem::path(argument_value(argc, argv, "--output", "generated.mid"));
             const auto song = sister_audio::generate_song(request);
             const auto bytes = sister_audio::export_midi(song);
@@ -73,7 +79,14 @@ int main(int argc, char** argv) {
                 const auto wav_output =
                     wav_value.empty() ? (std::filesystem::temp_directory_path() / "sister-audio-export.wav")
                                       : std::filesystem::path(wav_value);
-                sister_audio::write_wav(wav_output, sister_audio::render_audio(song));
+                if (request.renderer == "soundfont") {
+                    std::string error;
+                    if (!sister_audio::render_midi_soundfont(output, wav_output, error)) {
+                        throw std::runtime_error(error);
+                    }
+                } else {
+                    sister_audio::write_wav(wav_output, sister_audio::render_audio(song));
+                }
                 std::cout << "wav_created path=" << wav_output << " seed=" << request.seed << '\n';
                 if (!ogg_value.empty()) {
                     std::string error;

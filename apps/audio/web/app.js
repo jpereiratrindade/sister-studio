@@ -40,6 +40,7 @@ function requestFromForm() {
     key: $("#key").value,
     scale: $("#scale").value,
     seed: Number($("#seed").value),
+    renderer: $("#renderer").value,
     layers: {
       drums: $("#drums").checked,
       bass: $("#bass").checked,
@@ -203,7 +204,7 @@ function saveHistory() {
 }
 
 function applyRequest(request) {
-  ["style", "bpm", "duration_seconds", "intensity", "complexity", "key", "scale", "seed"].forEach((key) => {
+  ["style", "bpm", "duration_seconds", "intensity", "complexity", "key", "scale", "seed", "renderer"].forEach((key) => {
     const elementId = key === "duration_seconds" ? "duration" : key;
     let value = request[key];
     if (key === "intensity" || key === "complexity") value = Math.round(value * 100);
@@ -362,6 +363,11 @@ async function init() {
     updateRangeLabels();
   });
   $("#generation-form").addEventListener("submit", generate);
+  $("#renderer").addEventListener("change", () => {
+    $("#renderer-description").textContent = $("#renderer").value === "soundfont"
+      ? "Renderização instrumental pelo banco SoundFont configurado."
+      : "Síntese interna estável da versão atual.";
+  });
   $("#play-button").addEventListener("click", play);
   $("#pause-button").addEventListener("click", pause);
   $("#stop-button").addEventListener("click", stopPlayback);
@@ -379,6 +385,12 @@ async function init() {
     const health = await fetch("/api/health").then((response) => response.json());
     $("#service-status").textContent = health.status === "ok" ? "Motor C++ disponível" : "Motor indisponível";
     $(".status-dot").classList.toggle("online", health.status === "ok");
+    const soundfont = (health.audio_renderers || []).find((renderer) => renderer.id === "soundfont");
+    const option = $('#renderer option[value="soundfont"]');
+    option.disabled = !soundfont?.available;
+    option.textContent = soundfont?.available
+      ? `Natural · ${soundfont.soundfont}`
+      : "Natural · requer FluidSynth + SoundFont";
     await loadPresets();
     if (new URLSearchParams(location.search).get("view") === "sister") showView("sister");
   } catch (error) {
