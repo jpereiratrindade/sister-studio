@@ -148,6 +148,7 @@ input[type="range"] { width: 100%; height: 4px; margin-top: 10px; accent-color: 
 .layers legend { padding: 0 5px; }
 .layers label input { position: absolute; opacity: 0; }
 .layers label span { display: flex; align-items: center; gap: 7px; padding: 9px; color: #66768a; background: #f7fafc; border: 1px solid #e1e9f0; border-radius: 7px; font-size: .68rem; font-weight: 800; }
+.layers label span b { font: inherit; }
 .layers input:checked + span { color: var(--navy-800); background: #eaf7f6; border-color: #aedbd7; }
 .track-volumes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin: 0 0 18px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
 .track-volumes legend { padding: 0 5px; }

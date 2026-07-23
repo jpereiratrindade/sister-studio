@@ -10,7 +10,8 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 curl -fsS "$BASE_URL/" | grep -q "Integração SisTer"
 curl -fsS "$BASE_URL/" | grep -q 'id="ensemble"'
 curl -fsS "$BASE_URL/app.js" | grep -q 'new Audio(state.generation.wav_url)'
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.4"'
+curl -fsS "$BASE_URL/app.js" | grep -q 'jazz: {drums: "Bateria jazz"'
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.5"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 INVALID_STATUS="$(
   curl -sS -o "$TEMP_DIR/invalid.json" -w '%{http_code}' \

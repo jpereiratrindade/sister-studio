@@ -251,7 +251,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         const auto soundfont_available = soundfont_renderer_available();
         const auto soundfont_name = configured_soundfont_name();
         return response(200, "OK",
-                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.4","runtime":"C++20","formats":)" +
+                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.5","runtime":"C++20","formats":)" +
                             formats + R"(,"audio_renderers":[{"id":"classic","available":true},{"id":"soundfont","available":)" +
                             (soundfont_available ? "true" : "false") + R"(,"soundfont":)" +
                             (soundfont_name.empty() ? "null" : "\"" + soundfont_name + "\"") +

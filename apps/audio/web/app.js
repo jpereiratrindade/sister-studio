@@ -8,6 +8,21 @@ const state = {
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+const ensembleInstruments = {
+  studio: {drums: "Bateria", bass: "Baixo", harmony: "Harmonia", melody: "Melodia"},
+  acoustic: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Flauta"},
+  jazz: {drums: "Bateria jazz", bass: "Baixo fretless", harmony: "Rhodes", melody: "Sax alto"},
+  orchestral: {drums: "Percussão", bass: "Contrabaixo", harmony: "Cordas", melody: "Oboé"},
+  pop: {drums: "Bateria room", bass: "Baixo dedilhado", harmony: "Piano Yamaha", melody: "Guitarra limpa"},
+};
+
+function updateEnsembleLabels() {
+  const instruments = ensembleInstruments[$("#ensemble").value] || ensembleInstruments.studio;
+  Object.entries(instruments).forEach(([role, name]) => {
+    $(`#${role}-layer-label`).textContent = name;
+    $(`#${role}-volume-label`).textContent = name;
+  });
+}
 
 async function loadPresets() {
   const response = await fetch("/api/presets");
@@ -204,6 +219,7 @@ function applyRequest(request) {
     $(`#${track}-volume`).value = Math.round(volume * 100);
   });
   updateRangeLabels();
+  updateEnsembleLabels();
   showView("studio");
 }
 
@@ -370,6 +386,7 @@ async function init() {
       pop: "Piano Yamaha, baixo dedilhado, guitarra limpa e kit Room.",
     };
     $("#ensemble-description").textContent = descriptions[$("#ensemble").value];
+    updateEnsembleLabels();
   });
   $("#play-button").addEventListener("click", () => play().catch(() => {
     $("#result-state").textContent = "Não foi possível reproduzir o WAV";
@@ -397,6 +414,7 @@ async function init() {
       ? `Natural · ${soundfont.soundfont}`
       : "Natural · requer FluidSynth + SoundFont";
     await loadPresets();
+    updateEnsembleLabels();
     if (new URLSearchParams(location.search).get("view") === "sister") showView("sister");
   } catch (error) {
     $("#service-status").textContent = "Motor indisponível";

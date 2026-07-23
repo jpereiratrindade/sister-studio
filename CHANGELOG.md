@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.5] - 2026-07-23
+
+### Alterado
+
+- nomes das camadas e dos controles de volume acompanham dinamicamente o
+  conjunto instrumental selecionado;
+- instrumentos exibidos no formulário coincidem com a timeline e os programas
+  MIDI registrados na geração.
+
 ## [0.3.0-alpha.4] - 2026-07-23
 
 ### Adicionado
@@ -76,6 +85,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.5]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
 [0.3.0-alpha.4]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.3...v0.3.0-alpha.4
 [0.3.0-alpha.3]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
