@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071e38">
     <title>Sister-Studio · Produção audiovisual</title>
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=0.2.1">
   </head>
   <body>
     <div class="system-layout">
@@ -53,6 +53,10 @@
             <svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2zM7 9h6M7 13h4"/></svg>
             Vídeo
           </a>
+          <button class="nav-item app-item" id="sister-integration-button" type="button" data-view="sister">
+            <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m9 11 6-4M9 13l6 4"/></svg>
+            Integração SisTer
+          </button>
 
           <div class="context-menu active" data-context="composition">
             <span class="nav-section-title">Composição</span>
@@ -65,7 +69,7 @@
         </nav>
         <div class="sidebar-footer">
           <span>Contrato SisTer</span>
-          <strong>sister-studio/0.1.0</strong>
+          <strong>sister-studio.integration/1.0.0</strong>
           <small>C++20 · composição · voz · vídeo</small>
         </div>
       </aside>
@@ -224,8 +228,59 @@
             <article class="panel"><span>03</span><h2>Formatos abertos</h2><p>O motor entrega MIDI e WAV determinísticos, além de OGG para integração direta com Sister-Video.</p></article>
           </div>
         </section>
+
+        <section class="view" id="view-sister">
+          <div class="page-heading">
+            <div>
+              <span class="eyebrow">Federação por contrato</span>
+              <h1>Sister-Studio conectado ao ecossistema SisTer.</h1>
+              <p>O Studio oferta capacidades e saúde operacional sanitizada. Conteúdo, identidade e arquivos permanecem protegidos no sistema produtor.</p>
+            </div>
+            <div class="integration-state" id="sister-api-state">
+              <i></i>
+              <span><b>Verificando API</b><small>sister-studio.integration/1.0.0</small></span>
+            </div>
+          </div>
+
+          <div class="integration-overview">
+            <section class="panel integration-contract">
+              <div class="panel-heading">
+                <div><span class="step">01</span><h2>Contrato ofertado</h2></div>
+                <span class="result-state">Somente leitura</span>
+              </div>
+              <div class="contract-facts">
+                <article><span>Sistema</span><strong>Sister-Studio 0.2.1</strong></article>
+                <article><span>Contrato</span><strong>integration/1.0.0</strong></article>
+                <article><span>Transporte</span><strong>HTTPS + token</strong></article>
+                <article><span>Escopo</span><strong>Restrito</strong></article>
+              </div>
+              <p class="integration-note">A credencial é gerada em tempo de execução, não entra no Git e não reutiliza a sessão do usuário.</p>
+            </section>
+
+            <section class="panel integration-contract">
+              <div class="panel-heading">
+                <div><span class="step">02</span><h2>Capacidades reconhecíveis</h2></div>
+                <span class="result-state">Sem conteúdo</span>
+              </div>
+              <div class="capability-list">
+                <article><i></i><div><strong>Composição</strong><span>MIDI · WAV · OGG</span></div></article>
+                <article><i></i><div><strong>Voz</strong><span>WAV · SRT · perfil vocal</span></div></article>
+                <article><i></i><div><strong>Vídeo</strong><span>Imagens · áudio · legendas → MP4</span></div></article>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel privacy-boundary">
+            <div>
+              <span class="eyebrow">Privacy by default</span>
+              <h2>O que o SisTer não recebe</h2>
+              <p>Usuários, sessões, textos, amostras e perfis vocais, projetos, mídia, caminhos locais, logs e auditoria detalhada.</p>
+            </div>
+            <a class="integration-link" id="open-sister" href="http://127.0.0.1:8000" target="_blank" rel="noreferrer">Abrir SisTer →</a>
+          </section>
+        </section>
       </main>
     </div>
-    <script src="/app.js"></script>
+    <script src="/app.js?v=0.2.1"></script>
   </body>
 </html>

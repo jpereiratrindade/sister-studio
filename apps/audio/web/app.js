@@ -303,9 +303,11 @@ function renderPresets() {
 
 function showView(name) {
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${name}`));
-  $$('[data-context="composition"] [data-view]').forEach(
+  $$("[data-view]").forEach(
     (button) => button.classList.toggle("selected", button.dataset.view === name),
   );
+  $('.nav-item.app-item[href="/"]').classList.toggle("selected", name !== "sister");
+  if (name === "sister") loadSisTerStatus();
 }
 
 function formatTime(seconds) {
@@ -329,6 +331,26 @@ async function loadPlatformIdentity() {
   }
 }
 
+async function loadSisTerStatus() {
+  const stateElement = $("#sister-api-state");
+  stateElement.classList.remove("online");
+  stateElement.querySelector("b").textContent = "Verificando API";
+  try {
+    const [health, voice, video] = await Promise.all([
+      fetch("/api/health", {cache: "no-store"}).then((response) => response.json()),
+      fetch("/api/modules/voice", {cache: "no-store"}).then((response) => response.json()),
+      fetch("/api/modules/video", {cache: "no-store"}).then((response) => response.json()),
+    ]);
+    const ready = health.status === "ok" && voice.status === "available" && video.status === "available";
+    stateElement.classList.toggle("online", ready);
+    stateElement.querySelector("b").textContent = ready
+      ? "API pronta para o SisTer"
+      : "Integração parcialmente disponível";
+  } catch {
+    stateElement.querySelector("b").textContent = "API de integração indisponível";
+  }
+}
+
 async function init() {
   $$('[data-context="composition"] [data-view]').forEach(
     (button) => button.addEventListener("click", () => showView(button.dataset.view)),
@@ -347,6 +369,10 @@ async function init() {
     await fetch("/api/auth/logout", {method: "POST"});
     location.href = "/login";
   });
+  $("#sister-integration-button").addEventListener("click", () => showView("sister"));
+  const sisterUrl = new URL("http://127.0.0.1:8000");
+  sisterUrl.hostname = location.hostname;
+  $("#open-sister").href = sisterUrl.href;
   renderHistory();
   loadPlatformIdentity();
   try {
@@ -354,6 +380,7 @@ async function init() {
     $("#service-status").textContent = health.status === "ok" ? "Motor C++ disponível" : "Motor indisponível";
     $(".status-dot").classList.toggle("online", health.status === "ok");
     await loadPresets();
+    if (new URLSearchParams(location.search).get("view") === "sister") showView("sister");
   } catch (error) {
     $("#service-status").textContent = "Motor indisponível";
     $("#form-message").textContent = error.message;

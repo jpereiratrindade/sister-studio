@@ -7,8 +7,8 @@ TEST_USER_HEADER="X-Sister-User-Id: 00000000-0000-4000-8000-000000000001"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
-curl -fsS "$BASE_URL/" >/dev/null
-curl -fsS "$BASE_URL/api/health" | grep -q '"status":"ok"'
+curl -fsS "$BASE_URL/" | grep -q "Integração SisTer"
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.2.1"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 INVALID_STATUS="$(
   curl -sS -o "$TEMP_DIR/invalid.json" -w '%{http_code}' \

@@ -239,7 +239,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
     if (request.method == "GET" && request.path == "/api/health") {
         const std::string formats = ffmpeg_available() ? R"(["midi","wav","ogg"])" : R"(["midi","wav"])";
         return response(200, "OK",
-                        R"({"status":"ok","service":"sister-studio","version":"0.1.0","runtime":"C++20","formats":)" +
+                        R"({"status":"ok","service":"sister-studio","version":"0.2.1","runtime":"C++20","formats":)" +
                             formats + R"(,"modules":["composition","voice","video"]})",
                         "application/json; charset=utf-8");
     }

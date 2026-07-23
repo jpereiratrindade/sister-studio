@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.2.1] - 2026-07-23
+
+### Alterado
+
+- integração com o SisTer agora aparece nas interfaces de composição, voz e
+  vídeo;
+- painel visual apresenta contrato, capacidades e fronteira de privacidade.
+
 ## [0.2.0] - 2026-07-23
 
 ### Adicionado
@@ -28,5 +36,6 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.2.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jpereiratrindade/sister-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jpereiratrindade/sister-studio/releases/tag/v0.1.0
