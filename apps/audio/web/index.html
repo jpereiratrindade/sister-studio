@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071e38">
     <title>Sister-Studio · Produção audiovisual</title>
-    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.2">
+    <link rel="stylesheet" href="/styles.css?v=0.3.0-alpha.3">
   </head>
   <body>
     <div class="system-layout">
@@ -163,6 +163,14 @@
                 <label><input id="melody" type="checkbox"><span><i class="layer-icon melody"></i>Melodia</span></label>
               </fieldset>
 
+              <fieldset class="track-volumes">
+                <legend>Volume por faixa</legend>
+                <label class="range-field"><span><b>Bateria</b><output id="drums-volume-value">100%</output></span><input id="drums-volume" type="range" min="0" max="100" value="100"></label>
+                <label class="range-field"><span><b>Baixo</b><output id="bass-volume-value">100%</output></span><input id="bass-volume" type="range" min="0" max="100" value="100"></label>
+                <label class="range-field"><span><b>Harmonia</b><output id="harmony-volume-value">100%</output></span><input id="harmony-volume" type="range" min="0" max="100" value="100"></label>
+                <label class="range-field"><span><b>Melodia</b><output id="melody-volume-value">100%</output></span><input id="melody-volume" type="range" min="0" max="100" value="100"></label>
+              </fieldset>
+
               <button class="generate-button" id="generate-button" type="submit">
                 <span class="button-icon">▶</span>
                 <span><b>Gerar composição</b><small>MIDI + WAV + OGG</small></span>
@@ -257,7 +265,7 @@
                 <span class="result-state">Somente leitura</span>
               </div>
               <div class="contract-facts">
-                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.2</strong></article>
+                <article><span>Sistema</span><strong>Sister-Studio 0.3.0-alpha.3</strong></article>
                 <article><span>Contrato</span><strong>integration/1.0.0</strong></article>
                 <article><span>Transporte</span><strong>HTTPS + token</strong></article>
                 <article><span>Escopo</span><strong>Restrito</strong></article>
@@ -289,6 +297,6 @@
         </section>
       </main>
     </div>
-    <script src="/app.js?v=0.3.0-alpha.2"></script>
+    <script src="/app.js?v=0.3.0-alpha.3"></script>
   </body>
 </html>

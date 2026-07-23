@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.3] - 2026-07-23
+
+### Adicionado
+
+- controle independente de volume para bateria, baixo, harmonia e melodia;
+- persistência dos ganhos nos metadados e aplicação consistente ao MIDI, à
+  síntese interna e ao render SoundFont.
+
 ## [0.3.0-alpha.2] - 2026-07-23
 
 ### Corrigido
@@ -56,6 +64,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.3]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.2...v0.3.0-alpha.3
 [0.3.0-alpha.2]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.1...v0.3.0-alpha.2
 [0.3.0-alpha.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.1...v0.3.0-alpha.1
 [0.2.1]: https://github.com/jpereiratrindade/sister-studio/compare/v0.2.0...v0.2.1

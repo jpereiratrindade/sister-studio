@@ -46,6 +46,13 @@ struct Layers {
     bool melody{false};
 };
 
+struct TrackVolumes {
+    double drums{1.0};
+    double bass{1.0};
+    double harmony{1.0};
+    double melody{1.0};
+};
+
 struct GenerationRequest {
     int bpm{90};
     int duration_seconds{30};
@@ -57,6 +64,7 @@ struct GenerationRequest {
     std::uint64_t seed{12345};
     std::string renderer{"classic"};
     Layers layers{};
+    TrackVolumes volumes{};
 };
 
 struct Preset {

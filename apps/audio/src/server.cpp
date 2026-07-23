@@ -191,7 +191,9 @@ std::string request_summary(const GenerationRequest& request) {
     out << "{\"bpm\":" << request.bpm << ",\"duration_seconds\":" << request.duration_seconds << ",\"style\":\""
         << request.style << "\",\"intensity\":" << request.intensity << ",\"complexity\":" << request.complexity
         << ",\"key\":\"" << request.key << "\",\"scale\":\"" << request.scale << "\",\"seed\":" << request.seed
-        << ",\"renderer\":\"" << request.renderer << "\"}";
+        << ",\"renderer\":\"" << request.renderer << "\",\"volumes\":{\"drums\":"
+        << request.volumes.drums << ",\"bass\":" << request.volumes.bass
+        << ",\"harmony\":" << request.volumes.harmony << ",\"melody\":" << request.volumes.melody << "}}";
     return out.str();
 }
 
@@ -248,7 +250,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         const auto soundfont_available = soundfont_renderer_available();
         const auto soundfont_name = configured_soundfont_name();
         return response(200, "OK",
-                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.2","runtime":"C++20","formats":)" +
+                        R"({"status":"ok","service":"sister-studio","version":"0.3.0-alpha.3","runtime":"C++20","formats":)" +
                             formats + R"(,"audio_renderers":[{"id":"classic","available":true},{"id":"soundfont","available":)" +
                             (soundfont_available ? "true" : "false") + R"(,"soundfont":)" +
                             (soundfont_name.empty() ? "null" : "\"" + soundfont_name + "\"") +

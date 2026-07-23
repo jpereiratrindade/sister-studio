@@ -26,6 +26,9 @@ function applyPreset(id) {
   $("#complexity").value = Math.round(preset.complexity * 100);
   $("#scale").value = preset.scale;
   Object.entries(preset.layers).forEach(([layer, enabled]) => { $(`#${layer}`).checked = enabled; });
+  Object.entries(preset.volumes || {}).forEach(([track, volume]) => {
+    $(`#${track}-volume`).value = Math.round(volume * 100);
+  });
   $("#preset-description").textContent = preset.description;
   updateRangeLabels();
 }
@@ -47,12 +50,19 @@ function requestFromForm() {
       harmony: $("#harmony").checked,
       melody: $("#melody").checked,
     },
+    drums_volume: Number($("#drums-volume").value) / 100,
+    bass_volume: Number($("#bass-volume").value) / 100,
+    harmony_volume: Number($("#harmony-volume").value) / 100,
+    melody_volume: Number($("#melody-volume").value) / 100,
   };
 }
 
 function updateRangeLabels() {
   $("#intensity-value").textContent = `${$("#intensity").value}%`;
   $("#complexity-value").textContent = `${$("#complexity").value}%`;
+  ["drums", "bass", "harmony", "melody"].forEach((track) => {
+    $(`#${track}-volume-value`).textContent = `${$(`#${track}-volume`).value}%`;
+  });
   $("#active-seed").textContent = $("#seed").value;
 }
 
@@ -211,6 +221,9 @@ function applyRequest(request) {
     if ($(`#${elementId}`)) $(`#${elementId}`).value = value;
   });
   Object.entries(request.layers || {}).forEach(([key, value]) => { $(`#${key}`).checked = value; });
+  Object.entries(request.volumes || {}).forEach(([track, volume]) => {
+    $(`#${track}-volume`).value = Math.round(volume * 100);
+  });
   updateRangeLabels();
   showView("studio");
 }
@@ -357,7 +370,8 @@ async function init() {
     (button) => button.addEventListener("click", () => showView(button.dataset.view)),
   );
   $("#style").addEventListener("change", (event) => applyPreset(event.target.value));
-  ["intensity", "complexity", "seed"].forEach((id) => $(`#${id}`).addEventListener("input", updateRangeLabels));
+  ["intensity", "complexity", "seed", "drums-volume", "bass-volume", "harmony-volume", "melody-volume"]
+    .forEach((id) => $(`#${id}`).addEventListener("input", updateRangeLabels));
   $("#random-seed").addEventListener("click", () => {
     $("#seed").value = crypto.getRandomValues(new Uint32Array(1))[0];
     updateRangeLabels();

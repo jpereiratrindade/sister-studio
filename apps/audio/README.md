@@ -5,9 +5,13 @@ web. O módulo Voz incorpora o Pocket-TTS para criação de perfil e síntese lo
 Com os mesmos parâmetros e a mesma seed, MIDI e WAV são idênticos. A exportação
 OGG usa FFmpeg/Vorbis para arquivos compactos.
 
-Na linha experimental `v0.3.0-alpha.2`, a interface também pode renderizar o
+Na linha experimental `v0.3.0-alpha.3`, a interface também pode renderizar o
 MIDI com FluidSynth e um banco SoundFont local. O sintetizador interno continua
 sendo o padrão e funciona sem dependências adicionais.
+
+Cada camada musical possui ganho independente de 0% a 100%. O ganho altera a
+velocidade das notas no próprio MIDI, por isso é respeitado tanto pela síntese
+interna quanto pelo FluidSynth e por outros instrumentos MIDI compatíveis.
 
 Para habilitar o modo:
 

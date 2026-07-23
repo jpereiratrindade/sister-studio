@@ -123,7 +123,7 @@ button, select, input[type="range"] { cursor: pointer; }
 .step { display: grid; place-items: center; width: 27px; height: 27px; color: #fff; background: var(--navy-800); border-radius: 8px; font-size: .65rem; font-weight: 900; }
 .quiet-button { padding: 6px 9px; color: var(--teal); background: #f1fafa; border: 1px solid #cae9e7; border-radius: 7px; font-size: .67rem; font-weight: 800; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.field > span, .layers legend { color: #3e536c; font-size: .7rem; font-weight: 850; letter-spacing: .02em; }
+.field > span, .layers legend, .track-volumes legend { color: #3e536c; font-size: .7rem; font-weight: 850; letter-spacing: .02em; }
 .field small { color: var(--muted); font-size: .65rem; line-height: 1.4; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 input[type="number"], select {
@@ -149,6 +149,9 @@ input[type="range"] { width: 100%; height: 4px; margin-top: 10px; accent-color: 
 .layers label input { position: absolute; opacity: 0; }
 .layers label span { display: flex; align-items: center; gap: 7px; padding: 9px; color: #66768a; background: #f7fafc; border: 1px solid #e1e9f0; border-radius: 7px; font-size: .68rem; font-weight: 800; }
 .layers input:checked + span { color: var(--navy-800); background: #eaf7f6; border-color: #aedbd7; }
+.track-volumes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin: 0 0 18px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
+.track-volumes legend { padding: 0 5px; }
+.track-volumes .range-field { margin-bottom: 9px; }
 .layer-icon { width: 8px; height: 8px; border-radius: 2px; background: #91a1b3; }
 input:checked + span .drums { background: #e09537; } input:checked + span .bass { background: #3c8fbd; }
 input:checked + span .harmony { background: #6f66b2; } input:checked + span .melody { background: #28a886; }
@@ -261,7 +264,7 @@ input:checked + span .harmony { background: #6f66b2; } input:checked + span .mel
 }
 @media (max-width: 600px) {
   .top-actions .status-dot { display: none; }.page-heading { flex-direction: column; }.seed-badge { align-self: flex-start; text-align: left; }
-  .field-row { grid-template-columns: 1fr; gap: 0; }.metrics { grid-template-columns: 1fr 1fr; }
+  .field-row, .track-volumes { grid-template-columns: 1fr; gap: 0; }.metrics { grid-template-columns: 1fr 1fr; }
   .transport-copy { display: none; }.download-button { margin-left: auto; }.timeline { padding-left: 58px; }.track-label { left: -48px; }
   .integration-state { align-self: stretch; }.contract-facts { grid-template-columns: 1fr; }.privacy-boundary { align-items: flex-start; flex-direction: column; }
 }

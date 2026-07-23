@@ -159,6 +159,20 @@ std::string escape_json(const std::string& value) {
     return result;
 }
 
+double track_volume(const GenerationRequest& request, TrackRole role) {
+    switch (role) {
+        case TrackRole::Drums:
+            return request.volumes.drums;
+        case TrackRole::Bass:
+            return request.volumes.bass;
+        case TrackRole::Harmony:
+            return request.volumes.harmony;
+        case TrackRole::Melody:
+            return request.volumes.melody;
+    }
+    return 1.0;
+}
+
 } // namespace
 
 std::vector<Preset> presets() {
@@ -212,6 +226,15 @@ std::optional<std::string> validate(const GenerationRequest& request) {
     if (request.renderer != "classic" && request.renderer != "soundfont") {
         return "O renderizador deve ser classic ou soundfont.";
     }
+    const std::array volumes{
+        request.volumes.drums,
+        request.volumes.bass,
+        request.volumes.harmony,
+        request.volumes.melody,
+    };
+    if (std::ranges::any_of(volumes, [](double volume) { return volume < 0.0 || volume > 1.0; })) {
+        return "O volume de cada faixa deve estar entre 0 e 1.";
+    }
     if (!request.layers.drums && !request.layers.bass && !request.layers.harmony && !request.layers.melody) {
         return "Ative ao menos uma camada musical.";
     }
@@ -239,6 +262,12 @@ Song generate_song(const GenerationRequest& request) {
     }
     if (request.layers.melody) {
         song.tracks.push_back(generate_melody(request, bars, root, random));
+    }
+    for (auto& track : song.tracks) {
+        const auto volume = track_volume(request, track.role);
+        for (auto& note : track.notes) {
+            note.velocity = std::clamp(static_cast<int>(std::lround(note.velocity * volume)), 0, 127);
+        }
     }
     return song;
 }
@@ -299,7 +328,10 @@ std::string presets_to_json() {
             << (preset.request.layers.drums ? "true" : "false") << ",\"bass\":"
             << (preset.request.layers.bass ? "true" : "false") << ",\"harmony\":"
             << (preset.request.layers.harmony ? "true" : "false") << ",\"melody\":"
-            << (preset.request.layers.melody ? "true" : "false") << "}}";
+            << (preset.request.layers.melody ? "true" : "false") << "},\"volumes\":{\"drums\":"
+            << preset.request.volumes.drums << ",\"bass\":" << preset.request.volumes.bass
+            << ",\"harmony\":" << preset.request.volumes.harmony << ",\"melody\":"
+            << preset.request.volumes.melody << "}}";
     }
     out << ']';
     return out.str();
@@ -328,6 +360,10 @@ GenerationRequest request_from_json(const std::string& json) {
     request.layers.bass = bool_value(json, "bass", request.layers.bass);
     request.layers.harmony = bool_value(json, "harmony", request.layers.harmony);
     request.layers.melody = bool_value(json, "melody", request.layers.melody);
+    request.volumes.drums = number_value(json, "drums_volume", request.volumes.drums);
+    request.volumes.bass = number_value(json, "bass_volume", request.volumes.bass);
+    request.volumes.harmony = number_value(json, "harmony_volume", request.volumes.harmony);
+    request.volumes.melody = number_value(json, "melody_volume", request.volumes.melody);
     return request;
 }
 

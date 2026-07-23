@@ -97,6 +97,17 @@ int main() {
     auto invalid_renderer = soundfont_request;
     invalid_renderer.renderer = "unknown";
     require(sister_audio::validate(invalid_renderer).has_value(), "unknown renderer must be rejected");
+    auto quieter = sister_audio::request_from_json(
+        R"({"style":"upbeat","drums_volume":0.5,"bass_volume":0,"harmony_volume":0.75,"melody_volume":1})");
+    const auto quieter_song = sister_audio::generate_song(quieter);
+    const auto bass = std::find_if(quieter_song.tracks.begin(), quieter_song.tracks.end(), [](const auto& track) {
+        return track.role == sister_audio::TrackRole::Bass;
+    });
+    require(bass != quieter_song.tracks.end(), "volume test must include bass");
+    require(std::ranges::all_of(bass->notes, [](const auto& note) { return note.velocity == 0; }),
+            "zero volume must mute the MIDI track");
+    quieter.volumes.drums = 1.1;
+    require(sister_audio::validate(quieter).has_value(), "track volume above one must be rejected");
 
     std::cout << "sister_audio tests ok\n";
     return 0;
