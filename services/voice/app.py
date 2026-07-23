@@ -1,0 +1,608 @@
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+import authdb
+
+
+for proxy_name in (
+    "http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"
+):
+    os.environ.pop(proxy_name, None)
+
+BASE = Path(__file__).resolve().parent
+DATA = Path(os.getenv("POCKET_TTS_DATA_DIR", BASE / "var")).resolve()
+VOICES = DATA / "voices"
+OUTPUTS = DATA / "outputs"
+STATIC = BASE / "static"
+VOICES.mkdir(parents=True, exist_ok=True)
+OUTPUTS.mkdir(parents=True, exist_ok=True)
+
+LANGUAGES = {
+    "portuguese": {"label": "Português", "voice": "rafael"},
+    "english": {"label": "Inglês", "voice": "alba"},
+    "spanish": {"label": "Espanhol", "voice": "lola"},
+    "french": {"label": "Francês", "voice": "estelle"},
+    "german": {"label": "Alemão", "voice": "juergen"},
+    "italian": {"label": "Italiano", "voice": "giovanni"},
+}
+MAX_TEXT_LENGTH = 10_000
+MAX_VOICE_SIZE = 50 * 1024 * 1024
+MAX_VOICE_DURATION = 60.0
+MIN_VOICE_DURATION = 2.0
+VOICE_SAMPLE_RATE = 24_000
+SUPPORTED_VOICE_EXTENSIONS = {".wav", ".mp3", ".webm", ".ogg", ".oga", ".flac", ".m4a"}
+PAUSE_MARKER = re.compile(r"\[\[pausa:(\d{1,4})\]\]", re.IGNORECASE)
+
+app = FastAPI(title="Sister-Studio · Voz", version="0.1.0")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+SESSION_COOKIE = "sister_studio_session"
+LEGACY_SESSION_COOKIE = "pocket_tts_session"
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() == "true"
+
+
+class LoginPayload(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class UserPayload(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=12, max_length=256)
+    role: str = "user"
+
+
+def session_token(request: Request) -> str | None:
+    return request.cookies.get(SESSION_COOKIE) or request.cookies.get(LEGACY_SESSION_COOKIE)
+
+
+def current_user(request: Request) -> dict:
+    actor = authdb.session_user(session_token(request))
+    if not actor:
+        raise HTTPException(status_code=401, detail="Sessão inválida ou expirada.")
+    return actor
+
+
+def admin_user(actor: dict = Depends(current_user)) -> dict:
+    if actor["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Acesso restrito a administradores.")
+    return actor
+
+
+def importar_vozes_legadas(user_id) -> None:
+    """Vincula ao primeiro administrador os perfis criados antes do multiusuário."""
+    for path in VOICES.glob("*.safetensors"):
+        try:
+            profile_id = uuid.UUID(path.name.split("_", 1)[0])
+            authdb.add_voice(profile_id, user_id, "Minha voz (legado)", "portuguese", path, path.name)
+        except Exception:
+            # Um perfil já importado ou com nome antigo não interrompe o cadastro.
+            continue
+
+
+def formatar_tempo(segundos: float) -> str:
+    horas = int(segundos // 3600)
+    minutos = int((segundos % 3600) // 60)
+    restante = segundos % 60
+    return f"{horas:02}:{minutos:02}:{int(restante):02},{int((restante % 1) * 1000):03}"
+
+
+def quebrar_texto_para_legenda(texto: str, max_chars: int = 45) -> list[str]:
+    palavras = re.sub(r"\s+", " ", texto.strip()).split()
+    blocos: list[str] = []
+    atual = ""
+    for palavra in palavras:
+        candidato = f"{atual} {palavra}".strip()
+        if len(candidato) <= max_chars or not atual:
+            atual = candidato
+        else:
+            blocos.append(atual)
+            atual = palavra
+    if atual:
+        blocos.append(atual)
+    return blocos
+
+
+def preparar_segmentos(texto: str, pausa_paragrafo_ms: int) -> list[tuple[str, float]]:
+    """Converte parágrafos e marcadores [[pausa:650]] em segmentos narráveis."""
+    if pausa_paragrafo_ms:
+        texto = re.sub(
+            r"\n\s*\n+", f" [[pausa:{pausa_paragrafo_ms}]] ", texto.strip()
+        )
+    partes = PAUSE_MARKER.split(texto)
+    segmentos: list[tuple[str, float]] = []
+    for indice in range(0, len(partes), 2):
+        trecho = partes[indice].strip()
+        pausa_ms = int(partes[indice + 1]) if indice + 1 < len(partes) else 0
+        if pausa_ms > 2500:
+            raise HTTPException(status_code=400, detail="Cada pausa deve ter no máximo 2.500 ms.")
+        if trecho:
+            segmentos.append((trecho, pausa_ms / 1000))
+        elif pausa_ms and segmentos:
+            anterior, pausa_anterior = segmentos[-1]
+            segmentos[-1] = (anterior, pausa_anterior + pausa_ms / 1000)
+    if not segmentos:
+        raise HTTPException(status_code=400, detail="O roteiro precisa conter texto além das pausas.")
+    return segmentos
+
+
+def gerar_srt_segmentado(
+    segmentos: list[tuple[str, float, float]], srt_path: Path
+) -> None:
+    """Cria legendas sem fazer o texto avançar durante as pausas inseridas."""
+    tempo_atual = 0.0
+    indice = 1
+    with srt_path.open("w", encoding="utf-8") as arquivo:
+        for texto, duracao_audio, pausa_depois in segmentos:
+            blocos = quebrar_texto_para_legenda(texto)
+            peso_total = sum(map(len, blocos)) or 1
+            tempo_segmento = tempo_atual
+            for bloco in blocos:
+                duracao_bloco = duracao_audio * len(bloco) / peso_total
+                arquivo.write(
+                    f"{indice}\n{formatar_tempo(tempo_segmento)} --> "
+                    f"{formatar_tempo(tempo_segmento + duracao_bloco)}\n{bloco}\n\n"
+                )
+                tempo_segmento += duracao_bloco
+                indice += 1
+            tempo_atual += duracao_audio + pausa_depois
+
+
+def validar_id(arquivo_id: str) -> str:
+    try:
+        return str(uuid.UUID(arquivo_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.") from exc
+
+
+def remover_arquivo_do_usuario(path_value: str, root: Path, user_id: object) -> None:
+    path = Path(path_value).resolve()
+    user_root = (root / str(user_id)).resolve()
+    root = root.resolve()
+    if user_root in path.parents or path.parent == root:
+        path.unlink(missing_ok=True)
+
+
+def vozes_com_rotulo(user_id: object) -> list[dict]:
+    items = authdb.voices_for(user_id)
+    total = len(items)
+    for index, item in enumerate(items):
+        if str(item["name"]).startswith("Minha voz"):
+            item["name"] = f"Voz clonada {total - index}"
+    return items
+
+
+def executar_pocket_tts(argumentos: list[str]) -> None:
+    comando = [sys.executable, "-m", "pocket_tts", *argumentos]
+    try:
+        resultado = subprocess.run(comando, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as exc:
+        detalhe = (exc.stderr or exc.stdout or "Falha no mecanismo de voz.").strip()
+        raise HTTPException(status_code=500, detail=detalhe[-1200:]) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail="Pocket TTS não está instalado.") from exc
+
+
+def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
+    """Valida o conteúdo e produz o WAV canônico aceito pelo Pocket TTS."""
+    try:
+        probe = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "stream=codec_name,sample_rate,channels:format=duration",
+                "-of", "json", str(source),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        metadata = json.loads(probe.stdout)
+        streams = metadata.get("streams", [])
+        if not streams:
+            raise ValueError("O arquivo não contém uma faixa de áudio válida.")
+        declared_duration = metadata.get("format", {}).get("duration")
+        try:
+            declared_seconds = float(declared_duration)
+        except (TypeError, ValueError):
+            declared_seconds = None
+        if declared_seconds is not None and declared_seconds > MAX_VOICE_DURATION:
+            raise ValueError("A amostra deve ter no máximo 60 segundos.")
+        subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(source), "-map", "0:a:0", "-vn",
+                "-t", str(MAX_VOICE_DURATION + 1),
+                "-ac", "1", "-ar", str(VOICE_SAMPLE_RATE),
+                "-c:a", "pcm_s16le", str(destination),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        info = sf.info(str(destination))
+        if info.channels != 1 or info.samplerate != VOICE_SAMPLE_RATE:
+            raise ValueError("A normalização da amostra não produziu o formato esperado.")
+        duration = float(info.duration)
+        if duration < MIN_VOICE_DURATION:
+            raise ValueError("A amostra precisa ter pelo menos 2 segundos.")
+        if duration > MAX_VOICE_DURATION:
+            raise ValueError("A amostra deve ter no máximo 60 segundos.")
+        return {
+            "source_codec": streams[0].get("codec_name", "unknown"),
+            "duration": duration,
+            "sample_rate": info.samplerate,
+            "channels": info.channels,
+        }
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="FFmpeg e FFprobe são necessários para preparar amostras de voz.",
+        ) from exc
+    except (subprocess.CalledProcessError, json.JSONDecodeError, RuntimeError, ValueError) as exc:
+        destination.unlink(missing_ok=True)
+        detail = str(exc) if isinstance(exc, ValueError) else (
+            "Não foi possível reconhecer ou converter esta amostra de áudio."
+        )
+        raise HTTPException(status_code=400, detail=detail) from exc
+
+
+@app.get("/")
+def home(request: Request):
+    if not authdb.session_user(session_token(request)):
+        return RedirectResponse("/login", status_code=303)
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {
+        "status": "ok",
+        "service": "pocket-tts",
+        "version": "2.1.0",
+        "voice_input": sorted(extension.lstrip(".") for extension in SUPPORTED_VOICE_EXTENSIONS),
+        "voice_internal": "wav-pcm-s16le-24000-mono",
+    }
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if authdb.session_user(session_token(request)):
+        return RedirectResponse("/", status_code=303)
+    return FileResponse(STATIC / "login.html")
+
+
+@app.get("/certificado-ca")
+def certificado_ca():
+    certificado = DATA / "certs" / "ca.crt"
+    if not certificado.is_file():
+        raise HTTPException(status_code=404, detail="Certificado ainda não foi gerado.")
+    return FileResponse(certificado, media_type="application/x-x509-ca-cert", filename="pocket-tts-local-ca.crt")
+
+
+@app.get("/admin/users")
+def admin_page(request: Request):
+    actor = authdb.session_user(session_token(request))
+    if not actor:
+        return RedirectResponse("/login", status_code=303)
+    if actor["role"] != "admin":
+        return RedirectResponse("/", status_code=303)
+    return FileResponse(STATIC / "admin.html")
+
+
+@app.get("/api/auth/bootstrap")
+def bootstrap_status():
+    return {"open": authdb.bootstrap_open()}
+
+
+@app.post("/api/auth/register")
+def register(payload: UserPayload, response: Response):
+    try:
+        actor = authdb.create_user(payload.name, payload.email, payload.password, "admin", bootstrap=True)
+    except (ValueError, Exception) as exc:
+        if exc.__class__.__module__.startswith("psycopg"):
+            raise HTTPException(status_code=409, detail="Não foi possível criar esta conta.") from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    token = authdb.create_session(actor["user_id"])
+    importar_vozes_legadas(actor["user_id"])
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=COOKIE_SECURE, samesite="strict", max_age=authdb.SESSION_HOURS * 3600, path="/")
+    return {"status": "authenticated"}
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginPayload, response: Response):
+    actor = authdb.authenticate(payload.email, payload.password)
+    if not actor:
+        raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
+    token = authdb.create_session(actor["user_id"])
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, secure=COOKIE_SECURE, samesite="strict", max_age=authdb.SESSION_HOURS * 3600, path="/")
+    return {"status": "authenticated"}
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(request: Request, response: Response):
+    authdb.revoke_session(session_token(request))
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=COOKIE_SECURE, samesite="strict")
+    response.delete_cookie(LEGACY_SESSION_COOKIE, path="/", secure=COOKIE_SECURE, samesite="strict")
+
+
+@app.get("/api/me")
+def me(actor: dict = Depends(current_user)):
+    return {key: actor[key] for key in ("user_id", "name", "email", "role")}
+
+
+@app.get("/api/admin/users")
+def users(actor: dict = Depends(admin_user)):
+    return authdb.list_users()
+
+
+@app.post("/api/admin/users", status_code=201)
+def create_managed_user(payload: UserPayload, actor: dict = Depends(admin_user)):
+    try:
+        return authdb.create_user(payload.name, payload.email, payload.password, payload.role, actor_id=actor["user_id"])
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail="E-mail já cadastrado ou dados inválidos.") from exc
+
+
+@app.get("/api/status")
+def status(actor: dict = Depends(current_user)):
+    counts = authdb.user_counts(actor["user_id"])
+    return {
+        "status": "online",
+        "engine": "Pocket TTS 2",
+        "voices": counts["voices"],
+        "outputs": counts["outputs"],
+    }
+
+
+@app.get("/api/voices")
+def listar_vozes(actor: dict = Depends(current_user)):
+    customizadas = [
+        {
+            "value": f"profile:{item['profile_id']}",
+            "label": item["name"],
+            "language": item["language"],
+        }
+        for item in vozes_com_rotulo(actor["user_id"])
+    ]
+    return {"languages": LANGUAGES, "custom": customizadas}
+
+
+@app.get("/api/files")
+def listar_arquivos(actor: dict = Depends(current_user)):
+    outputs = [
+        {
+            "id": str(item["generation_id"]),
+            "kind": "generation",
+            "name": f"Locução · {str(item['text_content']).strip()[:60]}",
+            "duration": item["duration_seconds"],
+            "created_at": item["created_at"],
+            "audio_url": f"/outputs/{item['generation_id']}.wav",
+            "subtitle_url": f"/outputs/{item['generation_id']}.srt",
+        }
+        for item in authdb.generations_for(actor["user_id"])
+    ]
+    voices = [
+        {
+            "id": str(item["profile_id"]),
+            "kind": "voice",
+            "name": item["name"],
+            "source_name": item["source_filename"],
+            "language": item["language"],
+            "created_at": item["created_at"],
+        }
+        for item in vozes_com_rotulo(actor["user_id"])
+    ]
+    return {"generated": outputs, "uploaded": voices}
+
+
+@app.delete("/api/files/generated/{arquivo_id}", status_code=204)
+def excluir_saida(arquivo_id: str, actor: dict = Depends(current_user)):
+    arquivo_id = validar_id(arquivo_id)
+    registro = authdb.delete_generation(actor["user_id"], arquivo_id)
+    if not registro:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    remover_arquivo_do_usuario(registro["audio_path"], OUTPUTS, actor["user_id"])
+    remover_arquivo_do_usuario(registro["subtitle_path"], OUTPUTS, actor["user_id"])
+
+
+@app.delete("/api/files/uploaded/{perfil_id}", status_code=204)
+def excluir_perfil(perfil_id: str, actor: dict = Depends(current_user)):
+    perfil_id = validar_id(perfil_id)
+    registro = authdb.delete_voice(actor["user_id"], perfil_id)
+    if not registro:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    remover_arquivo_do_usuario(registro["file_path"], VOICES, actor["user_id"])
+
+
+@app.post("/api/generate")
+def gerar_audio(
+    text: str = Form(...),
+    language: str = Form("portuguese"),
+    voice: str = Form("rafael"),
+    paragraph_pause_ms: int = Form(650),
+    temperature: float = Form(0.7),
+    actor: dict = Depends(current_user),
+):
+    text = text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Digite um texto para gerar o áudio.")
+    if len(text) > MAX_TEXT_LENGTH:
+        raise HTTPException(status_code=400, detail=f"O texto deve ter até {MAX_TEXT_LENGTH} caracteres.")
+    if language not in LANGUAGES:
+        raise HTTPException(status_code=400, detail="Idioma não suportado.")
+    if not 0 <= paragraph_pause_ms <= 2500:
+        raise HTTPException(status_code=400, detail="A pausa deve ficar entre 0 e 2.500 ms.")
+    if not 0.3 <= temperature <= 1.2:
+        raise HTTPException(status_code=400, detail="A expressividade deve ficar entre 0,3 e 1,2.")
+
+    voice_reference = voice
+    if voice.startswith("profile:"):
+        profile_id = validar_id(voice.removeprefix("profile:"))
+        perfil = authdb.voice_for(actor["user_id"], profile_id)
+        if not perfil:
+            raise HTTPException(status_code=400, detail="Perfil de voz inválido.")
+        caminho_registrado = Path(perfil["file_path"])
+        caminho_migrado = VOICES / caminho_registrado.name
+        caminho_voz = caminho_migrado if caminho_migrado.is_file() else caminho_registrado
+        if not caminho_voz.is_file():
+            raise HTTPException(status_code=410, detail="Arquivo do perfil de voz não está disponível.")
+        voice = str(caminho_voz)
+    elif not re.fullmatch(r"[a-zA-Z0-9_-]+", voice):
+        raise HTTPException(status_code=400, detail="Voz inválida.")
+
+    arquivo_id = str(uuid.uuid4())
+    user_output = OUTPUTS / str(actor["user_id"])
+    user_output.mkdir(exist_ok=True)
+    output_file = user_output / f"{arquivo_id}.wav"
+    quantidade_paragrafos = len([item for item in re.split(r"\n\s*\n+", text) if item.strip()])
+    segmentos = preparar_segmentos(text, paragraph_pause_ms)
+
+    partes: list[Path] = []
+    audios: list[np.ndarray] = []
+    segmentos_srt: list[tuple[str, float, float]] = []
+    sample_rate: int | None = None
+    try:
+        for indice, (trecho, pausa) in enumerate(segmentos):
+            parte = output_file if len(segmentos) == 1 else user_output / f"{arquivo_id}.part-{indice}.wav"
+            partes.append(parte)
+            executar_pocket_tts([
+                "generate", "--text", trecho, "--language", language,
+                "--voice", voice, "--temperature", str(temperature),
+                "--output-path", str(parte), "--quiet",
+            ])
+            if not parte.is_file():
+                raise HTTPException(status_code=500, detail="O mecanismo não produziu o arquivo de áudio.")
+
+            dados, taxa = sf.read(str(parte), dtype="float32", always_2d=True)
+            if sample_rate is None:
+                sample_rate = taxa
+            elif taxa != sample_rate:
+                raise HTTPException(status_code=500, detail="As partes do áudio possuem taxas incompatíveis.")
+            audios.append(dados)
+            # Pausas ao final do roteiro não acrescentam silêncio desnecessário.
+            if indice == len(segmentos) - 1:
+                pausa = 0.0
+            segmentos_srt.append((trecho, len(dados) / taxa, pausa))
+            if pausa:
+                audios.append(np.zeros((round(taxa * pausa), dados.shape[1]), dtype=np.float32))
+
+        if len(segmentos) > 1:
+            sf.write(str(output_file), np.concatenate(audios), sample_rate, subtype="PCM_16")
+    finally:
+        for parte in partes:
+            if parte != output_file and parte.exists():
+                parte.unlink()
+
+    if not output_file.is_file():
+        raise HTTPException(status_code=500, detail="O mecanismo não produziu o arquivo de áudio.")
+
+    srt_file = output_file.with_suffix(".srt")
+    gerar_srt_segmentado(segmentos_srt, srt_file)
+    duracao = round(sf.info(str(output_file)).duration, 1)
+    authdb.add_generation((arquivo_id, actor["user_id"], text, language, voice_reference, paragraph_pause_ms, temperature, duracao, str(output_file), str(srt_file)))
+    return {
+        "id": arquivo_id,
+        "audio_url": f"/outputs/{arquivo_id}.wav",
+        "subtitle_url": f"/outputs/{arquivo_id}.srt",
+        "duration": duracao,
+        "paragraphs": quantidade_paragrafos,
+        "paragraph_pause_ms": paragraph_pause_ms if quantidade_paragrafos > 1 else 0,
+        "directed_pauses": sum(1 for _, pausa in segmentos[:-1] if pausa > 0),
+    }
+
+
+@app.post("/voice/export")
+def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portuguese"), actor: dict = Depends(current_user)):
+    if language not in LANGUAGES:
+        raise HTTPException(status_code=400, detail="Idioma não suportado.")
+    extensao = Path(voice_file.filename or "voz.wav").suffix.lower()
+    if extensao not in SUPPORTED_VOICE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
+
+    user_voice = VOICES / str(actor["user_id"])
+    user_voice.mkdir(exist_ok=True)
+    profile_id = uuid.uuid4()
+    raw_path = user_voice / f"{uuid.uuid4()}_upload{extensao}"
+    normalized_path = user_voice / f"{uuid.uuid4()}_amostra.wav"
+    voice_profile = user_voice / f"{profile_id}.safetensors"
+    tamanho = 0
+    metadata: dict = {}
+    try:
+        with raw_path.open("wb") as destino:
+            while chunk := voice_file.file.read(1024 * 1024):
+                tamanho += len(chunk)
+                if tamanho > MAX_VOICE_SIZE:
+                    raise HTTPException(status_code=413, detail="O arquivo deve ter no máximo 50 MB.")
+                destino.write(chunk)
+        metadata = normalizar_amostra_voz(raw_path, normalized_path)
+        executar_pocket_tts([
+            "export-voice", "--quiet", "--language", language,
+            str(normalized_path), str(voice_profile)
+        ])
+        if not voice_profile.is_file():
+            raise HTTPException(
+                status_code=500,
+                detail="O mecanismo não produziu o perfil de voz.",
+            )
+    except Exception:
+        voice_profile.unlink(missing_ok=True)
+        raise
+    finally:
+        # As amostras são temporárias; o perfil contém o estado necessário.
+        raw_path.unlink(missing_ok=True)
+        normalized_path.unlink(missing_ok=True)
+
+    authdb.add_voice(
+        profile_id,
+        actor["user_id"],
+        authdb.next_voice_name(actor["user_id"]),
+        language,
+        voice_profile,
+        voice_file.filename,
+    )
+
+    return {
+        "voice_path": f"profile:{profile_id}",
+        "voice_id": str(profile_id),
+        "sample": metadata,
+        "message": "Perfil de voz criado com sucesso.",
+    }
+
+
+@app.get("/outputs/{arquivo_id}.{extensao}")
+def baixar_saida(arquivo_id: str, extensao: str, actor: dict = Depends(current_user)):
+    if extensao not in {"wav", "srt"}:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    arquivo_id = validar_id(arquivo_id)
+    registro = authdb.generation_for(actor["user_id"], arquivo_id)
+    if not registro:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    arquivo = Path(registro["audio_path"] if extensao == "wav" else registro["subtitle_path"])
+    if not arquivo.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    media_type = "audio/wav" if extensao == "wav" else "application/x-subrip"
+    nome = "audio-pocket-tts.wav" if extensao == "wav" else "legenda-pocket-tts.srt"
+    return FileResponse(arquivo, media_type=media_type, filename=nome)
+
+
+# Compatibilidade com clientes da primeira versão.
+@app.post("/tts")
+def gerar_audio_legado(
+    text: str = Form(...), language: str = Form("portuguese"), voice: str = Form("rafael"), actor: dict = Depends(current_user)
+):
+    resultado = gerar_audio(text, language, voice, 0, 0.7, actor)
+    arquivo = Path(authdb.generation_for(actor["user_id"], resultado["id"])["audio_path"])
+    return FileResponse(arquivo, media_type="audio/wav", filename="audio.wav")

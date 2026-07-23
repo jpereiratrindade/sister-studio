@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+assets/uploads/
+assets/*.wav
+assets/*.srt
+output/
+project.json
+*.zip
+.run/

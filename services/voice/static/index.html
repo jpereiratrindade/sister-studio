@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071e38">
+  <title>Sister-Studio · Voz</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Voltar ao início do Sister-Studio">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.8"><path d="M32 5 55 18v28L32 59 9 46V18z"/><path d="M32 5v54M9 18l46 28M55 18 9 46"/></g>
+          <g fill="currentColor"><circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/><circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/><circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/><circle cx="32" cy="32" r="5"/></g>
+        </svg>
+        <span><small>PLATAFORMA</small><strong>Sister-Studio</strong></span>
+      </a>
+      <p class="topbar-label">Síntese e clonagem de voz local</p>
+      <div class="account-area"><div class="engine-status" id="engineStatus"><i></i><span>Verificando sistema</span></div><a id="adminLink" href="/admin/users" hidden>Usuários</a><span class="account-name" id="currentUser">—</span><button id="logout" type="button">Sair</button></div>
+    </header>
+
+    <aside class="sidebar" aria-label="Navegação principal">
+      <nav>
+        <span class="nav-section-title">Funcionalidades</span>
+        <a href="/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
+        <a class="active" href="/voz/"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-7 4 13 2-8 2 5h3"/></svg>Voz</a>
+        <a href="/video/"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/></svg>Vídeo</a>
+        <div class="context-nav">
+          <span class="nav-section-title">Voz</span>
+          <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
+          <a class="context-link subitem" href="#voiceLab">Laboratório de voz</a>
+          <a class="context-link subitem" href="#tips">Boas práticas</a>
+        </div>
+      </nav>
+      <div class="sidebar-meta">
+        <span>PROCESSAMENTO</span>
+        <strong>100% local</strong>
+        <p>Seus textos e amostras permanecem nesta máquina.</p>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <section class="intro" id="studio">
+        <div>
+          <span class="eyebrow">NOVA NARRAÇÃO</span>
+          <h1>Transforme texto em uma voz natural.</h1>
+          <p>Prepare a locução, escolha o idioma e produza áudio com legenda sincronizada em um único fluxo.</p>
+        </div>
+        <div class="stat-card"><span>PERFIS LOCAIS</span><strong id="voiceCount">—</strong><small>vozes personalizadas disponíveis</small></div>
+      </section>
+
+      <section class="studio-grid">
+        <article class="panel composer">
+          <div class="panel-heading">
+            <div><span class="step">01</span><div><h2>Conteúdo da locução</h2><p>Escreva ou cole o texto que será narrado.</p></div></div>
+            <span class="counter"><b id="charCount">0</b> / 10.000</span>
+          </div>
+          <div class="editor-tools" role="toolbar" aria-label="Ferramentas de direção da locução">
+            <span>Inserir no cursor:</span>
+            <button type="button" data-pause="350" title="Inserir pausa curta de 0,35 segundo"><i></i>Pausa curta</button>
+            <button type="button" data-pause="650" title="Inserir pausa natural de 0,65 segundo"><i></i>Pausa média</button>
+            <button type="button" data-pause="1200" title="Inserir pausa longa de 1,2 segundo"><i></i>Pausa longa</button>
+          </div>
+          <textarea id="text" maxlength="10000" rows="11" spellcheck="true" placeholder="Digite aqui o texto da sua locução...">Olá! Este é o Sister-Studio, uma experiência local para transformar ideias em voz com qualidade e privacidade.</textarea>
+          <div class="text-actions">
+            <button class="quiet-button" id="clearText" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14"/></svg>Limpar</button>
+            <span id="wordCount">0 palavras</span>
+          </div>
+        </article>
+
+        <aside class="panel settings">
+          <div class="panel-heading compact"><div><span class="step">02</span><div><h2>Configuração</h2><p>Defina idioma e identidade vocal.</p></div></div></div>
+          <label for="language">Idioma da locução</label>
+          <div class="select-wrap"><select id="language"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="french">Francês</option><option value="german">Alemão</option><option value="italian">Italiano</option></select></div>
+          <label for="voice">Perfil de voz</label>
+          <div class="select-wrap"><select id="voice"><option value="rafael">Rafael · voz padrão</option></select></div>
+          <div class="profile-actions" id="profileActions" hidden>
+            <span>Este é um padrão personalizado carregado na sua conta.</span>
+            <button id="suppressVoice" type="button">Suprimir padrão</button>
+          </div>
+          <div class="voice-note"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2"/></svg><p><strong>Voz compatível</strong><br><span id="voiceHint">Rafael é a voz padrão para português.</span></p></div>
+          <div class="direction-controls">
+            <div class="direction-heading"><span>Direção da locução</span><small>Ajustes de naturalidade</small></div>
+            <label for="paragraphPause">Pausa entre parágrafos</label>
+            <div class="select-wrap"><select id="paragraphPause"><option value="0">Sem pausa adicional</option><option value="350">Curta · 0,35 s</option><option value="650" selected>Natural · 0,65 s</option><option value="1000">Longa · 1,0 s</option><option value="1500">Dramática · 1,5 s</option></select></div>
+            <div class="range-label"><label for="temperature">Expressividade</label><output id="temperatureValue" for="temperature">Equilibrada</output></div>
+            <input id="temperature" type="range" min="0.3" max="1.2" step="0.1" value="0.7">
+            <div class="range-scale"><span>Estável</span><span>Variada</span></div>
+            <p class="paragraph-tip">Separe os parágrafos com uma linha em branco para aplicar a pausa.</p>
+          </div>
+          <button class="primary-button" id="generate" type="button"><span class="button-icon"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5Z"/></svg></span><span><strong>Gerar áudio</strong><small>Processar locução localmente</small></span></button>
+        </aside>
+      </section>
+
+      <section class="result-panel" id="resultPanel" hidden aria-live="polite">
+        <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO PRONTO</span><h2>Sua locução foi gerada</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
+        <audio id="audioPlayer" controls></audio>
+        <div class="download-actions"><a id="downloadAudio" class="download-button" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Baixar WAV</a><a id="downloadSrt" class="download-button secondary" download><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg>Baixar SRT</a></div>
+      </section>
+
+      <section class="voice-lab" id="voiceLab">
+        <div class="section-heading"><span class="eyebrow">LABORATÓRIO DE VOZ</span><h2>Crie uma identidade vocal personalizada</h2><p>Grave uma amostra diretamente no navegador ou envie um áudio de referência.</p></div>
+        <div class="lab-grid">
+          <article class="lab-card">
+            <span class="lab-icon"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+            <div><span class="tag">RECOMENDADO</span><h3>Gravar minha voz</h3><p>Faça uma leitura clara, sem música ou ruído ao fundo, entre 20 e 30 segundos.</p></div>
+            <div class="sample-script">
+              <div><span>ROTEIRO SUGERIDO · 25–30 SEGUNDOS</span><button id="copySample" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>Copiar</button></div>
+              <blockquote id="sampleText">Hoje eu quero registrar minha voz de forma clara e natural. Pela manhã, o céu estava azul e uma brisa suave atravessava as árvores do jardim. Caminhei devagar e observei cada detalhe. Gosto de explicar ideias com calma, fazer perguntas e contar histórias que aproximam as pessoas. Agora são oito horas e vinte e cinco minutos. Tenho três livros, duas canetas e um projeto importante para concluir.</blockquote>
+              <p>Leia no seu ritmo habitual, sem interpretar ou forçar a voz.</p>
+            </div>
+            <div class="microphone-readiness" id="microphoneReadiness"><i></i><span>Verificando acesso seguro ao microfone...</span></div>
+            <div class="recorder-state"><i id="recordingDot"></i><strong id="recordingTime">00:00</strong><span id="recordingLabel">Pronto para gravar</span></div>
+            <audio id="recordingPreview" controls hidden></audio>
+            <div class="split-actions"><button id="startRecording" class="outline-button" type="button">Iniciar gravação</button><button id="stopRecording" class="outline-button danger" type="button" disabled>Parar</button></div>
+            <button id="useRecording" class="link-button" type="button" disabled>Criar perfil com esta gravação →</button>
+          </article>
+
+          <article class="lab-card">
+            <span class="lab-icon alt"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg></span>
+            <div><span class="tag neutral">ARQUIVO LOCAL</span><h3>Enviar amostra de áudio</h3><p>Use WAV, MP3, WEBM, OGG, FLAC ou M4A. Limite de 50 MB.</p></div>
+            <label class="drop-zone" for="voiceFile"><svg viewBox="0 0 24 24"><path d="M12 16V6m-4 4 4-4 4 4M5 20h14"/></svg><strong id="fileLabel">Escolher arquivo de voz</strong><span>ou arraste o arquivo para cá</span></label>
+            <input id="voiceFile" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,audio/*" hidden>
+            <button id="useFile" class="link-button" type="button" disabled>Criar perfil com este arquivo →</button>
+          </article>
+        </div>
+      </section>
+
+      <section class="file-library" id="files">
+        <div class="section-heading"><span class="eyebrow">ARQUIVOS DA CONTA</span><h2>Meus arquivos</h2><p>Locuções e perfis enviados ficam disponíveis apenas para o usuário que os criou.</p></div>
+        <div class="file-columns">
+          <article class="panel"><div class="panel-heading compact"><div><span class="step">WAV</span><div><h2>Locuções geradas</h2><p>Áudio e legenda para baixar ou excluir.</p></div></div></div><div class="file-list" id="generatedFiles"></div></article>
+          <article class="panel"><div class="panel-heading compact"><div><span class="step">VOZ</span><div><h2>Perfis carregados</h2><p>Amostras processadas vinculadas à sua conta.</p></div></div></div><div class="file-list" id="uploadedFiles"></div></article>
+        </div>
+      </section>
+
+      <section class="tips" id="tips">
+        <h2>Para obter uma voz melhor</h2>
+        <div><p><b>01</b><span><strong>Ambiente silencioso</strong>Evite eco, ventiladores e conversas ao fundo.</span></p><p><b>02</b><span><strong>Leitura natural</strong>Mantenha ritmo, volume e distância constantes.</span></p><p><b>03</b><span><strong>Amostra limpa</strong>Prefira uma única voz, sem trilha ou efeitos.</span></p></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span></div></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

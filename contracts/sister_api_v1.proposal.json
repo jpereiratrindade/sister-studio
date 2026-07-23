@@ -1,0 +1,141 @@
+{
+  "schema_version": "sister-integration-contract/1",
+  "contract_id": "sister-studio.sister-api",
+  "version": "1.0.0-proposal",
+  "status": "proposal_not_implemented",
+  "transport": {
+    "protocol": "https",
+    "base_path": "/api/sister/v1",
+    "authentication": "service_identity_required",
+    "authorization": "deny_by_default_scoped_grants",
+    "network_policy": "explicit_allowlist"
+  },
+  "privacy": {
+    "default": "no_personal_data",
+    "internal_user_id_exposed": false,
+    "filesystem_paths_exposed": false,
+    "raw_media_exposed": false,
+    "voice_profiles_exposed": false,
+    "content_text_exposed": false,
+    "requires_processing_record": true,
+    "requires_purpose_and_legal_basis": true
+  },
+  "resources": {
+    "capabilities": {
+      "method": "GET",
+      "path": "/capabilities",
+      "purpose": "service_discovery",
+      "personal_data": false,
+      "fields": [
+        "system_id",
+        "contract_version",
+        "modules",
+        "accepted_formats",
+        "exported_formats"
+      ]
+    },
+    "health": {
+      "method": "GET",
+      "path": "/health",
+      "purpose": "availability_monitoring",
+      "personal_data": false,
+      "fields": [
+        "status",
+        "module_status",
+        "checked_at"
+      ],
+      "forbidden_fields": [
+        "host_ip",
+        "pid",
+        "local_path",
+        "log",
+        "user_count"
+      ]
+    },
+    "jobs_create": {
+      "method": "POST",
+      "path": "/jobs",
+      "purpose": "delegated_audiovisual_operation",
+      "personal_data": "conditional",
+      "required_governance_fields": [
+        "purpose_id",
+        "processing_record_id",
+        "requested_capability",
+        "retention_policy_id"
+      ],
+      "fields": [
+        "requested_capability",
+        "parameters",
+        "input_handles"
+      ],
+      "forbidden_fields": [
+        "internal_user_id",
+        "user_name",
+        "user_email",
+        "session_token",
+        "local_path"
+      ]
+    },
+    "jobs_status": {
+      "method": "GET",
+      "path": "/jobs/{job_id}",
+      "purpose": "delegated_job_tracking",
+      "personal_data": false,
+      "fields": [
+        "job_id",
+        "status",
+        "created_at",
+        "finished_at",
+        "output_handles",
+        "error_code"
+      ],
+      "forbidden_fields": [
+        "raw_log",
+        "input_text",
+        "local_path"
+      ]
+    },
+    "artifact_grant": {
+      "method": "POST",
+      "path": "/artifacts/{artifact_id}/grants",
+      "purpose": "explicit_scoped_artifact_exchange",
+      "personal_data": "conditional",
+      "default_enabled": false,
+      "requires": [
+        "controller_approval",
+        "documented_legal_basis",
+        "explicit_scope",
+        "expiration",
+        "audit_event"
+      ],
+      "response_fields": [
+        "grant_id",
+        "artifact_id",
+        "media_type",
+        "size_bytes",
+        "sha256",
+        "expires_at"
+      ]
+    }
+  },
+  "always_forbidden": [
+    "password",
+    "password_hash",
+    "session_cookie",
+    "session_token",
+    "voice_profile_bytes",
+    "database_url",
+    "private_key",
+    "filesystem_path"
+  ],
+  "open_decisions": [
+    "controller_and_operator_roles",
+    "service_authentication_mechanism",
+    "approved_purposes_and_legal_bases",
+    "artifact_exchange_policy",
+    "retention_schedule",
+    "data_subject_request_workflow",
+    "incident_coordination",
+    "audit_retention"
+  ]
+}

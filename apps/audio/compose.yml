@@ -1,0 +1,16 @@
+services:
+  sister-studio:
+    build:
+      context: .
+      dockerfile: containers/Containerfile
+    image: sister-studio:0.1.0
+    container_name: sister-studio-dev
+    ports:
+      - "127.0.0.1:${SISTER_AUDIO_PORT:-8013}:8013"
+    volumes:
+      - "${SISTER_AUDIO_DATA_DIR:-../../var/audio}/generated:/app/generated"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8013'"]
+      interval: 10s
+      timeout: 3s
+      retries: 5

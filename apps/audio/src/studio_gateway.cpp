@@ -1,0 +1,370 @@
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <openssl/err.h>
+#include <openssl/ssl.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <csignal>
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <regex>
+#include <string>
+#include <string_view>
+#include <thread>
+
+namespace {
+
+std::atomic_bool running{true};
+
+void stop(int) {
+    running = false;
+}
+
+std::string lower(std::string value) {
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+    return value;
+}
+
+std::string header_value(const std::string& headers, const std::string& name) {
+    const auto lowered = lower(headers);
+    const auto prefix = lower(name) + ":";
+    auto position = lowered.find("\r\n" + prefix);
+    if (position == std::string::npos && lowered.rfind(prefix, 0) == 0) {
+        position = 0;
+    } else if (position != std::string::npos) {
+        position += 2;
+    }
+    if (position == std::string::npos) {
+        return {};
+    }
+    const auto start = headers.find(':', position) + 1;
+    const auto end = headers.find("\r\n", start);
+    auto value = headers.substr(start, end - start);
+    value.erase(0, value.find_first_not_of(" \t"));
+    return value;
+}
+
+struct Destination {
+    int port;
+    std::string path;
+};
+
+Destination route(const std::string& path, const std::string& headers) {
+    const auto query = path.find('?');
+    const auto clean_path = path.substr(0, query);
+    const auto referer = header_value(headers, "Referer");
+    const bool from_voice = referer.find("/voz") != std::string::npos;
+    const bool from_video = referer.find("/video") != std::string::npos;
+
+    if (clean_path == "/voz" || clean_path.rfind("/voz/", 0) == 0) {
+        auto upstream = path.size() <= 5 ? "/" : path.substr(4);
+        return {18043, upstream};
+    }
+    if (clean_path.rfind("/video/", 0) == 0) {
+        return {18014, path.substr(6)};
+    }
+    if (clean_path.rfind("/static/", 0) == 0 || clean_path == "/login" || clean_path == "/certificado-ca" ||
+        clean_path.rfind("/admin/", 0) == 0 || clean_path.rfind("/voice/", 0) == 0 ||
+        clean_path.rfind("/outputs/", 0) == 0 || clean_path == "/tts" ||
+        clean_path.rfind("/api/auth/", 0) == 0 || clean_path == "/api/me" ||
+        clean_path.rfind("/api/admin/", 0) == 0 || clean_path == "/api/voices" ||
+        clean_path.rfind("/api/files", 0) == 0 ||
+        clean_path == "/api/generate" || (clean_path == "/api/status" && from_voice)) {
+        return {18043, path};
+    }
+    if (clean_path == "/video" || clean_path.rfind("/api/project", 0) == 0 ||
+        clean_path == "/api/render" || clean_path.rfind("/api/audio/", 0) == 0 ||
+        clean_path.rfind("/api/subtitles", 0) == 0 || clean_path.rfind("/api/image/", 0) == 0 ||
+        clean_path.rfind("/api/scenes", 0) == 0 || (clean_path == "/api/status" && from_video)) {
+        return {18014, path};
+    }
+    return {18013, path};
+}
+
+bool send_socket(int socket_fd, const char* data, std::size_t size) {
+    std::size_t sent = 0;
+    while (sent < size) {
+        const auto count = send(socket_fd, data + sent, size - sent, MSG_NOSIGNAL);
+        if (count <= 0) {
+            return false;
+        }
+        sent += static_cast<std::size_t>(count);
+    }
+    return true;
+}
+
+bool send_tls(SSL* ssl, const char* data, std::size_t size) {
+    std::size_t sent = 0;
+    while (sent < size) {
+        const auto count = SSL_write(ssl, data + sent, static_cast<int>(std::min<std::size_t>(size - sent, 1 << 20)));
+        if (count <= 0) {
+            return false;
+        }
+        sent += static_cast<std::size_t>(count);
+    }
+    return true;
+}
+
+bool public_path(const std::string& path) {
+    const auto query = path.find('?');
+    const auto clean_path = path.substr(0, query);
+    return clean_path == "/login" || clean_path == "/certificado-ca" ||
+           clean_path.rfind("/static/", 0) == 0 ||
+           clean_path == "/api/auth/bootstrap" || clean_path == "/api/auth/register" ||
+           clean_path == "/api/auth/login" || clean_path == "/api/health" ||
+           clean_path.rfind("/api/modules/", 0) == 0;
+}
+
+bool api_path(const std::string& path) {
+    const auto query = path.find('?');
+    const auto clean_path = path.substr(0, query);
+    return clean_path.rfind("/api/", 0) == 0 || clean_path.rfind("/voice/", 0) == 0 ||
+           clean_path.rfind("/outputs/", 0) == 0 || clean_path == "/tts";
+}
+
+std::optional<std::string> authenticated_user(const std::string& headers) {
+    const auto cookie = header_value(headers, "Cookie");
+    if (cookie.empty()) {
+        return std::nullopt;
+    }
+    const int identity = socket(AF_INET, SOCK_STREAM, 0);
+    if (identity < 0) {
+        return std::nullopt;
+    }
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(18043);
+    inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
+    if (connect(identity, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+        close(identity);
+        return std::nullopt;
+    }
+    const auto request = "GET /api/me HTTP/1.1\r\nHost: 127.0.0.1:18043\r\nCookie: " + cookie +
+                         "\r\nConnection: close\r\n\r\n";
+    if (!send_socket(identity, request.data(), request.size())) {
+        close(identity);
+        return std::nullopt;
+    }
+    std::string response;
+    char chunk[4096];
+    while (true) {
+        const auto count = recv(identity, chunk, sizeof(chunk), 0);
+        if (count <= 0) {
+            break;
+        }
+        response.append(chunk, static_cast<std::size_t>(count));
+    }
+    close(identity);
+    if (response.rfind("HTTP/1.1 200", 0) != 0 && response.rfind("HTTP/1.0 200", 0) != 0) {
+        return std::nullopt;
+    }
+    const std::regex user_pattern(R"re("user_id"\s*:\s*"([0-9a-fA-F-]{36})")re");
+    std::smatch match;
+    if (!std::regex_search(response, match, user_pattern)) {
+        return std::nullopt;
+    }
+    return lower(match[1].str());
+}
+
+void require_login(SSL* ssl, bool api_request) {
+    if (api_request) {
+        const std::string body = "{\"detail\":\"Autenticação do Sister-Studio necessária.\"}";
+        const auto response = "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json; charset=utf-8\r\n"
+                              "Cache-Control: no-store\r\nContent-Length: " +
+                              std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+        send_tls(ssl, response.data(), response.size());
+        return;
+    }
+    const std::string response = "HTTP/1.1 303 See Other\r\nLocation: /login\r\nCache-Control: no-store\r\n"
+                                 "Content-Length: 0\r\nConnection: close\r\n\r\n";
+    send_tls(ssl, response.data(), response.size());
+}
+
+void fail(SSL* ssl, int status, const std::string& message) {
+    const auto body = "{\"error\":\"" + message + "\"}";
+    const auto response = "HTTP/1.1 " + std::to_string(status) +
+                          " Gateway Error\r\nContent-Type: application/json\r\nContent-Length: " +
+                          std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+    send_tls(ssl, response.data(), response.size());
+}
+
+void handle_client(int client, SSL_CTX* context) {
+    SSL* ssl = SSL_new(context);
+    SSL_set_fd(ssl, client);
+    if (SSL_accept(ssl) <= 0) {
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
+
+    std::string buffered;
+    buffered.reserve(64 * 1024);
+    char chunk[64 * 1024];
+    std::size_t header_end = std::string::npos;
+    while (buffered.size() < 1024 * 1024 && header_end == std::string::npos) {
+        const auto count = SSL_read(ssl, chunk, sizeof(chunk));
+        if (count <= 0) {
+            break;
+        }
+        buffered.append(chunk, static_cast<std::size_t>(count));
+        header_end = buffered.find("\r\n\r\n");
+    }
+    if (header_end == std::string::npos) {
+        fail(ssl, 400, "invalid_request");
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
+
+    const auto first_end = buffered.find("\r\n");
+    const auto first_line = buffered.substr(0, first_end);
+    const auto method_end = first_line.find(' ');
+    const auto path_end = first_line.find(' ', method_end + 1);
+    if (method_end == std::string::npos || path_end == std::string::npos) {
+        fail(ssl, 400, "invalid_request_line");
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
+    const auto path = first_line.substr(method_end + 1, path_end - method_end - 1);
+    const auto headers = buffered.substr(first_end + 2, header_end - first_end - 2);
+    const auto user_id = public_path(path) ? std::optional<std::string>{} : authenticated_user(headers);
+    if (!public_path(path) && !user_id) {
+        require_login(ssl, api_path(path));
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
+    const auto destination = route(path, headers);
+    std::cerr << "gateway_route path=" << path << " upstream_port=" << destination.port
+              << " upstream_path=" << destination.path << '\n';
+    const auto length_header = header_value(headers, "Content-Length");
+    const auto content_length =
+        length_header.empty() ? std::size_t{0} : static_cast<std::size_t>(std::stoull(length_header));
+
+    const int upstream = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(static_cast<std::uint16_t>(destination.port));
+    inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
+    if (upstream < 0 || connect(upstream, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+        if (upstream >= 0) {
+            close(upstream);
+        }
+        fail(ssl, 502, "module_unavailable");
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
+
+    const auto method = first_line.substr(0, method_end);
+    const auto version = first_line.substr(path_end + 1);
+    std::string forwarded = method + " " + destination.path + " " + version + "\r\n";
+    std::size_t position = 0;
+    while (position < headers.size()) {
+        const auto end = headers.find("\r\n", position);
+        const auto line = headers.substr(position, end == std::string::npos ? std::string::npos : end - position);
+        const auto lowered = lower(line);
+        if (lowered.rfind("connection:", 0) != 0 && lowered.rfind("x-sister-user-id:", 0) != 0) {
+            forwarded += line + "\r\n";
+        }
+        if (end == std::string::npos) {
+            break;
+        }
+        position = end + 2;
+    }
+    forwarded += "Connection: close\r\nX-Forwarded-Proto: https\r\n";
+    if (user_id) {
+        forwarded += "X-Sister-User-Id: " + *user_id + "\r\n";
+    }
+    forwarded += "\r\n";
+    const auto body_start = header_end + 4;
+    forwarded.append(buffered.data() + body_start, buffered.size() - body_start);
+    if (!send_socket(upstream, forwarded.data(), forwarded.size())) {
+        close(upstream);
+        fail(ssl, 502, "module_write_failed");
+    } else {
+        auto received_body = buffered.size() - body_start;
+        while (received_body < content_length) {
+            const auto count = SSL_read(ssl, chunk, sizeof(chunk));
+            if (count <= 0 || !send_socket(upstream, chunk, static_cast<std::size_t>(count))) {
+                break;
+            }
+            received_body += static_cast<std::size_t>(count);
+        }
+        while (true) {
+            const auto count = recv(upstream, chunk, sizeof(chunk), 0);
+            if (count <= 0 || !send_tls(ssl, chunk, static_cast<std::size_t>(count))) {
+                break;
+            }
+        }
+        close(upstream);
+    }
+    SSL_shutdown(ssl);
+    SSL_free(ssl);
+    close(client);
+}
+
+std::string argument(int argc, char** argv, std::string_view name, const std::string& fallback) {
+    for (int index = 1; index + 1 < argc; ++index) {
+        if (argv[index] == name) {
+            return argv[index + 1];
+        }
+    }
+    return fallback;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    const auto port = std::stoi(argument(argc, argv, "--port", "8443"));
+    const auto certificate = argument(argc, argv, "--cert", "");
+    const auto key = argument(argc, argv, "--key", "");
+    if (certificate.empty() || key.empty()) {
+        std::cerr << "certificate_and_key_required\n";
+        return 1;
+    }
+    SSL_CTX* context = SSL_CTX_new(TLS_server_method());
+    SSL_CTX_set_min_proto_version(context, TLS1_2_VERSION);
+    if (SSL_CTX_use_certificate_file(context, certificate.c_str(), SSL_FILETYPE_PEM) != 1 ||
+        SSL_CTX_use_PrivateKey_file(context, key.c_str(), SSL_FILETYPE_PEM) != 1) {
+        ERR_print_errors_fp(stderr);
+        SSL_CTX_free(context);
+        return 1;
+    }
+
+    const int server = socket(AF_INET, SOCK_STREAM, 0);
+    int reuse = 1;
+    setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    address.sin_port = htons(static_cast<std::uint16_t>(port));
+    if (bind(server, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 || listen(server, 64) != 0) {
+        std::cerr << "gateway_bind_failed port=" << port << '\n';
+        close(server);
+        SSL_CTX_free(context);
+        return 1;
+    }
+    std::signal(SIGINT, stop);
+    std::cout << "sister_studio_gateway url=https://0.0.0.0:" << port << '\n';
+    while (running) {
+        const int client = accept(server, nullptr, nullptr);
+        if (client >= 0) {
+            std::thread(handle_client, client, context).detach();
+        }
+    }
+    close(server);
+    SSL_CTX_free(context);
+    return 0;
+}

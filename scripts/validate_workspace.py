@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+import json
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+resources = json.loads((root / "config/local_resources.json").read_text())
+manifest = json.loads((root / "contracts/system_manifest.json").read_text())
+sister_api = json.loads((root / "contracts/sister_api_v1.proposal.json").read_text())
+
+assert manifest["system_id"] == resources["system_id"] == "sister_studio"
+assert manifest["license"] == "GPL-3.0-only"
+assert manifest["sister_integration"]["status"] == "proposed"
+assert sister_api["status"] == "proposal_not_implemented"
+assert sister_api["privacy"]["default"] == "no_personal_data"
+assert sister_api["privacy"]["internal_user_id_exposed"] is False
+ports = [item["port"] for item in resources["resources"]]
+assert len(ports) == len(set(ports)), "Há portas duplicadas no Sister-Studio."
+for path in (
+    "LICENSE",
+    "apps/audio/CMakeLists.txt",
+    "services/voice/app.py",
+    "services/video/app.py",
+    "scripts/run_all.sh",
+    "docs/governance/DATA_PROTECTION.md",
+    "contracts/sister_api_v1.proposal.json",
+):
+    assert (root / path).is_file(), f"Arquivo obrigatório ausente: {path}"
+print(f"Sister-Studio workspace validado: {len(ports)} recursos, {len(manifest['modules'])} módulos.")

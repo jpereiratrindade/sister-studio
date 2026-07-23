@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ libssl-dev ffmpeg
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight test dependencies
+        run: python -m pip install "Flask>=3,<4"
+
+      - name: Validate workspace and scripts
+        run: |
+          python scripts/validate_workspace.py
+          python -m py_compile services/voice/app.py services/voice/authdb.py services/voice/cert_server.py
+          bash -n scripts/*.sh apps/audio/scripts/*.sh services/voice/scripts/*.sh services/video/scripts/*.sh
+
+      - name: Build and test C++20
+        run: |
+          cmake -S apps/audio -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+
+      - name: Test video adapter
+        env:
+          PYTHONPATH: services/video
+        run: python -m unittest discover -s services/video/tests -v

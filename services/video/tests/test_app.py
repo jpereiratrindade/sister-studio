@@ -1,0 +1,158 @@
+from __future__ import annotations
+
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import app as video_app
+from app import app
+from gerar_video import (
+    encoder_works,
+    finish_video,
+    select_video_encoder,
+    subtitle_source,
+    validate_config,
+    write_subtitles,
+)
+
+
+class AppTests(unittest.TestCase):
+    def setUp(self) -> None:
+        app.config.update(TESTING=True)
+        self.client = app.test_client()
+
+    def test_health_exposes_integration_contract(self) -> None:
+        response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["service"], "sister-video")
+        self.assertEqual(payload["public_path"], "/video/")
+        self.assertIn("ogg", payload["audio_imports"])
+        self.assertEqual(payload["audio_internal"], "wav-pcm-s16le-44100-stereo")
+
+    def test_scene_list_has_distinct_section_and_grid_targets(self) -> None:
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        markup = response.get_data(as_text=True)
+        self.assertEqual(markup.count('id="scenes"'), 1)
+        self.assertEqual(markup.count('id="sceneGrid"'), 1)
+        self.assertIn('id="newSceneFile"', markup)
+        self.assertIn("scene-add-card", markup)
+        self.assertIn('id="subtitleFontSize"', markup)
+        self.assertIn('id="subtitlePosition"', markup)
+        self.assertIn('id="clearVideo"', markup)
+
+    def test_invalid_audio_extension_is_rejected(self) -> None:
+        response = self.client.post(
+            "/api/audio/music",
+            data={"file": (io.BytesIO(b"not audio"), "track.txt")},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_workspace_paths_are_isolated_by_user(self) -> None:
+        first = {"X-Sister-User-Id": "00000000-0000-4000-8000-000000000011"}
+        second = {"X-Sister-User-Id": "00000000-0000-4000-8000-000000000012"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(video_app, "ROOT", root), patch.object(video_app, "USERS_ROOT", root / "users"):
+                with app.test_request_context(headers=first):
+                    first_project = Path(video_app.PROJECT_FILE)
+                with app.test_request_context(headers=second):
+                    second_project = Path(video_app.PROJECT_FILE)
+                self.assertNotEqual(first_project, second_project)
+                self.assertEqual(first_project.parent.name, first["X-Sister-User-Id"])
+                self.assertEqual(second_project.parent.name, second["X-Sister-User-Id"])
+
+    def test_subtitle_size_and_position_are_validated(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "scene.png").write_bytes(b"image")
+            config = {
+                "format": {"width": 1920, "height": 1080, "fps": 30},
+                "transition": {"duration": 0.8},
+                "scenes": [{"duration": 3, "image": "scene.png"}],
+                "subtitles": {"font_size": 32, "alignment": 8, "margin_v": 64},
+            }
+            validate_config(config, root)
+            config["subtitles"]["font_size"] = 120
+            with self.assertRaisesRegex(ValueError, "tamanho da legenda"):
+                validate_config(config, root)
+            config["subtitles"]["font_size"] = 32
+            config["subtitles"]["alignment"] = 10
+            with self.assertRaisesRegex(ValueError, "posição da legenda"):
+                validate_config(config, root)
+
+    def test_subtitle_style_reaches_ffmpeg_filter(self) -> None:
+        with patch("gerar_video.run") as run:
+            finish_video(
+                Path("input.mp4"),
+                Path("output.mp4"),
+                narration=None,
+                music=None,
+                music_volume=0.1,
+                subtitles=Path("captions.srt"),
+                subtitle_options={"font_size": 28, "alignment": 8, "margin_v": 40},
+                target_duration=1,
+                video_encoder=["-c:v", "libx264"],
+            )
+        command = run.call_args.args[0]
+        filter_graph = command[command.index("-filter_complex") + 1]
+        self.assertIn("FontSize=28", filter_graph)
+        self.assertIn("Alignment=8", filter_graph)
+        self.assertIn("MarginV=40", filter_graph)
+
+    def test_empty_scene_captions_do_not_create_subtitle_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            subtitle = Path(directory) / "captions.srt"
+            count = write_subtitles(
+                subtitle,
+                [{"narration": ""}, {"narration": "   "}],
+                [3, 4],
+                0.8,
+            )
+            self.assertEqual(count, 0)
+            self.assertEqual(subtitle.read_text(encoding="utf-8"), "")
+
+    def test_empty_subtitle_source_is_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary = root / "temporary"
+            temporary.mkdir()
+            source = subtitle_source(
+                root,
+                temporary,
+                {},
+                [{"narration": ""}],
+                [3],
+                0.8,
+            )
+            self.assertIsNone(source)
+
+    def test_generated_video_can_be_cleared_when_idle(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated.mp4"
+            output.write_bytes(b"generated video")
+            with patch.object(video_app, "OUTPUT_FILE", output):
+                video_app.render_state["status"] = "done"
+                response = self.client.delete("/video")
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(output.exists())
+                self.assertEqual(video_app.render_state["status"], "idle")
+
+                output.write_bytes(b"render in progress")
+                video_app.render_state["status"] = "running"
+                response = self.client.delete("/video")
+                self.assertEqual(response.status_code, 409)
+                self.assertTrue(output.exists())
+        video_app.render_state["status"] = "idle"
+
+    def test_selected_video_encoder_is_really_usable(self) -> None:
+        label, options = select_video_encoder()
+        self.assertTrue(label)
+        self.assertTrue(encoder_works(options))
+
+
+if __name__ == "__main__":
+    unittest.main()

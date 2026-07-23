@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071e38">
+  <title>Sister-Studio · Vídeo</title>
+  <style>
+    :root { --ink:#0b2b50; --muted:#66788e; --paper:#eef4fa; --card:#fff; --green:#169b9d; --lime:#dff5f3; --line:#d4e0eb; --danger:#a84b4b; --navy:#071e38; --navy-soft:#0b3154; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+    body::before { content:""; position:fixed; inset:52px 0 0 210px; pointer-events:none; opacity:.32; background:radial-gradient(circle at 88% 2%,#bceeed66,transparent 30%); }
+    .workspace { position:relative; width:auto; min-width:0; margin:0; padding:28px 30px 64px; }
+    .page-heading { display:flex; justify-content:space-between; gap:24px; align-items:end; margin-bottom:22px; }
+    .eyebrow { color:var(--green); font-weight:750; letter-spacing:.13em; text-transform:uppercase; font-size:12px; }
+    h1 { font-size:clamp(34px,3vw,46px); line-height:1.05; margin:9px 0 0; font-weight:780; letter-spacing:-.035em; }
+    .page-heading p { max-width:480px; color:var(--muted); line-height:1.6; margin:0; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(300px,.8fr); gap:22px; }
+    .card { background:color-mix(in srgb,var(--card) 96%,transparent); border:1px solid var(--line); border-radius:12px; box-shadow:0 12px 36px #08284a0b; overflow:hidden; }
+    .preview { aspect-ratio:16/9; background:linear-gradient(135deg,#082846,#124d69); display:grid; place-items:center; position:relative; }
+    video { width:100%; height:100%; object-fit:contain; display:none; }
+    .empty { color:#dce5dc; text-align:center; padding:30px; }
+    .empty strong { display:block; font:500 25px Georgia,serif; margin-bottom:8px; }
+    .status { padding:20px 22px; display:flex; align-items:center; justify-content:space-between; gap:14px; }
+    .status-copy strong { display:block; font-size:15px; }
+    .status-copy span { color:var(--muted); font-size:13px; }
+    .status-actions { display:flex; align-items:center; gap:8px; }
+    .clear-video { color:var(--danger); background:#f8e9e7; }
+    .pulse { width:10px; height:10px; border-radius:50%; background:#91a094; }
+    .pulse.running { background:#dd9b3e; animation:pulse 1.2s infinite; }
+    .pulse.done { background:#4c9169; }
+    .pulse.error { background:var(--danger); }
+    @keyframes pulse { 50% { transform:scale(1.5); opacity:.5; } }
+    .panel { padding:22px; }
+    h2 { font-size:22px; font-weight:760; margin:0 0 18px; }
+    label { display:block; color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; margin:15px 0 7px; }
+    input,select,textarea { width:100%; border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--ink); padding:11px 12px; font:inherit; }
+    textarea { min-height:88px; resize:vertical; line-height:1.45; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .check { display:flex; align-items:center; gap:9px; margin:14px 0; color:var(--ink); font-size:14px; text-transform:none; letter-spacing:0; }
+    .check input { width:auto; }
+    button,.button { border:0; border-radius:7px; padding:12px 18px; font-weight:750; cursor:pointer; text-decoration:none; text-align:center; transition:.18s ease; }
+    button:hover,.button:hover { transform:translateY(-1px); }
+    .primary { width:100%; color:white; background:var(--green); padding:15px; font-size:15px; }
+    .primary:disabled { opacity:.5; cursor:wait; transform:none; }
+    .secondary { color:var(--green); background:var(--lime); display:inline-block; }
+    .ghost { color:var(--ink); background:transparent; border:1px solid var(--line); }
+    .audio { padding-top:19px; margin-top:20px; border-top:1px solid var(--line); }
+    .media-item { padding:12px 0; border-bottom:1px solid var(--line); }
+    .media-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:13px; }
+    .media-name { display:block; margin:6px 0; color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .media-buttons { display:flex; align-items:center; gap:6px; }
+    .media-button { position:relative; display:inline-block; padding:6px 9px; border-radius:8px; color:var(--green); background:var(--lime); font-size:11px; font-weight:750; cursor:pointer; }
+    .media-button input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+    .remove-media { padding:6px 9px; border-radius:8px; color:var(--danger); background:#f4e5e2; font-size:11px; }
+    .media-item audio { width:100%; height:32px; margin-top:6px; }
+    .media-hint { color:var(--muted); font-size:11px; line-height:1.4; margin:8px 0 0; }
+    .badge { font-size:11px; padding:4px 7px; border-radius:99px; background:#ebeae2; }
+    .badge.ok { background:var(--lime); color:var(--green); }
+    .scenes { margin-top:22px; padding:22px; }
+    .scenes-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+    .scenes-head h2 { display:flex; align-items:center; gap:8px; }
+    .scene-count { display:inline-grid; min-width:24px; height:24px; padding:0 7px; place-items:center; color:var(--green); background:var(--lime); border-radius:99px; font-size:12px; }
+    .scene-actions { display:flex; align-items:center; gap:8px; }
+    .add-scene { display:inline-flex; align-items:center; color:white; background:var(--green); font-size:13px; }
+    .add-scene input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+    .scene-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; }
+    .scene { min-width:0; border:1px solid var(--line); border-radius:11px; padding:10px; background:#fff; }
+    .scene-title { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .scene h3 { margin:0; font-size:13px; }
+    .scene-tools { display:flex; gap:4px; }
+    .scene-tools button { width:25px; height:25px; padding:0; border-radius:7px; color:var(--muted); background:#f0efe8; }
+    .scene-tools button:hover { color:var(--ink); }
+    .scene-tools button.danger:hover { color:white; background:var(--danger); }
+    .scene-tools button:disabled { opacity:.3; cursor:not-allowed; transform:none; }
+    .scene-image { position:relative; aspect-ratio:16/9; overflow:hidden; border-radius:8px; background:#e8e7df; margin-bottom:7px; }
+    .scene-image img { width:100%; height:100%; object-fit:cover; display:block; }
+    .scene-image label { position:absolute; inset:auto 6px 6px auto; margin:0; padding:5px 8px; border-radius:99px; color:white; background:#17221ccc; cursor:pointer; text-transform:none; letter-spacing:0; font-size:10px; }
+    .scene-image input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+    .scene-image.busy::after { content:"Enviando…"; position:absolute; inset:0; display:grid; place-items:center; color:white; background:#17221caa; font-weight:700; font-size:13px; }
+    .scene .row { grid-template-columns:.7fr 1.3fr; }
+    .scene label { margin:7px 0 4px; font-size:10px; }
+    .scene input,.scene select,.scene textarea { padding:7px 8px; border-radius:8px; font-size:12px; }
+    .scene textarea { min-height:64px; }
+    .scene-add-card { min-height:168px; display:grid; align-content:center; justify-items:center; gap:7px; color:var(--green); background:#f6fbfb; border:1px dashed #8acbc7; border-radius:11px; }
+    .scene-add-card span { display:grid; width:34px; height:34px; place-items:center; color:white; background:var(--green); border-radius:50%; font-size:22px; font-weight:400; }
+    .scene-add-card strong { font-size:13px; }
+    .scene-add-card small { max-width:150px; color:var(--muted); font-weight:500; line-height:1.35; }
+    details { margin-top:18px; }
+    summary { cursor:pointer; color:var(--muted); font-size:13px; }
+    pre { white-space:pre-wrap; max-height:270px; overflow:auto; background:#101712; color:#c9d5cd; border-radius:13px; padding:14px; font-size:11px; line-height:1.45; }
+    .toast { position:fixed; right:22px; bottom:22px; padding:13px 17px; background:var(--ink); color:white; border-radius:12px; opacity:0; transform:translateY(12px); pointer-events:none; transition:.2s; }
+    .toast.show { opacity:1; transform:none; }
+    .system-layout { min-height:100vh; padding:52px 0 0 210px; }
+    .app-topbar { position:fixed; z-index:20; inset:0 0 auto 0; height:52px; display:grid; grid-template-columns:210px 1fr auto; align-items:center; color:#d7e6f3; background:var(--navy); border-bottom:1px solid #1a4265; }
+    .mini-brand { height:52px; display:flex; align-items:center; gap:9px; padding:0 18px; color:#e4f3fb; text-decoration:none; border-right:1px solid #1a4265; }
+    .mini-brand svg { width:27px; color:#17b6d2; }.brand-text { display:flex; flex-direction:column; line-height:.9; text-transform:uppercase; }.brand-text span { color:#7ec8db; font-size:7px; letter-spacing:.16em; }.brand-text strong { font-size:13px; letter-spacing:.04em; }
+    .top-center-label { padding-left:28px; color:#88a4ba; font-size:9px; font-weight:700; letter-spacing:.08em; }
+    .top-actions { display:flex; align-items:center; gap:10px; padding-right:18px; font-size:10px; }.status-dot { display:flex; gap:6px; align-items:center;}.status-dot i { width:7px; height:7px; border-radius:50%; background:#52d398; box-shadow:0 0 0 3px #52d39822; }.top-button { padding:7px 10px; color:#d7e6f3; background:transparent; border:1px solid #315775; border-radius:16px; font:inherit; text-decoration:none; }.account-name { max-width:130px; overflow:hidden; color:#fff; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+    .sidebar { position:fixed; z-index:15; inset:52px auto 0 0; width:210px; display:flex; flex-direction:column; justify-content:space-between; padding:12px 8px 18px; color:#8faabe; background:#082846; }
+    .sidebar nav { display:grid; gap:4px; }.nav-item { display:flex; align-items:center; gap:9px; padding:10px 12px; color:#9cb5c7; font-size:12px; text-align:left; text-decoration:none; border-radius:6px; }.nav-item:hover,.nav-item.selected { color:#fff; background:#124d78; transform:none; }.nav-item svg { width:16px; fill:none; stroke:currentColor; stroke-width:1.8; }
+    .nav-section-title { display:block; padding:10px 12px 5px; color:#63849d; font-size:7px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }.context-nav { margin-top:8px; padding-top:7px; border-top:1px solid #ffffff12; }.nav-item.subitem { padding:7px 12px 7px 29px; font-size:11px; }.nav-item.subitem::before { width:5px; height:5px; margin-left:-13px; content:""; background:currentColor; border-radius:50%; opacity:.55; }
+    .sidebar-footer { display:flex; flex-direction:column; padding:0 10px; }.sidebar-footer span { color:#63849d; font-size:7px; font-weight:800; letter-spacing:.13em; }.sidebar-footer strong { margin-top:5px; color:#bbd3e2; font-size:10px; }.sidebar-footer small { margin-top:4px; color:#58778f; font-size:8px; }
+    @media(max-width:850px) { .system-layout { padding-left:0; }.app-topbar { grid-template-columns:1fr auto; }.top-center-label { display:none; }.sidebar { display:none; }.workspace { padding:24px 16px 52px; }.page-heading { align-items:start; flex-direction:column; } .layout { grid-template-columns:1fr; } .scene-grid { grid-template-columns:1fr; } body::before { left:0; } }
+  </style>
+</head>
+<body>
+<div class="system-layout">
+  <header class="app-topbar">
+    <a class="mini-brand" href="/" aria-label="Início do Sister-Studio Vídeo">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.8"><path d="M32 5 55 18v28L32 59 9 46V18z"/><path d="M32 5v54M9 18l46 28M55 18 9 46"/></g><g fill="currentColor"><circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/><circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/><circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/><circle cx="32" cy="32" r="5"/></g></svg>
+      <span class="brand-text"><span>PLATAFORMA</span><strong>Sister-Studio</strong></span>
+    </a>
+    <div class="top-center-label">Laboratório de narrativas audiovisuais</div>
+    <div class="top-actions"><span class="status-dot"><i></i>Motor FFmpeg disponível</span><a class="top-button" href="/api/health">API</a><a class="top-button" id="platformUsers" href="/admin/users" hidden>Usuários</a><span class="account-name" id="platformUser">—</span><button class="top-button" id="platformLogout" type="button">Sair</button></div>
+  </header>
+  <aside class="sidebar">
+    <nav aria-label="Navegação do Sister-Studio">
+      <span class="nav-section-title">Funcionalidades</span>
+      <a class="nav-item" href="/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
+      <a class="nav-item" href="/voz/"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voz</a>
+      <a class="nav-item selected" href="/video/"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM8 6l2-3h4l2 3M8 12h8"/></svg>Vídeo</a>
+      <div class="context-nav">
+        <span class="nav-section-title">Vídeo</span>
+        <a class="nav-item subitem selected" href="#studio">Estúdio audiovisual</a>
+        <a class="nav-item subitem" href="#scenes">Cenas</a>
+        <a class="nav-item subitem" href="#production">Produção</a>
+        <a class="nav-item subitem" href="#media">Mídia</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer"><span>SISTER-STUDIO</span><strong>video/0.2.0</strong><small>Python · Flask · FFmpeg</small></div>
+  </aside>
+<main class="workspace" id="studio">
+  <div class="page-heading">
+    <div><div class="eyebrow">Narrativa audiovisual reprodutível</div><h1>Dê movimento à história.</h1></div>
+    <p>Transforme imagens em vídeo com movimento, transições, legendas, voz e trilhas vindas diretamente do Sister-Studio.</p>
+  </div>
+  <section class="layout">
+    <div>
+      <div class="card">
+        <div class="preview"><div class="empty" id="empty"><strong>A história começa aqui.</strong>Gere a primeira versão para assistir.</div><video id="video" controls></video></div>
+        <div class="status"><div style="display:flex;align-items:center;gap:11px"><span class="pulse" id="pulse"></span><div class="status-copy"><strong id="statusTitle">Pronto para renderizar</strong><span id="statusTime">Aguardando</span></div></div><div class="status-actions"><button class="clear-video" id="clearVideo" type="button" hidden>Limpar vídeo</button><a class="button secondary" id="download" href="/video" download hidden>Baixar MP4</a></div></div>
+      </div>
+      <div class="card scenes" id="scenes">
+        <div class="scenes-head"><h2>Cenas <span class="scene-count" id="sceneCount">0</span></h2><div class="scene-actions"><button class="ghost" id="save">Salvar ajustes</button><label class="button add-scene">+ Nova cena<input id="newSceneFile" type="file" accept="image/png,image/jpeg,image/webp"></label></div></div>
+        <div class="scene-grid" id="sceneGrid"></div>
+        <details><summary>Log técnico</summary><pre id="log">Nenhum render iniciado.</pre></details>
+      </div>
+    </div>
+    <aside class="card panel" id="production">
+      <h2>Produção</h2>
+      <div class="row"><div><label>Largura</label><input id="width" type="number" min="2" step="2"></div><div><label>Altura</label><input id="height" type="number" min="2" step="2"></div></div>
+      <div class="row"><div><label>FPS</label><input id="fps" type="number" min="1"></div><div><label>Transição</label><input id="transition" type="number" min="0" step="0.1"></div></div>
+      <div class="row"><div><label>Tamanho da legenda</label><input id="subtitleFontSize" type="number" min="12" max="96" step="1"></div><div><label>Posição da legenda</label><select id="subtitlePosition"><option value="7">Superior · esquerda</option><option value="8">Superior · centro</option><option value="9">Superior · direita</option><option value="4">Centro · esquerda</option><option value="5">Centro</option><option value="6">Centro · direita</option><option value="1">Inferior · esquerda</option><option value="2">Inferior · centro</option><option value="3">Inferior · direita</option></select></div></div>
+      <label class="check"><input id="previewMode" type="checkbox"> Prévia silenciosa (ignora áudios)</label>
+      <label class="check"><input id="subtitles" type="checkbox" checked> Incluir legendas</label>
+      <button class="primary" id="render">Gerar vídeo</button>
+      <div class="audio" id="media">
+        <div class="eyebrow">Mídia opcional</div>
+        <div class="media-item"><div class="media-head"><div>Narração <span class="badge" id="narrationBadge">ausente</span></div><div class="media-buttons"><label class="media-button">Selecionar<input id="narrationFile" type="file" accept="audio/wav,audio/ogg,audio/flac,audio/mpeg,audio/mp4,.wav,.ogg,.oga,.flac,.mp3,.m4a,.aac"></label><button class="remove-media" id="narrationRemove" hidden>Remover</button></div></div><span class="media-name" id="narrationName">Nenhum áudio selecionado</span><audio id="narrationPlayer" controls hidden></audio></div>
+        <div class="media-item"><div class="media-head"><div>Trilha <span class="badge" id="musicBadge">ausente</span></div><div class="media-buttons"><label class="media-button">Selecionar<input id="musicFile" type="file" accept="audio/wav,audio/ogg,audio/flac,audio/mpeg,audio/mp4,.wav,.ogg,.oga,.flac,.mp3,.m4a,.aac"></label><button class="remove-media" id="musicRemove" hidden>Remover</button></div></div><span class="media-name" id="musicName">Nenhum áudio selecionado</span><audio id="musicPlayer" controls hidden></audio><p class="media-hint">Aceita WAV, OGG, FLAC, MP3, M4A e AAC; a entrada é normalizada para WAV 44,1 kHz estéreo.</p></div>
+        <div class="media-item"><div class="media-head"><div>Legendas SRT <span class="badge" id="subtitleBadge">cards</span></div><div class="media-buttons"><label class="media-button">Selecionar<input id="subtitleFile" type="file" accept=".srt,application/x-subrip"></label><a class="media-button" id="subtitleView" href="/api/subtitles" target="_blank" hidden>Ver</a><button class="remove-media" id="subtitleRemove" hidden>Remover</button></div></div><span class="media-name" id="subtitleName">Geradas a partir dos cards</span><p class="media-hint">Um SRT selecionado substitui as legendas informadas nos cards durante o render.</p></div>
+      </div>
+    </aside>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+  let project;
+  const $ = id => document.getElementById(id);
+  const motions = ['zoom_in','zoom_out','pan_left','pan_right','pan_up','pan_down'];
+  const esc = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  function toast(message) { const t=$('toast'); t.textContent=message; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+  async function json(url, options={}) { const response=await fetch(url,options); const body=await response.json(); if(!response.ok) throw new Error(body.error||'Algo deu errado.'); return body; }
+  async function loadIdentity() { const response=await fetch('/api/me'); if(response.status===401){ location.href='/login'; return; } if(!response.ok) throw new Error('Identidade indisponível.'); const user=await response.json(); $('platformUser').textContent=user.name; $('platformUsers').hidden=user.role!=='admin'; }
+  async function loadProject() {
+    project=await json('/api/project'); $('width').value=project.format.width; $('height').value=project.format.height; $('fps').value=project.format.fps; $('transition').value=project.transition.duration;
+    project.subtitles=project.subtitles||{}; $('subtitleFontSize').value=project.subtitles.font_size||32; $('subtitlePosition').value=String(project.subtitles.alignment||2);
+    $('sceneCount').textContent=project.scenes.length;
+    $('sceneGrid').innerHTML=project.scenes.map((s,i)=>`<article class="scene" data-index="${i}"><div class="scene-title"><h3>Cena ${i+1}</h3><div class="scene-tools"><button title="Mover para trás" onclick="moveScene(${i},-1)" ${i===0?'disabled':''}>←</button><button title="Mover para frente" onclick="moveScene(${i},1)" ${i===project.scenes.length-1?'disabled':''}>→</button><button class="danger" title="Remover cena" onclick="removeScene(${i})">×</button></div></div><div class="scene-image"><img src="/api/image/${i}?v=${Date.now()}" alt="Imagem da cena ${i+1}"><label>Trocar imagem<input class="image-input" type="file" accept="image/png,image/jpeg,image/webp"></label></div><div class="row"><div><label>Duração</label><input data-key="duration" type="number" min="1" step=".1" value="${Number(s.duration)}"></div><div><label>Movimento</label><select data-key="motion">${motions.map(m=>`<option ${m===s.motion?'selected':''}>${m}</option>`).join('')}</select></div></div><label>Legenda da cena</label><textarea data-key="narration" placeholder="Digite o texto que aparecerá no vídeo…">${esc(s.narration||'')}</textarea></article>`).join('')+`<button class="scene-add-card" type="button" onclick="$('newSceneFile').click()"><span>+</span><strong>Adicionar cena</strong><small>Escolha uma imagem para continuar a história.</small></button>`;
+    document.querySelectorAll('.image-input').forEach(input=>input.onchange=()=>uploadImage(+input.closest('.scene').dataset.index,input));
+  }
+  function collect() { project.format.width=+$('width').value; project.format.height=+$('height').value; project.format.fps=+$('fps').value; project.transition.duration=+$('transition').value; project.subtitles=project.subtitles||{}; project.subtitles.font_size=+$('subtitleFontSize').value; project.subtitles.alignment=+$('subtitlePosition').value; document.querySelectorAll('.scene').forEach(el=>{ const s=project.scenes[+el.dataset.index]; el.querySelectorAll('[data-key]').forEach(input=>s[input.dataset.key]=input.dataset.key==='duration'?+input.value:input.value); }); return project; }
+  async function save() { await json('/api/project',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())}); toast('Ajustes salvos.'); }
+  $('save').onclick=()=>save().catch(e=>toast(e.message));
+  $('render').onclick=async()=>{ try { await save(); await json('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preview:$('previewMode').checked,subtitles:$('subtitles').checked})}); toast('Render iniciado.'); poll(); } catch(e) { toast(e.message); } };
+  async function upload(kind,input) { if(!input.files[0]) return; const form=new FormData(); form.append('file',input.files[0]); const badge=$(kind+'Badge'); badge.textContent='processando'; try { const result=await json('/api/audio/'+kind,{method:'POST',body:form}); project.audio[kind]=result.path; project.audio[kind+'_name']=result.name; input.value=''; toast(`Áudio pronto: ${result.name}`); await poll(); } catch(e) { toast(e.message); await poll(); } }
+  async function removeAudio(kind) { try { await json('/api/audio/'+kind,{method:'DELETE'}); project.audio[kind]=''; delete project.audio[kind+'_name']; const player=$(kind+'Player'); player.pause(); player.removeAttribute('src'); player.load(); toast('Áudio removido.'); poll(); } catch(e) { toast(e.message); } }
+  async function uploadSubtitle(input) { if(!input.files[0]) return; const form=new FormData(); form.append('file',input.files[0]); try { const result=await json('/api/subtitles',{method:'POST',body:form}); project.subtitles.file=result.path; project.subtitles.original_name=result.name; project.subtitles.enabled=true; input.value=''; $('subtitles').checked=true; toast('SRT selecionado.'); poll(); } catch(e) { toast(e.message); } }
+  async function removeSubtitle() { try { await json('/api/subtitles',{method:'DELETE'}); delete project.subtitles.file; delete project.subtitles.original_name; toast('SRT removido; as legendas voltarão a ser geradas pelos cards.'); poll(); } catch(e) { toast(e.message); } }
+  async function clearVideo() { if(!confirm('Limpar o vídeo gerado? As cenas e configurações serão mantidas.')) return; try { await json('/video',{method:'DELETE'}); const player=$('video'); player.pause(); player.removeAttribute('src'); player.load(); toast('Vídeo gerado removido. O projeto foi mantido.'); await poll(); } catch(e) { toast(e.message); } }
+  async function uploadImage(index,input) { if(!input.files[0]) return; const box=input.closest('.scene-image'); const form=new FormData(); form.append('file',input.files[0]); box.classList.add('busy'); try { const result=await json('/api/image/'+index,{method:'POST',body:form}); project.scenes[index].image=result.image; box.querySelector('img').src=result.url; input.value=''; toast(`Imagem da cena ${index+1} atualizada (${result.width}×${result.height}).`); } catch(e) { toast(e.message); } finally { box.classList.remove('busy'); } }
+  async function addScene(input) { if(!input.files[0]) return; const form=new FormData(); form.append('file',input.files[0]); try { await json('/api/project',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())}); const result=await json('/api/scenes',{method:'POST',body:form}); input.value=''; await loadProject(); toast(`Cena ${result.index+1} criada. Agora informe sua legenda.`); } catch(e) { toast(e.message); } }
+  async function moveScene(index,direction) { const target=index+direction; if(target<0||target>=project.scenes.length) return; try { collect(); [project.scenes[index],project.scenes[target]]=[project.scenes[target],project.scenes[index]]; await json('/api/project',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(project)}); await loadProject(); toast('Ordem das cenas atualizada.'); } catch(e) { toast(e.message); } }
+  async function removeScene(index) { if(!confirm(`Remover a cena ${index+1}?`)) return; try { await json('/api/project',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())}); await json('/api/scenes/'+index,{method:'DELETE'}); await loadProject(); toast('Cena removida.'); } catch(e) { toast(e.message); } }
+  $('newSceneFile').onchange=()=>addScene($('newSceneFile'));
+  $('clearVideo').onclick=clearVideo;
+  $('narrationFile').onchange=()=>upload('narration',$('narrationFile')); $('musicFile').onchange=()=>upload('music',$('musicFile'));
+  $('narrationRemove').onclick=()=>removeAudio('narration'); $('musicRemove').onclick=()=>removeAudio('music'); $('subtitleFile').onchange=()=>uploadSubtitle($('subtitleFile')); $('subtitleRemove').onclick=removeSubtitle;
+  let lastStatus='';
+  async function poll(continuous=false) { try { const s=await json('/api/status'); $('statusTitle').textContent=s.message; $('pulse').className='pulse '+s.status; $('render').disabled=s.status==='running'; $('statusTime').textContent=s.status==='running'?'Renderização em andamento':s.status==='done'?'Concluído':s.status==='error'?'Falha no render':'Aguardando'; $('log').textContent=(s.log||[]).join('\n')||'Nenhum render iniciado.'; for(const key of ['narration','music']) { const info=s.audio[key]; const b=$(key+'Badge'); b.textContent=info.selected?'pronto':'ausente'; b.className='badge '+(info.selected?'ok':''); $(key+'Name').textContent=info.name||'Nenhum áudio selecionado'; $(key+'Remove').hidden=!info.selected; const player=$(key+'Player'); player.hidden=!info.selected; if(info.selected&&player.getAttribute('src')!==info.url) player.src=info.url; } const sub=s.subtitle; $('subtitleBadge').textContent=sub.selected?'selecionado':'cards'; $('subtitleBadge').className='badge '+(sub.selected?'ok':''); $('subtitleName').textContent=sub.name||'Geradas a partir dos cards'; $('subtitleRemove').hidden=!sub.selected; $('subtitleView').hidden=!sub.selected; const player=$('video'); if(s.video_ready){ const stamp=s.video_mtime; const source='/video?v='+stamp; if(player.getAttribute('src')!==source) player.src=source; player.style.display='block'; $('empty').style.display='none'; $('download').hidden=false; $('clearVideo').hidden=false; } else { player.pause(); player.removeAttribute('src'); player.load(); player.style.display='none'; $('empty').style.display='block'; $('empty').innerHTML=s.status==='running'?'<strong>Renderizando a nova versão…</strong>Acompanhe a etapa no rodapé.':s.status==='error'?'<strong>O render encontrou um problema.</strong>Abra o log técnico abaixo para ver o diagnóstico.':'<strong>A história começa aqui.</strong>Gere uma versão para assistir.'; $('download').hidden=true; $('clearVideo').hidden=true; } if(s.status==='error'&&lastStatus!=='error') toast('O render falhou. Abra o log técnico para ver o motivo.'); lastStatus=s.status; } catch(e) { console.error(e); } finally { if(continuous) window.setTimeout(()=>poll(true),1500); } }
+  $('platformLogout').onclick=async()=>{ await fetch('/api/auth/logout',{method:'POST'}); location.href='/login'; };
+  loadIdentity().catch(e=>toast(e.message));
+  loadProject().then(()=>poll(true)).catch(e=>toast(e.message));
+</script>
+</body>
+</html>

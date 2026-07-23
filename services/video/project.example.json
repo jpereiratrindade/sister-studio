@@ -1,0 +1,71 @@
+{
+  "project": "prototipo_reconhecimento",
+  "format": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "transition": {
+    "type": "fade",
+    "duration": 0.8
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "duration": 7,
+      "image": "assets/cena_01.png",
+      "motion": "zoom_in",
+      "zoom_start": 1.0,
+      "zoom_end": 1.08,
+      "narration": "A resiliência do campo nativo não nasce apenas de tecnologias ou insumos."
+    },
+    {
+      "id": 2,
+      "duration": 8,
+      "image": "assets/cena_02.png",
+      "motion": "pan_right",
+      "zoom_start": 1.1,
+      "zoom_end": 1.12,
+      "narration": "Ela se constrói quando produtores e técnicos observam juntos a paisagem, fazem perguntas e reconhecem relações que nem sempre são visíveis."
+    },
+    {
+      "id": 3,
+      "duration": 8,
+      "image": "assets/cena_03.png",
+      "motion": "zoom_in",
+      "zoom_start": 1.0,
+      "zoom_end": 1.1,
+      "narration": "Uma caminhada, uma gaiola de exclusão ou um monólito de solo deixam de ser apenas instrumentos técnicos."
+    },
+    {
+      "id": 4,
+      "duration": 10,
+      "image": "assets/cena_04.png",
+      "motion": "pan_left",
+      "zoom_start": 1.1,
+      "zoom_end": 1.13,
+      "narration": "Tornam-se ferramentas de diálogo, aprendizagem e decisão coletiva."
+    },
+    {
+      "id": 5,
+      "duration": 9,
+      "image": "assets/cena_05.png",
+      "motion": "zoom_out",
+      "zoom_start": 1.1,
+      "zoom_end": 1.0,
+      "narration": "Porque cuidar do campo também é aprender a enxergá-lo novamente."
+    }
+  ],
+  "audio": {
+    "narration": "",
+    "music": "",
+    "music_volume": 0.1
+  },
+  "subtitles": {
+    "enabled": true,
+    "font": "DejaVu Sans",
+    "font_size": 32,
+    "alignment": 2,
+    "margin_v": 64
+  }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071e38"><title>Acesso · Sister-Studio</title>
+  <link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/auth.css">
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <section class="auth-brand">
+      <svg viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.8"><path d="M32 5 55 18v28L32 59 9 46V18z"/><path d="M32 5v54M9 18l46 28M55 18 9 46"/></g><g fill="currentColor"><circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/><circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/><circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/><circle cx="32" cy="32" r="5"/></g></svg>
+      <span>PLATAFORMA AUDIOVISUAL</span><h1>Sister-Studio</h1>
+      <p>Um único ambiente para composição, voz e vídeo, com identidade e rastreabilidade centralizadas.</p>
+      <ul><li>Uma conta para todas as funcionalidades</li><li>Perfis de voz associados ao usuário</li><li>Sessão segura e revogável</li></ul>
+    </section>
+    <section class="auth-card">
+      <span class="eyebrow">ACESSO À PLATAFORMA</span><h2 id="formTitle">Entre em sua conta</h2>
+      <p id="formLead">Use as credenciais fornecidas pelo administrador.</p>
+      <form id="authForm">
+        <label id="nameField" hidden>Nome completo<input name="name" autocomplete="name"></label>
+        <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+        <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary-button" type="submit"><strong id="submitLabel">Entrar</strong></button>
+        <p class="auth-error" id="authError"></p>
+      </form>
+      <small>A sessão utiliza cookie protegido e a senha não é armazenada em texto.</small>
+      <a class="certificate-link" href="/certificado-ca">Certificado para liberar o microfone em outro computador</a>
+    </section>
+  </main>
+  <script src="/static/login.js"></script>
+</body>
+</html>

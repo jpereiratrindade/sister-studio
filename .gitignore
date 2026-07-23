@@ -1,0 +1,9 @@
+**/.run/
+**/build/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/*.zip
+apps/audio/generated/
+var/*
+!var/.gitkeep

@@ -1,0 +1,97 @@
+#include "sister_audio/audio.hpp"
+#include "sister_audio/midi.hpp"
+#include "sister_audio/music.hpp"
+#include "sister_audio/server.hpp"
+
+#include <filesystem>
+#include <iostream>
+#include <string>
+
+namespace {
+
+std::string argument_value(int argc, char** argv, const std::string& name, const std::string& fallback) {
+    for (int index = 1; index + 1 < argc; ++index) {
+        if (argv[index] == name) {
+            return argv[index + 1];
+        }
+    }
+    return fallback;
+}
+
+bool has_argument(int argc, char** argv, const std::string& name) {
+    for (int index = 1; index < argc; ++index) {
+        if (argv[index] == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void usage() {
+    std::cout << "Sister-Studio 0.1.0 (audio engine)\n"
+              << "  sister_audio serve [--host 127.0.0.1] [--port 8013] [--web web] [--generated generated]\n"
+              << "  sister_audio generate [--preset ambient] [--bpm 90] [--duration 30]\n"
+              << "                        [--seed 12345] [--output generated.mid]\n"
+              << "                        [--wav-output generated.wav] [--ogg-output generated.ogg]\n";
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2 || has_argument(argc, argv, "--help")) {
+        usage();
+        return 0;
+    }
+    const std::string command = argv[1];
+    try {
+        if (command == "serve") {
+            const int port = std::stoi(argument_value(argc, argv, "--port", "8013"));
+            return sister_audio::run_server(argument_value(argc, argv, "--host", "127.0.0.1"), port,
+                                            argument_value(argc, argv, "--web", "web"),
+                                            argument_value(argc, argv, "--generated", "generated"));
+        }
+        if (command == "generate") {
+            sister_audio::GenerationRequest request;
+            request.style = argument_value(argc, argv, "--preset", "minimal");
+            for (const auto& preset : sister_audio::presets()) {
+                if (preset.id == request.style) {
+                    request = preset.request;
+                }
+            }
+            request.bpm = std::stoi(argument_value(argc, argv, "--bpm", std::to_string(request.bpm)));
+            request.duration_seconds =
+                std::stoi(argument_value(argc, argv, "--duration", std::to_string(request.duration_seconds)));
+            request.seed = std::stoull(argument_value(argc, argv, "--seed", std::to_string(request.seed)));
+            const auto output = std::filesystem::path(argument_value(argc, argv, "--output", "generated.mid"));
+            const auto song = sister_audio::generate_song(request);
+            const auto bytes = sister_audio::export_midi(song);
+            sister_audio::write_midi(output, bytes);
+            std::cout << "midi_created path=" << output << " bytes=" << bytes.size() << " seed=" << request.seed << '\n';
+            const auto wav_value = argument_value(argc, argv, "--wav-output", "");
+            const auto ogg_value = argument_value(argc, argv, "--ogg-output", "");
+            if (!wav_value.empty() || !ogg_value.empty()) {
+                const auto wav_output =
+                    wav_value.empty() ? (std::filesystem::temp_directory_path() / "sister-audio-export.wav")
+                                      : std::filesystem::path(wav_value);
+                sister_audio::write_wav(wav_output, sister_audio::render_audio(song));
+                std::cout << "wav_created path=" << wav_output << " seed=" << request.seed << '\n';
+                if (!ogg_value.empty()) {
+                    std::string error;
+                    if (!sister_audio::encode_ogg(wav_output, ogg_value, error)) {
+                        throw std::runtime_error(error);
+                    }
+                    std::cout << "ogg_created path=" << ogg_value << " seed=" << request.seed << '\n';
+                    if (wav_value.empty()) {
+                        std::filesystem::remove(wav_output);
+                    }
+                }
+            }
+            return 0;
+        }
+        usage();
+        return 2;
+    } catch (const std::exception& error) {
+        std::cerr << "error: " << error.what() << '\n';
+        return 1;
+    }
+}

@@ -1,0 +1,141 @@
+# Governança de dados pessoais e LGPD
+
+Este documento estabelece requisitos de engenharia para o tratamento de dados
+pessoais no Sister-Studio e em integrações com o SisTer. Ele não substitui
+avaliação jurídica da implantação concreta.
+
+Referências normativas:
+
+- [Lei nº 13.709/2018 — Lei Geral de Proteção de Dados
+  Pessoais](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm);
+- [orientações da Autoridade Nacional de Proteção de
+  Dados](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes);
+- políticas institucionais aplicáveis ao controlador da implantação.
+
+## Princípios obrigatórios
+
+Toda operação deve demonstrar:
+
+1. **finalidade** legítima, específica, explícita e informada;
+2. **adequação** entre dado, contexto e finalidade;
+3. **necessidade**, limitando campos e retenção ao mínimo;
+4. **livre acesso, qualidade e transparência** para o titular;
+5. **segurança e prevenção** desde o desenho;
+6. **não discriminação**;
+7. **responsabilização e prestação de contas**, com evidências auditáveis.
+
+Nenhuma integração pode usar consentimento como justificativa genérica. A base
+legal e a finalidade devem ser definidas por operação e aprovadas pelo
+controlador antes do tratamento.
+
+## Papéis
+
+Os papéis não são fixados pelo software. Para cada implantação e finalidade,
+um registro deve identificar:
+
+- controlador;
+- eventual controlador conjunto;
+- operador e suboperadores;
+- encarregado ou canal aplicável;
+- instruções documentadas;
+- responsabilidades por direitos do titular, incidentes e retenção.
+
+Se SisTer e Sister-Studio tomarem decisões próprias sobre finalidades ou
+elementos essenciais, a relação não deve ser descrita automaticamente como
+controlador–operador.
+
+## Inventário e classificação
+
+| Classe | Exemplos | Classificação conservadora | Compartilhamento padrão |
+|---|---|---|---|
+| Identidade | nome, e-mail, papel, `user_id` | pessoal | negado |
+| Autenticação | cookie, token, hash, sessão | segredo/pessoal | sempre negado |
+| Voz | amostra, gravação, perfil clonado | pessoal de alto risco; potencialmente biométrico/sensível | sempre negado |
+| Conteúdo | roteiro, legenda, texto narrado | pode conter dados pessoais ou sensíveis | negado |
+| Mídia | WAV, OGG, MIDI, imagens, SRT, MP4 | pode conter dados pessoais e direitos de terceiros | negado |
+| Operação | estado agregado de módulo, formatos | técnico não pessoal quando sanitizado | permitido |
+| Auditoria | ator, IP, evento, alvo, horário | pessoal/restrito | negado, salvo obrigação documentada |
+
+A classificação real depende do conteúdo e da finalidade. Voz vinculada a uma
+pessoa deve receber proteção reforçada; se usada para identificação, considere
+explicitamente o regime aplicável a dado biométrico.
+
+## Privacy by default na API SisTer
+
+A integração começa em **negação por padrão**.
+
+Podem ser oferecidos sem conteúdo pessoal:
+
+- identificador e versão do sistema;
+- capacidades, módulos e formatos;
+- disponibilidade sanitizada;
+- estados de trabalhos por identificadores opacos;
+- metadados técnicos mínimos de artefatos autorizados.
+
+Não podem ser oferecidos por padrão:
+
+- nome, e-mail, papel ou identificador interno de usuário;
+- cookies, tokens, hashes ou detalhes de sessão;
+- amostras ou perfis vocais;
+- textos, prompts, legendas ou arquivos de mídia;
+- caminhos locais, logs, IPs ou trilhas completas de auditoria;
+- listagem global de usuários ou arquivos.
+
+Qualquer exceção exige finalidade, base autorizativa, escopo, prazo de retenção,
+registro de auditoria, análise de risco e autorização explícita do controlador.
+
+## Identificadores e arquivos
+
+- use identificadores opacos específicos da integração;
+- não exponha `user_id` interno nem caminhos do sistema;
+- referências não concedem acesso por si mesmas;
+- acesso a artefatos exige autorização explícita, escopo mínimo e expiração;
+- URLs assinadas ou tokens de download devem ser curtos, de uso limitado e
+  nunca registrados em texto claro;
+- respostas a recursos de outro titular não revelam sua existência.
+
+## Direitos do titular
+
+A implantação deve manter um processo verificável para:
+
+- confirmação e acesso;
+- correção;
+- anonimização, bloqueio ou eliminação quando aplicável;
+- portabilidade nos termos regulatórios;
+- informação sobre compartilhamentos;
+- oposição e revogação quando aplicáveis.
+
+Pedidos devem alcançar cópias mantidas pelo SisTer e pelo Sister-Studio conforme
+os papéis e responsabilidades registrados.
+
+## Retenção e eliminação
+
+Cada classe deve ter prazo e evento de término documentados. Expiração de sessão,
+exclusão de perfil, encerramento da conta e término da finalidade devem disparar
+revisão de retenção. Backups e auditoria podem exigir tratamento separado, com
+acesso restrito e prazo próprio.
+
+## Segurança e incidentes
+
+- criptografia em trânsito;
+- módulos internos em loopback;
+- segregação por usuário e menor privilégio;
+- rotação de credenciais e segredos fora do repositório;
+- logs minimizados e sem conteúdo de voz ou tokens;
+- registro de acesso e compartilhamento suficiente para prestação de contas;
+- procedimento de resposta, avaliação e comunicação de incidentes conforme os
+  papéis e requisitos aplicáveis.
+
+## Aprovação de mudanças
+
+Uma mudança que acrescente campo, evento, exportação ou consumidor deve atualizar:
+
+1. inventário e classificação;
+2. finalidade e base autorizativa;
+3. contrato da API;
+4. retenção;
+5. ameaças e controles;
+6. mecanismo de exercício de direitos;
+7. registro de decisão e responsável aprovador.
+
+Sem essas informações, a mudança de integração não pode ser publicada.

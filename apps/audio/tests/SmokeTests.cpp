@@ -1,0 +1,97 @@
+#include "sister_audio/audio.hpp"
+#include "sister_audio/midi.hpp"
+#include "sister_audio/music.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace {
+
+void require(bool condition, const std::string& message) {
+    if (!condition) {
+        std::cerr << "FAIL: " << message << '\n';
+        std::exit(1);
+    }
+}
+
+bool is_minor_scale_note(int pitch, int root) {
+    const int interval = ((pitch - root) % 12 + 12) % 12;
+    return interval == 0 || interval == 2 || interval == 3 || interval == 5 || interval == 7 || interval == 8 ||
+           interval == 10;
+}
+
+} // namespace
+
+int main() {
+    sister_audio::GenerationRequest request;
+    request.bpm = 80;
+    request.duration_seconds = 30;
+    request.style = "ambient";
+    request.intensity = 0.35;
+    request.complexity = 0.40;
+    request.key = "C";
+    request.scale = "minor";
+    request.seed = 12345;
+    request.layers = {true, true, true, true};
+
+    require(!sister_audio::validate(request).has_value(), "valid request should pass");
+    const auto first = sister_audio::generate_song(request);
+    const auto second = sister_audio::generate_song(request);
+    require(first == second, "same parameters and seed must produce the same song");
+
+    const auto first_midi = sister_audio::export_midi(first);
+    const auto second_midi = sister_audio::export_midi(second);
+    require(first_midi == second_midi, "same song must produce byte-identical MIDI");
+    require(first_midi.size() > 14, "MIDI must contain tracks");
+    require(std::string(first_midi.begin(), first_midi.begin() + 4) == "MThd", "MIDI header must be valid");
+
+    const auto first_audio = sister_audio::render_audio(first);
+    const auto second_audio = sister_audio::render_audio(second);
+    require(first_audio == second_audio, "same song must produce byte-identical PCM");
+    require(first_audio.sample_rate == 44100 && first_audio.channels == 2, "audio must be 44.1 kHz stereo");
+    const auto first_wav = sister_audio::export_wav(first_audio);
+    const auto second_wav = sister_audio::export_wav(second_audio);
+    require(first_wav == second_wav, "same song must produce byte-identical WAV");
+    require(first_wav.size() > 44, "WAV must contain PCM samples");
+    require(std::string(first_wav.begin(), first_wav.begin() + 4) == "RIFF", "WAV RIFF header must be valid");
+    require(std::string(first_wav.begin() + 8, first_wav.begin() + 12) == "WAVE",
+            "WAV format marker must be valid");
+
+    bool found_drums = false;
+    bool found_melody = false;
+    for (const auto& track : first.tracks) {
+        if (track.role == sister_audio::TrackRole::Drums) {
+            found_drums = true;
+            require(track.midi_channel == 9, "drums must use General MIDI channel 10");
+        }
+        if (track.role == sister_audio::TrackRole::Melody) {
+            found_melody = true;
+        }
+        for (const auto& note : track.notes) {
+            require(note.pitch >= 0 && note.pitch <= 127, "pitch must fit MIDI");
+            require(note.velocity >= 1 && note.velocity <= 127, "velocity must fit MIDI");
+            require(note.start_tick >= 0 && note.duration_ticks > 0, "note timing must be positive");
+            if (track.role == sister_audio::TrackRole::Melody) {
+                require(is_minor_scale_note(note.pitch, 0), "melody notes must belong to C minor");
+            }
+        }
+    }
+    require(found_drums && found_melody, "requested layers must be generated");
+
+    request.bpm = 20;
+    require(sister_audio::validate(request).has_value(), "invalid BPM must be rejected");
+    request.bpm = 80;
+    request.layers = {false, false, false, false};
+    require(sister_audio::validate(request).has_value(), "at least one layer is required");
+
+    const auto preset_json = sister_audio::presets_to_json();
+    require(preset_json.find("\"ambient\"") != std::string::npos, "ambient preset must be exposed");
+    require(sister_audio::presets().size() >= 3, "at least three presets are required");
+    const auto parsed = sister_audio::request_from_json(R"({"seed":18446744073709551615,"style":"minimal"})");
+    require(parsed.seed == 18446744073709551615ULL, "uint64 seed must be parsed without precision loss");
+
+    std::cout << "sister_audio tests ok\n";
+    return 0;
+}

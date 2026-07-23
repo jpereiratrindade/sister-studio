@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VENV_DIR="${VOICE_VENV_DIR:-$ROOT_DIR/../../var/venvs/voice}"
+cd "$ROOT_DIR"
+
+"$VENV_DIR/bin/python" -m py_compile app.py authdb.py cert_server.py
+bash -n run.sh scripts/*.sh
+python3 -m json.tool ../../contracts/system_manifest.json >/dev/null
+
+TEMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TEMP_DIR"' EXIT
+ffmpeg -hide_banner -loglevel error -f lavfi \
+  -i "sine=frequency=220:duration=2.5" -c:a libopus "$TEMP_DIR/sample.webm"
+"$VENV_DIR/bin/python" - "$TEMP_DIR/sample.webm" "$TEMP_DIR/normalized.wav" <<'PY'
+import sys
+from pathlib import Path
+from app import normalizar_amostra_voz
+
+metadata = normalizar_amostra_voz(Path(sys.argv[1]), Path(sys.argv[2]))
+assert metadata["source_codec"] == "opus"
+assert metadata["sample_rate"] == 24_000
+assert metadata["channels"] == 1
+PY
+ffprobe -v error -select_streams a:0 \
+  -show_entries stream=codec_name,sample_rate,channels \
+  -of default=noprint_wrappers=1 "$TEMP_DIR/normalized.wav" |
+  grep -q "codec_name=pcm_s16le"
+
+ffmpeg -hide_banner -loglevel error -f lavfi \
+  -i "sine=frequency=330:duration=2.5" -c:a libopus \
+  -f webm -live 1 "$TEMP_DIR/browser-live.webm"
+"$VENV_DIR/bin/python" - "$TEMP_DIR/browser-live.webm" "$TEMP_DIR/browser-live.wav" <<'PY'
+import sys
+from pathlib import Path
+from app import normalizar_amostra_voz
+
+metadata = normalizar_amostra_voz(Path(sys.argv[1]), Path(sys.argv[2]))
+assert 2.4 <= metadata["duration"] <= 2.6
+assert metadata["source_codec"] == "opus"
+PY
+
+echo "Pocket TTS quality and WebM normalization checks passed."

@@ -1,0 +1,206 @@
+const $ = (selector) => document.querySelector(selector);
+const text = $("#text");
+const language = $("#language");
+const voice = $("#voice");
+const defaultVoices = {portuguese:"rafael",english:"alba",spanish:"lola",french:"estelle",german:"juergen",italian:"giovanni"};
+const voiceNames = {rafael:"Rafael",alba:"Alba",lola:"Lola",estelle:"Estelle",juergen:"Jürgen",giovanni:"Giovanni"};
+let customVoices = [];
+let mediaRecorder = null;
+let recordingChunks = [];
+let recordedBlob = null;
+let recordingTimer = null;
+let recordingSeconds = 0;
+let toastTimer = null;
+
+function updateTemperatureLabel(){
+  const value=Number($("#temperature").value);
+  $("#temperatureValue").textContent=value<=0.5?"Estável":value<=0.8?"Equilibrada":value<=1?"Expressiva":"Muito variada";
+}
+
+function updateTextStats(){
+  const value=text.value;
+  $("#charCount").textContent=value.length.toLocaleString("pt-BR");
+  const words=value.trim()?value.trim().split(/\s+/).length:0;
+  $("#wordCount").textContent=`${words} ${words===1?"palavra":"palavras"}`;
+}
+
+function insertPause(milliseconds){
+  const marker=` [[pausa:${milliseconds}]] `;
+  const start=text.selectionStart;const end=text.selectionEnd;
+  text.setRangeText(marker,start,end,"end");text.focus();updateTextStats();
+  notify(`Pausa de ${(milliseconds/1000).toLocaleString("pt-BR")} s inserida no roteiro.`);
+}
+
+async function copySampleText(){
+  const sample=$("#sampleText").textContent.trim();
+  try{await navigator.clipboard.writeText(sample);notify("Roteiro de leitura copiado.");}
+  catch{const range=document.createRange();range.selectNodeContents($("#sampleText"));const selection=getSelection();selection.removeAllRanges();selection.addRange(range);notify("Roteiro selecionado. Use Ctrl+C para copiar.");}
+}
+
+function notify(message,type=""){
+  const toast=$("#toast");
+  toast.textContent=message;toast.className=`toast show ${type}`;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.className="toast",4500);
+}
+
+function setLoading(active,title="Processando locução",message="O modelo está preparando seu áudio..."){
+  $("#loadingTitle").textContent=title;$("#loadingMessage").textContent=message;
+  $("#loading").hidden=!active;$("#generate").disabled=active;
+}
+
+async function errorMessage(response){
+  try{const data=await response.json();return data.detail||"Não foi possível concluir a operação."}catch{return "Não foi possível concluir a operação."}
+}
+
+function refreshVoiceSelect(selected){
+  const builtin=defaultVoices[language.value];
+  voice.innerHTML="";
+  voice.add(new Option(`${voiceNames[builtin]} · voz padrão`,builtin));
+  if(customVoices.length){
+    const group=document.createElement("optgroup");group.label="Vozes personalizadas";
+    customVoices.forEach(item=>group.append(new Option(item.label,item.value)));
+    voice.append(group);
+  }
+  if(selected&&[...voice.options].some(option=>option.value===selected))voice.value=selected;
+  $("#voiceHint").textContent=`${voiceNames[builtin]} é a voz padrão para ${language.options[language.selectedIndex].text.toLowerCase()}.`;
+  updateVoiceActions();
+}
+
+function updateVoiceActions(){
+  const custom=voice.value.startsWith("profile:");
+  $("#profileActions").hidden=!custom;
+  $("#suppressVoice").disabled=!custom;
+}
+
+async function loadSystem(){
+  try{
+    const [statusResponse,voicesResponse,meResponse]=await Promise.all([fetch("/api/status"),fetch("/api/voices"),fetch("/api/me")]);
+    if(statusResponse.status===401||meResponse.status===401){location.href="/login";return;}
+    if(!statusResponse.ok||!voicesResponse.ok||!meResponse.ok)throw new Error();
+    const status=await statusResponse.json();const voicesData=await voicesResponse.json();const me=await meResponse.json();
+    customVoices=voicesData.custom||[];refreshVoiceSelect();
+    $("#voiceCount").textContent=status.voices;$("#engineStatus").classList.add("online");
+    $("#engineStatus span").textContent=`${status.engine} online`;
+    $("#currentUser").textContent=me.name;$("#adminLink").hidden=me.role!=="admin";
+  }catch{$("#engineStatus").classList.add("offline");$("#engineStatus span").textContent="Sistema indisponível";}
+}
+
+async function generateAudio(){
+  if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
+  const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
+  form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
+  setLoading(true);
+  try{
+    const response=await fetch("/api/generate",{method:"POST",body:form});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const data=await response.json();
+    $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_url;$("#downloadSrt").href=data.subtitle_url;
+    const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
+    $("#resultMeta").textContent=`${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
+    $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
+    $("#audioPlayer").play().catch(()=>{});loadFiles();notify("Locução gerada com sucesso.");
+  }catch(error){notify(error.message,"error");}finally{setLoading(false);}
+}
+
+async function startRecording(){
+  if(!window.isSecureContext){notify("O microfone exige HTTPS. Abra o endereço seguro informado pelo servidor.","error");return;}
+  if(!navigator.mediaDevices?.getUserMedia){notify("O navegador não disponibilizou o microfone. Confira a permissão do site.","error");return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    recordingChunks=[];recordedBlob=null;
+    const supportedTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/webm"];
+    const mimeType=supportedTypes.find(type=>MediaRecorder.isTypeSupported(type));
+    mediaRecorder=new MediaRecorder(stream,mimeType?{mimeType}:{});
+    mediaRecorder.ondataavailable=event=>{if(event.data.size)recordingChunks.push(event.data)};
+    mediaRecorder.onstop=()=>{
+      recordedBlob=new Blob(recordingChunks,{type:mediaRecorder.mimeType||"audio/webm"});
+      const preview=$("#recordingPreview");preview.src=URL.createObjectURL(recordedBlob);preview.hidden=false;
+      $("#useRecording").disabled=false;stream.getTracks().forEach(track=>track.stop());
+    };
+    mediaRecorder.start();recordingSeconds=0;updateRecordingTime();
+    recordingTimer=setInterval(()=>{recordingSeconds+=1;updateRecordingTime();if(recordingSeconds>=30)stopRecording();},1000);
+    $(".recorder-state").classList.add("recording");$("#recordingLabel").textContent="Gravando sua amostra";
+    $("#startRecording").disabled=true;$("#stopRecording").disabled=false;$("#useRecording").disabled=true;
+  }catch{notify("Não foi possível acessar o microfone. Verifique a permissão do navegador.","error");}
+}
+
+function updateRecordingTime(){const m=String(Math.floor(recordingSeconds/60)).padStart(2,"0");const s=String(recordingSeconds%60).padStart(2,"0");$("#recordingTime").textContent=`${m}:${s}`;}
+function stopRecording(){
+  if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();
+  clearInterval(recordingTimer);$(".recorder-state").classList.remove("recording");$("#recordingLabel").textContent="Amostra pronta para revisar";
+  $("#startRecording").disabled=false;$("#stopRecording").disabled=true;
+}
+
+async function createVoice(file){
+  const form=new FormData();form.append("voice_file",file);form.append("language",language.value);
+  setLoading(true,"Criando perfil de voz","A amostra está sendo analisada localmente...");
+  try{
+    const response=await fetch("/voice/export",{method:"POST",body:form});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const data=await response.json();
+    const voicesResponse=await fetch("/api/voices");customVoices=(await voicesResponse.json()).custom||[];
+    refreshVoiceSelect(data.voice_path);$("#voiceCount").textContent=customVoices.length;
+    notify("Perfil criado e selecionado. Já pode gerar sua locução.");loadFiles();window.location.hash="studio";
+  }catch(error){notify(error.message,"error");}finally{setLoading(false);}
+}
+
+async function deleteFile(kind,id){
+  const message=kind==="uploaded"
+    ?"Suprimir permanentemente este padrão de voz? As locuções já geradas serão preservadas."
+    :"Excluir permanentemente este arquivo da sua conta?";
+  if(!confirm(message))return;
+  const response=await fetch(`/api/files/${kind}/${id}`,{method:"DELETE"});
+  if(!response.ok){notify(await errorMessage(response),"error");return;}
+  if(kind==="uploaded"){
+    const voicesResponse=await fetch("/api/voices");customVoices=(await voicesResponse.json()).custom||[];refreshVoiceSelect();$("#voiceCount").textContent=customVoices.length;
+  }
+  await loadFiles();notify("Arquivo excluído.");
+}
+
+function fileRow(item,kind){
+  const row=document.createElement("div");row.className="file-row";
+  const copy=document.createElement("div");const title=document.createElement("strong");title.textContent=item.name||"Arquivo";
+  const meta=document.createElement("span");
+  const original=kind==="uploaded"&&item.source_name?` · arquivo original: ${item.source_name}`:"";
+  meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}`;
+  copy.append(title,meta);const actions=document.createElement("div");
+  if(kind==="generated"){
+    [["WAV",item.audio_url],["SRT",item.subtitle_url]].forEach(([label,url])=>{const link=document.createElement("a");link.href=url;link.download="";link.textContent=label;actions.append(link)});
+  }
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
+  row.append(copy,actions);return row;
+}
+
+async function loadFiles(){
+  const generated=$("#generatedFiles"),uploaded=$("#uploadedFiles");
+  try{
+    const response=await fetch("/api/files");if(!response.ok)throw new Error(await errorMessage(response));
+    const files=await response.json();
+    generated.replaceChildren(...(files.generated.length?files.generated.map(item=>fileRow(item,"generated")):[Object.assign(document.createElement("p"),{className:"file-empty",textContent:"Nenhuma locução gerada."})]));
+    uploaded.replaceChildren(...(files.uploaded.length?files.uploaded.map(item=>fileRow(item,"uploaded")):[Object.assign(document.createElement("p"),{className:"file-empty",textContent:"Nenhum perfil carregado."})]));
+  }catch(error){generated.textContent=uploaded.textContent="Não foi possível carregar os arquivos.";}
+}
+
+text.addEventListener("input",updateTextStats);
+document.querySelectorAll("[data-pause]").forEach(button=>button.addEventListener("click",()=>insertPause(Number(button.dataset.pause))));
+$("#clearText").addEventListener("click",()=>{text.value="";updateTextStats();text.focus()});
+language.addEventListener("change",()=>refreshVoiceSelect());
+voice.addEventListener("change",updateVoiceActions);
+$("#suppressVoice").addEventListener("click",()=>{
+  if(voice.value.startsWith("profile:"))deleteFile("uploaded",voice.value.slice("profile:".length));
+});
+$("#generate").addEventListener("click",generateAudio);
+$("#logout").addEventListener("click",async()=>{await fetch("/api/auth/logout",{method:"POST"});location.href="/login"});
+$("#temperature").addEventListener("input",updateTemperatureLabel);
+$("#startRecording").addEventListener("click",startRecording);
+$("#copySample").addEventListener("click",copySampleText);
+$("#stopRecording").addEventListener("click",stopRecording);
+$("#useRecording").addEventListener("click",()=>{const extension=recordedBlob.type.includes("ogg")?"ogg":"webm";createVoice(new File([recordedBlob],`minha-voz.${extension}`,{type:recordedBlob.type}))});
+$("#voiceFile").addEventListener("change",event=>{const file=event.target.files[0];$("#fileLabel").textContent=file?file.name:"Escolher arquivo de voz";$("#useFile").disabled=!file;});
+$("#useFile").addEventListener("click",()=>{const file=$("#voiceFile").files[0];if(file)createVoice(file)});
+const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging")}));
+;["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging")}));
+dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;});
+document.querySelectorAll(".context-link").forEach(link=>link.addEventListener("click",()=>{document.querySelectorAll(".context-link").forEach(item=>item.classList.remove("active"));link.classList.add("active")}));
+updateTextStats();updateTemperatureLabel();loadSystem();loadFiles();
+const micReady=window.isSecureContext&&Boolean(navigator.mediaDevices?.getUserMedia);$("#microphoneReadiness").classList.toggle("ready",micReady);$("#microphoneReadiness span").textContent=micReady?"Conexão segura: o navegador pode solicitar o microfone.":"Microfone bloqueado: acesse o estúdio por HTTPS.";
