@@ -13,7 +13,8 @@ grep -q "Integração SisTer" "$TEMP_DIR/index.html"
 grep -q 'id="ensemble"' "$TEMP_DIR/index.html"
 grep -q 'new Audio(state.generation.wav_url)' "$TEMP_DIR/app.js"
 grep -q 'jazz: {drums: "Bateria jazz"' "$TEMP_DIR/app.js"
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.6"'
+grep -q 'brazilian: {drums: "Bateria acústica"' "$TEMP_DIR/app.js"
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.7"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 INVALID_STATUS="$(
   curl -sS -o "$TEMP_DIR/invalid.json" -w '%{http_code}' \

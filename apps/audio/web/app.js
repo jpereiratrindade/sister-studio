@@ -12,8 +12,14 @@ const ensembleInstruments = {
   studio: {drums: "Bateria", bass: "Baixo", harmony: "Harmonia", melody: "Melodia"},
   acoustic: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Flauta"},
   jazz: {drums: "Bateria jazz", bass: "Baixo fretless", harmony: "Rhodes", melody: "Sax alto"},
-  orchestral: {drums: "Percussão", bass: "Contrabaixo", harmony: "Cordas", melody: "Oboé"},
+  orchestral: {drums: "Percussão orquestral", bass: "Contrabaixo", harmony: "Cordas", melody: "Oboé"},
   pop: {drums: "Bateria room", bass: "Baixo dedilhado", harmony: "Piano Yamaha", melody: "Guitarra limpa"},
+  rock: {drums: "Bateria power", bass: "Baixo com palheta", harmony: "Guitarra com overdrive", melody: "Guitarra com distorção"},
+  blues: {drums: "Bateria com vassourinhas", bass: "Baixo dedilhado", harmony: "Piano elétrico", melody: "Gaita"},
+  chamber: {drums: "Percussão orquestral", bass: "Violoncelo", harmony: "Cordas de câmara", melody: "Clarinete"},
+  folk: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de aço", melody: "Rabeca"},
+  brazilian: {drums: "Bateria acústica", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Acordeão"},
+  electronic: {drums: "Bateria eletrônica", bass: "Baixo sintetizado", harmony: "Pad quente", melody: "Lead serrilhado"},
 };
 
 function updateEnsembleLabels() {
@@ -384,6 +390,12 @@ async function init() {
       jazz: "Rhodes, baixo fretless, sax alto e kit Jazz.",
       orchestral: "Cordas, contrabaixo, oboé e percussão orquestral.",
       pop: "Piano Yamaha, baixo dedilhado, guitarra limpa e kit Room.",
+      rock: "Guitarras com overdrive e distorção, baixo com palheta e kit Power.",
+      blues: "Piano elétrico, baixo dedilhado, gaita e bateria com vassourinhas.",
+      chamber: "Cordas de câmara, violoncelo, clarinete e percussão orquestral.",
+      folk: "Violão de aço, contrabaixo acústico, rabeca e bateria acústica.",
+      brazilian: "Violão de nylon, contrabaixo acústico, acordeão e bateria acústica.",
+      electronic: "Pad quente, baixo sintetizado, lead serrilhado e kit eletrônico.",
     };
     $("#ensemble-description").textContent = descriptions[$("#ensemble").value];
     updateEnsembleLabels();

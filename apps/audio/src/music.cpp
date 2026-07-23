@@ -94,7 +94,7 @@ InstrumentChoice instrument_choice(const GenerationRequest& request, TrackRole r
     if (request.ensemble == "orchestral") {
         switch (role) {
             case TrackRole::Drums:
-                return {"Percussão orquestral", 0, -1, true};
+                return {"Percussão orquestral", 48, -1, true};
             case TrackRole::Bass:
                 return {"Contrabaixo", 43};
             case TrackRole::Harmony:
@@ -113,6 +113,78 @@ InstrumentChoice instrument_choice(const GenerationRequest& request, TrackRole r
                 return {"Piano Yamaha", 0};
             case TrackRole::Melody:
                 return {"Guitarra limpa", 27};
+        }
+    }
+    if (request.ensemble == "rock") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria power", 16, -1, true};
+            case TrackRole::Bass:
+                return {"Baixo com palheta", 34};
+            case TrackRole::Harmony:
+                return {"Guitarra com overdrive", 29};
+            case TrackRole::Melody:
+                return {"Guitarra com distorção", 30};
+        }
+    }
+    if (request.ensemble == "blues") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria com vassourinhas", 40, -1, true};
+            case TrackRole::Bass:
+                return {"Baixo dedilhado", 33};
+            case TrackRole::Harmony:
+                return {"Piano elétrico", 4};
+            case TrackRole::Melody:
+                return {"Gaita", 22};
+        }
+    }
+    if (request.ensemble == "chamber") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Percussão orquestral", 48, -1, true};
+            case TrackRole::Bass:
+                return {"Violoncelo", 42};
+            case TrackRole::Harmony:
+                return {"Cordas de câmara", 48};
+            case TrackRole::Melody:
+                return {"Clarinete", 71};
+        }
+    }
+    if (request.ensemble == "folk") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria acústica", 0, -1, true};
+            case TrackRole::Bass:
+                return {"Contrabaixo acústico", 32};
+            case TrackRole::Harmony:
+                return {"Violão de aço", 25};
+            case TrackRole::Melody:
+                return {"Rabeca", 110};
+        }
+    }
+    if (request.ensemble == "brazilian") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria acústica", 0, -1, true};
+            case TrackRole::Bass:
+                return {"Contrabaixo acústico", 32};
+            case TrackRole::Harmony:
+                return {"Violão de nylon", 24};
+            case TrackRole::Melody:
+                return {"Acordeão", 21};
+        }
+    }
+    if (request.ensemble == "electronic") {
+        switch (role) {
+            case TrackRole::Drums:
+                return {"Bateria eletrônica", 24, -1, true};
+            case TrackRole::Bass:
+                return {"Baixo sintetizado", 38};
+            case TrackRole::Harmony:
+                return {"Pad quente", 89};
+            case TrackRole::Melody:
+                return {"Lead serrilhado", 81};
         }
     }
     switch (role) {
@@ -312,7 +384,19 @@ std::optional<std::string> validate(const GenerationRequest& request) {
     if (request.renderer != "classic" && request.renderer != "soundfont") {
         return "O renderizador deve ser classic ou soundfont.";
     }
-    const std::array ensembles{"studio", "acoustic", "jazz", "orchestral", "pop"};
+    const std::array ensembles{
+        "studio",
+        "acoustic",
+        "jazz",
+        "orchestral",
+        "pop",
+        "rock",
+        "blues",
+        "chamber",
+        "folk",
+        "brazilian",
+        "electronic",
+    };
     if (std::ranges::find(ensembles, request.ensemble) == ensembles.end()) {
         return "O conjunto instrumental informado nao e reconhecido.";
     }

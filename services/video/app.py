@@ -230,7 +230,7 @@ def health():
     return jsonify(
         status="ok",
         service="sister-video",
-        version="0.3.0-alpha.6",
+        version="0.3.0-alpha.7",
         public_path="/video/",
         audio_imports=sorted(extension.lstrip(".") for extension in SUPPORTED_AUDIO_EXTENSIONS),
         audio_internal="wav-pcm-s16le-44100-stereo",

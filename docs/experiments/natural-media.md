@@ -16,6 +16,12 @@ No Fedora Silverblue, `scripts/bootstrap_natural_audio.sh` cria o Toolbx
 FluidR3 GM para `var/models/soundfonts/`. A imagem rpm-ostree e sua pilha Mesa
 não são alteradas.
 
+Os conjuntos disponíveis são Studio, Acústico, Jazz, Orquestral, Pop, Rock,
+Blues, Câmara, Folk, Brasileiro e Eletrônico. Cada conjunto troca os quatro
+papéis controláveis da composição — percussão, baixo, harmonia e melodia — por
+programas General MIDI coerentes. A qualidade final depende do banco SoundFont
+selecionado.
+
 Modelos e bancos ficam em `var/models/`, não são enviados ao SisTer e não são
 incluídos no Git. Os metadados da geração registram o perfil e apenas o nome do
 banco, nunca seu caminho local.

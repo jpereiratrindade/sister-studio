@@ -29,11 +29,12 @@ bool has_argument(int argc, char** argv, const std::string& name) {
 }
 
 void usage() {
-    std::cout << "Sister-Studio 0.3.0-alpha.6 (audio engine)\n"
+    std::cout << "Sister-Studio 0.3.0-alpha.7 (audio engine)\n"
               << "  sister_audio serve [--host 127.0.0.1] [--port 8013] [--web web] [--generated generated]\n"
               << "  sister_audio generate [--preset ambient] [--bpm 90] [--duration 30]\n"
               << "                        [--seed 12345] [--renderer classic|soundfont]\n"
-              << "                        [--ensemble studio|acoustic|jazz|orchestral|pop]\n"
+              << "                        [--ensemble studio|acoustic|jazz|orchestral|pop|rock|blues|\n"
+              << "                                    chamber|folk|brazilian|electronic]\n"
               << "                        [--output generated.mid]\n"
               << "                        [--wav-output generated.wav] [--ogg-output generated.ogg]\n";
 }

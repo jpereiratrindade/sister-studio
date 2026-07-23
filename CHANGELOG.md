@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.7] - 2026-07-23
+
+### Adicionado
+
+- conjuntos Rock, Blues, Câmara, Folk, Brasileiro e Eletrônico;
+- programas General MIDI específicos para instrumentos e kits de bateria de
+  cada novo conjunto.
+
+### Corrigido
+
+- o conjunto Orquestral agora seleciona o kit de percussão orquestral GM;
+- rótulo completo da percussão orquestral na interface.
+
 ## [0.3.0-alpha.6] - 2026-07-23
 
 ### Corrigido
@@ -92,6 +105,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.7]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.6...v0.3.0-alpha.7
 [0.3.0-alpha.6]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.5...v0.3.0-alpha.6
 [0.3.0-alpha.5]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.4...v0.3.0-alpha.5
 [0.3.0-alpha.4]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.3...v0.3.0-alpha.4

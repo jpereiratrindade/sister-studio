@@ -3,6 +3,7 @@
 #include "sister_audio/music.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -124,6 +125,31 @@ int main() {
             "jazz ensemble must select alto sax");
     require(sister_audio::export_midi(jazz_song) != sister_audio::export_midi(sister_audio::generate_song(quieter)),
             "instrument ensembles must produce distinct MIDI");
+    const std::array<const char*, 6> additional_ensembles{
+        "rock",
+        "blues",
+        "chamber",
+        "folk",
+        "brazilian",
+        "electronic",
+    };
+    for (const auto* ensemble : additional_ensembles) {
+        auto request = sister_audio::request_from_json(
+            std::string{"{\"style\":\"upbeat\",\"ensemble\":\""} + ensemble + "\"}");
+        require(!sister_audio::validate(request).has_value(),
+                std::string{"ensemble must be accepted: "} + ensemble);
+        require(sister_audio::export_midi(sister_audio::generate_song(request)) !=
+                    sister_audio::export_midi(jazz_song),
+                std::string{"ensemble must produce distinct MIDI from jazz: "} + ensemble);
+    }
+    auto chamber = sister_audio::request_from_json(R"({"ensemble":"chamber","melody":true})");
+    const auto chamber_song = sister_audio::generate_song(chamber);
+    const auto chamber_melody =
+        std::find_if(chamber_song.tracks.begin(), chamber_song.tracks.end(), [](const auto& track) {
+            return track.role == sister_audio::TrackRole::Melody;
+        });
+    require(chamber_melody != chamber_song.tracks.end() && chamber_melody->midi_program == 71,
+            "chamber ensemble must select clarinet");
     jazz.ensemble = "unknown";
     require(sister_audio::validate(jazz).has_value(), "unknown ensemble must be rejected");
 
