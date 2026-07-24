@@ -354,6 +354,13 @@ void require_login(SSL* ssl, bool api_request) {
     send_tls(ssl, response.data(), response.size());
 }
 
+void redirect_to(SSL* ssl, std::string_view location) {
+    const std::string response =
+        "HTTP/1.1 303 See Other\r\nLocation: " + std::string(location) +
+        "\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    send_tls(ssl, response.data(), response.size());
+}
+
 void fail(SSL* ssl, int status, const std::string& message) {
     const auto body = "{\"error\":\"" + message + "\"}";
     const auto response = "HTTP/1.1 " + std::to_string(status) +
@@ -412,8 +419,19 @@ void handle_client(int client, SSL_CTX* context, const std::string& integration_
         close(client);
         return;
     }
-    const auto identity = public_path(path) ? std::optional<Identity>{}
-                                            : authenticated_user(headers, sister_ports);
+    const auto query = path.find('?');
+    const auto clean_path = path.substr(0, query);
+    const bool login_path = clean_path == "/login";
+    const auto identity = (!public_path(path) || login_path)
+        ? authenticated_user(headers, sister_ports)
+        : std::optional<Identity>{};
+    if (login_path && identity) {
+        redirect_to(ssl, "/");
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
     if (!public_path(path) && !identity) {
         require_login(ssl, api_path(path));
         SSL_shutdown(ssl);
@@ -421,8 +439,6 @@ void handle_client(int client, SSL_CTX* context, const std::string& integration_
         close(client);
         return;
     }
-    const auto query = path.find('?');
-    const auto clean_path = path.substr(0, query);
     if (clean_path == "/api/me" && identity && identity->authority == "sister") {
         send_json(
             ssl, 200, "OK",
