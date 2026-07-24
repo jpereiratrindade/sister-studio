@@ -84,6 +84,24 @@ Não podem ser oferecidos por padrão:
 Qualquer exceção exige finalidade, base autorizativa, escopo, prazo de retenção,
 registro de auditoria, análise de risco e autorização explícita do controlador.
 
+## Registro da identidade federada
+
+Para evitar nova coleta de senha ao abrir o Studio pelo SisTer, a implantação
+de desenvolvimento trata os seguintes atributos:
+
+| Atributo | Finalidade | Persistência no Studio |
+|---|---|---|
+| UUID SisTer | autenticação, autoria e segregação de arquivos | enquanto a conta técnica estiver ativa |
+| Papel | autorização administrativa | sincronizado a cada acesso |
+| Nome | identificação visual da sessão | não persistido pela federação |
+| Cookie `sister_session` | prova de sessão consultada em `/api/me` | não persistido nem registrado |
+
+O cadastro técnico usa nome genérico, e-mail sintético e senha aleatória
+irrecuperável. A finalidade limita-se ao acesso solicitado e à manutenção de
+propriedade dos artefatos. Uso externo ou mudança de finalidade exige
+ratificação do controlador, definição da base legal e atualização deste
+registro.
+
 ## Identificadores e arquivos
 
 - use identificadores opacos específicos da integração;

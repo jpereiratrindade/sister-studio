@@ -25,6 +25,27 @@ certificado TLS. A configuração do consumidor usa `SISTER_STUDIO_TOKEN_FILE`,
 `SISTER_STUDIO_CA_FILE`, `SISTER_STUDIO_HOST` e `SISTER_STUDIO_PORT`; nenhum
 segredo ou caminho de implantação integra o contrato.
 
+## Identidade federada para acesso humano
+
+O acesso iniciado pelo catálogo do SisTer reutiliza `sister_session`. O gateway
+HTTPS valida o cookie em `/api/me` nas portas SisTer autorizadas, sem receber ou
+armazenar a senha. Se a sessão for válida, encaminha aos módulos internos
+somente:
+
+- UUID estável do usuário;
+- papel `user` ou `admin`;
+- autoridade `sister`.
+
+Nome é usado transitoriamente apenas na resposta `/api/me` da interface. E-mail
+e token não são encaminhados aos módulos. O registro técnico local usa endereço
+sintético e senha aleatória não recuperável para preservar chaves estrangeiras
+e isolamento dos arquivos. A autenticação local legada permanece como fallback
+durante a migração.
+
+As instâncias aceitas são configuradas por `SISTER_IDENTITY_PORTS`, com
+`8000,8001` no laboratório. O parâmetro `sister_url` no link serve apenas para o
+retorno à instância correta e não define o servidor de validação.
+
 Antes de qualquer fase que trate conteúdo ou artefatos, devem ser decididos os
 papéis de controlador e operador e criado o registro das operações de
 tratamento. Consulte `docs/governance/DATA_PROTECTION.md` e

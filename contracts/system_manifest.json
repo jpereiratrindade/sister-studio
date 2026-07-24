@@ -10,10 +10,17 @@
   "integration_modes": ["authenticated_local_api"],
   "responsible_repository": "jpereiratrindade/sister-studio",
   "identity": {
-    "authority": "sister_studio",
+    "authority": "sister",
+    "fallback_authority": "sister_studio",
     "registry": "postgresql",
     "session_scope": ["composition", "voice", "video"],
-    "public_entrypoint": "/login"
+    "public_entrypoint": "/login",
+    "federation": {
+      "validation_endpoint": "/api/me",
+      "accepted_local_ports": [8000, 8001],
+      "forwarded_claims": ["user_id", "role", "authority"],
+      "password_shared": false
+    }
   },
   "sister_integration": {
     "status": "phase_1_implemented",

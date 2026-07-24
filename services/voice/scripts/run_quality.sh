@@ -6,6 +6,7 @@ VENV_DIR="${VOICE_VENV_DIR:-$ROOT_DIR/../../var/venvs/voice}"
 cd "$ROOT_DIR"
 
 "$VENV_DIR/bin/python" -m py_compile app.py authdb.py cert_server.py
+"$VENV_DIR/bin/python" -m unittest discover -s tests -v
 bash -n run.sh scripts/*.sh
 python3 -m json.tool ../../contracts/system_manifest.json >/dev/null
 

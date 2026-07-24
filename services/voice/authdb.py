@@ -115,6 +115,44 @@ def session_user(token: str | None) -> dict | None:
         return row
 
 
+def federated_user(user_id: str, role: str) -> dict:
+    """Materializa somente a identidade técnica necessária ao isolamento de dados."""
+    if role not in {"admin", "user"}:
+        role = "user"
+    synthetic_email = f"sister-{user_id}@federated.invalid"
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT user_id,name,email,role,status FROM users WHERE user_id=%s",
+            (user_id,),
+        ).fetchone()
+        if row:
+            if row["status"] != "active":
+                raise ValueError("Identidade federada desativada no Sister-Studio.")
+            if row["role"] != role:
+                row = conn.execute(
+                    "UPDATE users SET role=%s,last_access_at=now() WHERE user_id=%s "
+                    "RETURNING user_id,name,email,role,status",
+                    (role, user_id),
+                ).fetchone()
+            else:
+                conn.execute("UPDATE users SET last_access_at=now() WHERE user_id=%s", (user_id,))
+            return row
+
+        password_hash = _hasher.hash(secrets.token_urlsafe(64))
+        row = conn.execute(
+            "INSERT INTO users(user_id,name,email,password_hash,role) VALUES "
+            "(%s,'Usuário SisTer',%s,%s,%s) "
+            "RETURNING user_id,name,email,role,status",
+            (user_id, synthetic_email, password_hash, role),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO audit_events(actor_user_id,operation,target_type,target_id,metadata) "
+            "VALUES (%s,'identity.federated','user',%s,'{\"authority\":\"sister\"}'::jsonb)",
+            (user_id, user_id),
+        )
+        return row
+
+
 def revoke_session(token: str | None) -> None:
     if token:
         with connection() as conn:

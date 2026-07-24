@@ -29,6 +29,11 @@ Somente o gateway escuta na rede. Os adaptadores internos ficam ligados a
 `127.0.0.1` e recebem uma identidade inserida pelo gateway depois da validação
 da sessão.
 
+Quando aberto pelo SisTer no mesmo host, o gateway reutiliza o cookie
+`sister_session` e valida a identidade diretamente em `/api/me` nas instâncias
+locais autorizadas. A porta `8443` permanece porque é a fronteira HTTPS do
+Studio; sua presença não representa um segundo login.
+
 ```text
 Navegador
    |

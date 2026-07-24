@@ -70,6 +70,17 @@ def session_token(request: Request) -> str | None:
 
 
 def current_user(request: Request) -> dict:
+    federated_id = request.headers.get("X-Sister-User-Id", "").lower()
+    authority = request.headers.get("X-Sister-Identity-Authority", "")
+    federated_role = request.headers.get("X-Sister-User-Role", "user")
+    if authority == "sister" and re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+        federated_id,
+    ):
+        try:
+            return authdb.federated_user(federated_id, federated_role)
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
     actor = authdb.session_user(session_token(request))
     if not actor:
         raise HTTPException(status_code=401, detail="Sessão inválida ou expirada.")
@@ -261,7 +272,9 @@ def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
 
 @app.get("/")
 def home(request: Request):
-    if not authdb.session_user(session_token(request)):
+    try:
+        current_user(request)
+    except HTTPException:
         return RedirectResponse("/login", status_code=303)
     return FileResponse(STATIC / "index.html")
 
@@ -294,8 +307,9 @@ def certificado_ca():
 
 @app.get("/admin/users")
 def admin_page(request: Request):
-    actor = authdb.session_user(session_token(request))
-    if not actor:
+    try:
+        actor = current_user(request)
+    except HTTPException:
         return RedirectResponse("/login", status_code=303)
     if actor["role"] != "admin":
         return RedirectResponse("/", status_code=303)

@@ -6,6 +6,12 @@ O gateway C++20 valida o cookie de sessão no registro de identidade. Cabeçalho
 `X-Sister-User-Id` recebidos do cliente são descartados. Após a autenticação, o
 gateway encaminha aos módulos internos somente o identificador obtido da sessão.
 
+O registro pode ser o cadastro legado do Sister-Studio ou a autoridade SisTer.
+Na federação, o gateway consulta `/api/me` somente em portas locais previamente
+configuradas, remove todos os cabeçalhos `X-Sister-*` fornecidos pelo cliente e
+injeta UUID, papel e autoridade validados. A senha nunca atravessa essa
+fronteira.
+
 Os adaptadores não são interfaces públicas e permanecem ligados a loopback.
 
 ## Composição

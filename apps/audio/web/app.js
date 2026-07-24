@@ -22,6 +22,42 @@ let ensembleInstruments = {
   brazilian: {drums: "Bateria acústica", percussion: "Agogô", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Acordeão", texture: "Flauta"},
   electronic: {drums: "Bateria eletrônica", percussion: "Bateria sintetizada", bass: "Baixo sintetizado", harmony: "Pad quente", melody: "Lead serrilhado", texture: "Pad new age"},
 };
+let platformIdentityAuthority = "sister_studio";
+
+function resolveSisTerUrl() {
+  const supplied = new URLSearchParams(location.search).get("sister_url");
+  if (supplied) {
+    try {
+      const candidate = new URL(supplied);
+      if (
+        candidate.hostname === location.hostname &&
+        ["http:", "https:"].includes(candidate.protocol) &&
+        ["8000", "8001"].includes(candidate.port)
+      ) {
+        sessionStorage.setItem("sister_url", candidate.origin);
+        return candidate;
+      }
+    } catch {
+      // Origem inválida: usa a configuração local segura.
+    }
+  }
+  const remembered = sessionStorage.getItem("sister_url");
+  if (remembered) {
+    try {
+      const candidate = new URL(remembered);
+      if (candidate.hostname === location.hostname && ["8000", "8001"].includes(candidate.port)) {
+        return candidate;
+      }
+    } catch {
+      sessionStorage.removeItem("sister_url");
+    }
+  }
+  const fallback = new URL("http://127.0.0.1:8000");
+  fallback.hostname = location.hostname;
+  return fallback;
+}
+
+const sisterUrl = resolveSisTerUrl();
 
 async function loadEnsembles() {
   const response = await fetch("/api/ensembles");
@@ -377,8 +413,12 @@ async function loadPlatformIdentity() {
     }
     if (!response.ok) throw new Error("identity_unavailable");
     const user = await response.json();
+    platformIdentityAuthority = user.identity_authority || "sister_studio";
     $("#platform-user").textContent = user.name;
     $("#platform-users").hidden = user.role !== "admin";
+    if (platformIdentityAuthority === "sister") {
+      $("#platform-logout").textContent = "Voltar ao SisTer";
+    }
   } catch {
     $("#platform-user").textContent = "Sessão indisponível";
   }
@@ -449,12 +489,14 @@ async function init() {
   $("#pause-button").addEventListener("click", pause);
   $("#stop-button").addEventListener("click", stopPlayback);
   $("#platform-logout").addEventListener("click", async () => {
+    if (platformIdentityAuthority === "sister") {
+      location.href = sisterUrl.href;
+      return;
+    }
     await fetch("/api/auth/logout", {method: "POST"});
     location.href = "/login";
   });
   $("#sister-integration-button").addEventListener("click", () => showView("sister"));
-  const sisterUrl = new URL("http://127.0.0.1:8000");
-  sisterUrl.hostname = location.hostname;
   $("#open-sister").href = sisterUrl.href;
   renderHistory();
   loadPlatformIdentity();

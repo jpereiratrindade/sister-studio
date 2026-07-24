@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -59,6 +60,13 @@ std::string header_value(const std::string& headers, const std::string& name) {
 struct Destination {
     int port;
     std::string path;
+};
+
+struct Identity {
+    std::string user_id;
+    std::string name;
+    std::string role;
+    std::string authority;
 };
 
 Destination route(const std::string& path, const std::string& headers) {
@@ -222,24 +230,64 @@ bool api_path(const std::string& path) {
            clean_path.rfind("/outputs/", 0) == 0 || clean_path == "/tts";
 }
 
-std::optional<std::string> authenticated_user(const std::string& headers) {
-    const auto cookie = header_value(headers, "Cookie");
-    if (cookie.empty()) {
-        return std::nullopt;
+std::string json_field(const std::string& response, const std::string& field) {
+    const std::regex pattern("\"" + field + R"re("\s*:\s*"((?:\\.|[^"\\])*)")re");
+    std::smatch match;
+    if (!std::regex_search(response, match, pattern)) {
+        return {};
     }
+    std::string value;
+    bool escaped = false;
+    for (const char character : match[1].str()) {
+        if (escaped) {
+            switch (character) {
+                case 'n': value += '\n'; break;
+                case 'r': value += '\r'; break;
+                case 't': value += '\t'; break;
+                default: value += character; break;
+            }
+            escaped = false;
+        } else if (character == '\\') {
+            escaped = true;
+        } else {
+            value += character;
+        }
+    }
+    return value;
+}
+
+std::string json_escape(std::string_view value) {
+    std::string escaped;
+    for (const char character : value) {
+        switch (character) {
+            case '\\': escaped += "\\\\"; break;
+            case '"': escaped += "\\\""; break;
+            case '\n': escaped += "\\n"; break;
+            case '\r': escaped += "\\r"; break;
+            case '\t': escaped += "\\t"; break;
+            default: escaped += character; break;
+        }
+    }
+    return escaped;
+}
+
+std::optional<Identity> identity_from_service(int port, const std::string& cookie,
+                                              const std::string& id_field,
+                                              const std::string& authority) {
     const int identity = socket(AF_INET, SOCK_STREAM, 0);
     if (identity < 0) {
         return std::nullopt;
     }
     sockaddr_in address{};
     address.sin_family = AF_INET;
-    address.sin_port = htons(18043);
+    address.sin_port = htons(static_cast<std::uint16_t>(port));
     inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
     if (connect(identity, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
         close(identity);
         return std::nullopt;
     }
-    const auto request = "GET /api/me HTTP/1.1\r\nHost: 127.0.0.1:18043\r\nCookie: " + cookie +
+    const auto request = "GET /api/me HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                         "\r\nCookie: " + cookie +
                          "\r\nConnection: close\r\n\r\n";
     if (!send_socket(identity, request.data(), request.size())) {
         close(identity);
@@ -258,12 +306,38 @@ std::optional<std::string> authenticated_user(const std::string& headers) {
     if (response.rfind("HTTP/1.1 200", 0) != 0 && response.rfind("HTTP/1.0 200", 0) != 0) {
         return std::nullopt;
     }
-    const std::regex user_pattern(R"re("user_id"\s*:\s*"([0-9a-fA-F-]{36})")re");
-    std::smatch match;
-    if (!std::regex_search(response, match, user_pattern)) {
+    auto user_id = lower(json_field(response, id_field));
+    if (!std::regex_match(
+            user_id,
+            std::regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))) {
         return std::nullopt;
     }
-    return lower(match[1].str());
+    auto role = json_field(response, "role");
+    if (role != "admin" && role != "user") {
+        role = "user";
+    }
+    auto name = json_field(response, "name");
+    if (name.empty() || name.size() > 160) {
+        name = authority == "sister" ? "Usuário SisTer" : "Usuário Sister-Studio";
+    }
+    return Identity{std::move(user_id), std::move(name), std::move(role), authority};
+}
+
+std::optional<Identity> authenticated_user(const std::string& headers,
+                                           const std::vector<int>& sister_ports) {
+    const auto cookie = header_value(headers, "Cookie");
+    if (cookie.empty()) {
+        return std::nullopt;
+    }
+    if (auto local = identity_from_service(18043, cookie, "user_id", "sister_studio")) {
+        return local;
+    }
+    for (const int port : sister_ports) {
+        if (auto federated = identity_from_service(port, cookie, "id", "sister")) {
+            return federated;
+        }
+    }
+    return std::nullopt;
 }
 
 void require_login(SSL* ssl, bool api_request) {
@@ -288,7 +362,8 @@ void fail(SSL* ssl, int status, const std::string& message) {
     send_tls(ssl, response.data(), response.size());
 }
 
-void handle_client(int client, SSL_CTX* context, const std::string& integration_token) {
+void handle_client(int client, SSL_CTX* context, const std::string& integration_token,
+                   const std::vector<int>& sister_ports) {
     SSL* ssl = SSL_new(context);
     SSL_set_fd(ssl, client);
     if (SSL_accept(ssl) <= 0) {
@@ -337,9 +412,24 @@ void handle_client(int client, SSL_CTX* context, const std::string& integration_
         close(client);
         return;
     }
-    const auto user_id = public_path(path) ? std::optional<std::string>{} : authenticated_user(headers);
-    if (!public_path(path) && !user_id) {
+    const auto identity = public_path(path) ? std::optional<Identity>{}
+                                            : authenticated_user(headers, sister_ports);
+    if (!public_path(path) && !identity) {
         require_login(ssl, api_path(path));
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
+    const auto query = path.find('?');
+    const auto clean_path = path.substr(0, query);
+    if (clean_path == "/api/me" && identity && identity->authority == "sister") {
+        send_json(
+            ssl, 200, "OK",
+            "{\"user_id\":\"" + json_escape(identity->user_id) +
+                "\",\"name\":\"" + json_escape(identity->name) +
+                "\",\"role\":\"" + json_escape(identity->role) +
+                "\",\"identity_authority\":\"sister\"}");
         SSL_shutdown(ssl);
         SSL_free(ssl);
         close(client);
@@ -375,7 +465,7 @@ void handle_client(int client, SSL_CTX* context, const std::string& integration_
         const auto end = headers.find("\r\n", position);
         const auto line = headers.substr(position, end == std::string::npos ? std::string::npos : end - position);
         const auto lowered = lower(line);
-        if (lowered.rfind("connection:", 0) != 0 && lowered.rfind("x-sister-user-id:", 0) != 0) {
+        if (lowered.rfind("connection:", 0) != 0 && lowered.rfind("x-sister-", 0) != 0) {
             forwarded += line + "\r\n";
         }
         if (end == std::string::npos) {
@@ -384,8 +474,10 @@ void handle_client(int client, SSL_CTX* context, const std::string& integration_
         position = end + 2;
     }
     forwarded += "Connection: close\r\nX-Forwarded-Proto: https\r\n";
-    if (user_id) {
-        forwarded += "X-Sister-User-Id: " + *user_id + "\r\n";
+    if (identity) {
+        forwarded += "X-Sister-User-Id: " + identity->user_id + "\r\n";
+        forwarded += "X-Sister-User-Role: " + identity->role + "\r\n";
+        forwarded += "X-Sister-Identity-Authority: " + identity->authority + "\r\n";
     }
     forwarded += "\r\n";
     const auto body_start = header_end + 4;
@@ -424,6 +516,26 @@ std::string argument(int argc, char** argv, std::string_view name, const std::st
     return fallback;
 }
 
+std::vector<int> port_list(const std::string& value) {
+    std::vector<int> ports;
+    std::istringstream input(value);
+    std::string item;
+    while (std::getline(input, item, ',')) {
+        try {
+            const int port = std::stoi(item);
+            if (port >= 1 && port <= 65535 &&
+                std::find(ports.begin(), ports.end(), port) == ports.end()) {
+                ports.push_back(port);
+            }
+        } catch (const std::exception&) {
+        }
+    }
+    if (ports.empty()) {
+        ports = {8000, 8001};
+    }
+    return ports;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -431,6 +543,7 @@ int main(int argc, char** argv) {
     const auto certificate = argument(argc, argv, "--cert", "");
     const auto key = argument(argc, argv, "--key", "");
     const auto integration_token_file = argument(argc, argv, "--integration-token-file", "");
+    const auto sister_ports = port_list(argument(argc, argv, "--sister-ports", "8000,8001"));
     const auto integration_token = read_secret(integration_token_file);
     if (certificate.empty() || key.empty() || integration_token_file.empty()) {
         std::cerr << "certificate_key_and_integration_token_file_required\n";
@@ -467,7 +580,7 @@ int main(int argc, char** argv) {
     while (running) {
         const int client = accept(server, nullptr, nullptr);
         if (client >= 0) {
-            std::thread(handle_client, client, context, integration_token).detach();
+            std::thread(handle_client, client, context, integration_token, sister_ports).detach();
         }
     }
     close(server);
