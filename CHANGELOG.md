@@ -2,6 +2,24 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.10] - 2026-07-28
+
+### Adicionado
+
+- identidade federada com o SisTer pela validação do cookie `sister_session` em
+  instâncias locais autorizadas;
+- materialização técnica da identidade federada com UUID, papel e autoridade,
+  sem compartilhamento de senha, e-mail ou token;
+- testes automatizados para identidades federadas confiáveis e rejeição de
+  cabeçalhos encaminhados por origens não autorizadas.
+
+### Corrigido
+
+- recuperação da sessão federada pelo gateway C++20 ao abrir o Studio pelo
+  catálogo do SisTer;
+- retomada da identidade federada na página de login sem exigir um segundo
+  login.
+
 ## [0.3.0-alpha.9] - 2026-07-23
 
 ### Adicionado
@@ -138,6 +156,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - pipeline de qualidade e integração contínua;
 - licença GPL-3.0-only.
 
+[0.3.0-alpha.10]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.9...v0.3.0-alpha.10
 [0.3.0-alpha.9]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.8...v0.3.0-alpha.9
 [0.3.0-alpha.8]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.7...v0.3.0-alpha.8
 [0.3.0-alpha.7]: https://github.com/jpereiratrindade/sister-studio/compare/v0.3.0-alpha.6...v0.3.0-alpha.7

@@ -18,7 +18,7 @@ grep -q 'jazz: {drums: "Bateria jazz"' "$TEMP_DIR/app.js"
 grep -q 'brazilian: {drums: "Bateria acústica"' "$TEMP_DIR/app.js"
 grep -q 'percussion: "Bateria sintetizada"' "$TEMP_DIR/app.js"
 grep -q 'texture: "Pad new age"' "$TEMP_DIR/app.js"
-curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.9"'
+curl -fsS "$BASE_URL/api/health" | grep -q '"version":"0.3.0-alpha.10"'
 curl -fsS "$BASE_URL/api/presets" | grep -q '"ambient"'
 curl -fsS "$BASE_URL/api/ensembles" >"$TEMP_DIR/ensembles.json"
 grep -q '"percussion":{"name":"Bateria sintetizada","program":118}' "$TEMP_DIR/ensembles.json"
