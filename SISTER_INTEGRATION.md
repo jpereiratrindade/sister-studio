@@ -9,6 +9,12 @@ Identificador no registro central: `sister_studio`.
 
 Licença do monorepo: `GPL-3.0-only`.
 
+Na operação integrada, a direção de inicialização é SisTer → Sister-Studio. O
+Studio pode ser executado isoladamente para desenvolvimento audiovisual, mas
+não inicia a plataforma federativa. O fluxo completo parte de
+`SisTer/scripts/run_all.sh dev 8000`, que preserva um Studio saudável ou inicia
+seu comando governado quando necessário.
+
 ## API com o SisTer
 
 O contrato versionado está em `contracts/sister_api_v1.json`. A fase 1

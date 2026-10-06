@@ -27,9 +27,15 @@ com paridade de qualidade e desempenho.
 
 ## Operação
 
-`scripts/run_all.sh` é a entrada canônica. Ele falha cedo, testa antes de
-publicar o estado "pronto" e pode ser executado novamente. `stop_all.sh` encerra
-somente processos pertencentes ao workspace; o banco persistente permanece.
+`scripts/run_all.sh` é a entrada canônica do produto Sister-Studio para LAN. Ele
+falha cedo, testa antes de publicar o estado "pronto" e pode ser executado
+novamente. `stop_all.sh` encerra somente processos pertencentes ao workspace; o
+banco persistente permanece.
+
+O runtime padrão não inicia gateway, não consulta o SisTer e não autentica
+usuários. Os três módulos usam um identificador técnico local fixo e são
+publicados diretamente na rede local. Essa implantação não pode ser exposta à
+internet sem uma nova fronteira de autenticação e autorização.
 
 ## Migração
 

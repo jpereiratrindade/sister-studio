@@ -15,17 +15,18 @@ fi
 export HF_HOME="${HF_HOME:-$SISTER_STUDIO_MODEL_DIR/huggingface}"
 export VOICE_VENV_DIR="${VOICE_VENV_DIR:-$ROOT_DIR/var/venvs/voice}"
 export SISTER_VIDEO_VENV_DIR="${SISTER_VIDEO_VENV_DIR:-$ROOT_DIR/var/venvs/video}"
+export SISTER_STUDIO_LOCAL_USER_ID="${SISTER_STUDIO_LOCAL_USER_ID:-00000000-0000-4000-8000-000000000001}"
 export PORT=18043
-export HOST=127.0.0.1
-export VOICE_INTERNAL_HTTP=true
+export HOST=0.0.0.0
+export VOICE_INTERNAL_HTTP=false
+export VOICE_PUBLIC_HTTPS_PORT="$PORT"
 export SISTER_VIDEO_PORT=18014
-export SISTER_VIDEO_HOST=127.0.0.1
+export SISTER_VIDEO_HOST=0.0.0.0
 export SISTER_AUDIO_PORT=18013
-export SISTER_STUDIO_HOST=127.0.0.1
+export SISTER_STUDIO_HOST=0.0.0.0
 rollback() {
   local result=$?
   echo "Falha ao iniciar o Sister-Studio; encerrando os módulos iniciados." >&2
-  "$ROOT_DIR/scripts/stop_gateway.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/apps/audio/scripts/stop.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/services/voice/scripts/stop.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/services/video/scripts/stop.sh" >/dev/null 2>&1 || true
@@ -33,6 +34,8 @@ rollback() {
 }
 trap rollback ERR INT TERM
 
+# Garante que um processo legado da antiga arquitetura não permaneça ativo.
+"$ROOT_DIR/scripts/stop_gateway.sh"
 "$ROOT_DIR/services/voice/scripts/bootstrap.sh"
 "$ROOT_DIR/services/video/scripts/bootstrap.sh"
 "$ROOT_DIR/scripts/run_quality.sh"
@@ -41,15 +44,12 @@ trap rollback ERR INT TERM
 "$ROOT_DIR/apps/audio/scripts/serve.sh"
 "$ROOT_DIR/apps/audio/scripts/smoke.sh"
 "$ROOT_DIR/services/video/scripts/smoke.sh"
-"$ROOT_DIR/scripts/serve_gateway.sh"
-"$ROOT_DIR/scripts/smoke_gateway.sh"
-
-VOICE_MODULE_STATUS="$(curl -kfsS "https://127.0.0.1:${SISTER_STUDIO_PORT:-8443}/api/modules/voice")"
-grep -q '"status":"available"' <<<"$VOICE_MODULE_STATUS"
-VIDEO_MODULE_STATUS="$(curl -kfsS "https://127.0.0.1:${SISTER_STUDIO_PORT:-8443}/api/modules/video")"
-grep -q '"status":"available"' <<<"$VIDEO_MODULE_STATUS"
+curl -kfsS "https://127.0.0.1:${PORT}/" >/dev/null
 trap - ERR INT TERM
 echo
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-echo "Sister-Studio pronto: https://${LAN_IP:-127.0.0.1}:${SISTER_STUDIO_PORT:-8443}"
-echo "Apps: Composição · Voz · Vídeo"
+LAN_IP="${LAN_IP:-127.0.0.1}"
+echo "Sister-Studio pronto para a rede local (sem login e sem gateway):"
+echo "Composição: http://${LAN_IP}:${SISTER_AUDIO_PORT}"
+echo "Voz: https://${LAN_IP}:${PORT}"
+echo "Vídeo: http://${LAN_IP}:${SISTER_VIDEO_PORT}"

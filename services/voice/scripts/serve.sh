@@ -14,7 +14,7 @@ SCHEME="https"
 [[ "${VOICE_INTERNAL_HTTP:-false}" == "true" ]] && SCHEME="http"
 for _ in $(seq 1 90); do
   if curl -kfsS "${SCHEME}://127.0.0.1:${PORT:-8443}/api/health" >/dev/null 2>&1; then
-    echo "Pocket TTS internal module running at ${SCHEME}://127.0.0.1:${PORT:-8443}"
+    echo "Sister-Studio voice running at ${SCHEME}://127.0.0.1:${PORT:-8443}"
     exit 0
   fi
   sleep 1

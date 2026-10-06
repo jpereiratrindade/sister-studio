@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if curl -kfsS "https://127.0.0.1:${SISTER_STUDIO_PORT:-8443}/api/health" >/dev/null 2>&1; then
-  echo "Sister-Studio: disponível em uma única porta"
+if curl -fsS "http://127.0.0.1:${SISTER_AUDIO_PORT:-18013}/api/health" >/dev/null 2>&1; then
+  echo "Composição: disponível"
 else
-  echo "Sister-Studio: parado"
+  echo "Composição: parada"
 fi
-if curl -fsS "http://127.0.0.1:${PORT:-18043}/api/health" >/dev/null 2>&1; then
+if curl -kfsS "https://127.0.0.1:${PORT:-18043}/api/health" >/dev/null 2>&1; then
   echo "Voz: disponível"
 else
   echo "Voz: parado"

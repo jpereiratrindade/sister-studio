@@ -1,8 +1,8 @@
 # Sister-Studio
 
-Estúdio audiovisual local e multiusuário para composição procedural, síntese e
-clonagem de voz e produção de vídeo. O produto reúne os módulos em uma única
-interface HTTPS, com autenticação compartilhada e arquivos isolados por conta.
+Estúdio audiovisual para rede local, sem usuário e senha, com composição
+procedural, síntese e clonagem de voz e produção de vídeo. Os três módulos usam
+um workspace local compartilhado e são acessados diretamente em suas portas.
 
 ## Capacidades
 
@@ -12,37 +12,29 @@ interface HTTPS, com autenticação compartilhada e arquivos isolados por conta.
 - geração de legendas SRT sincronizadas;
 - editor de cenas com imagens, narração, trilha e legendas;
 - renderização MP4 com FFmpeg e perfil experimental de acabamento e movimento;
-- contas administrativas e comuns, sessões protegidas e auditoria;
-- biblioteca privada de arquivos gerados e carregados;
-- download, reutilização e exclusão controlados pelo proprietário.
+- biblioteca local de arquivos gerados e carregados;
+- download, reutilização e exclusão no workspace compartilhado da instalação.
 
 ## Arquitetura
 
 O runtime principal é C++20:
 
-- `apps/audio`: shell web, composição, API e gateway HTTPS;
+- `apps/audio`: shell web, composição e API;
 - `services/voice`: adaptador isolado Python/PyTorch para Pocket TTS;
 - `services/video`: adaptador isolado Python/FFmpeg para renderização;
-- PostgreSQL: usuários, sessões, autoria, metadados e auditoria.
+- PostgreSQL: metadados de voz e auditoria técnica local.
 
-Somente o gateway escuta na rede. Os adaptadores internos ficam ligados a
-`127.0.0.1` e recebem uma identidade inserida pelo gateway depois da validação
-da sessão.
-
-Quando aberto pelo SisTer no mesmo host, o gateway reutiliza o cookie
-`sister_session` e valida a identidade diretamente em `/api/me` nas instâncias
-locais autorizadas. A porta `8443` permanece porque é a fronteira HTTPS do
-Studio; sua presença não representa um segundo login.
+Não existe gateway no modo operacional. Composição, Voz e Vídeo escutam na LAN
+e usam o mesmo identificador técnico local. O Studio não consulta, inicia nem
+reutiliza sessão do SisTer.
 
 ```text
 Navegador
-   |
-   v
-Gateway HTTPS C++20 :8443
-   |-- Composição C++20 :18013
-   |-- Voz/Pocket TTS :18043
-   |-- Vídeo/FFmpeg :18014
-   `-- PostgreSQL :55433
+   |-- Composição C++20 HTTP :18013
+   |-- Voz/Pocket TTS HTTPS :18043
+   `-- Vídeo/FFmpeg HTTP :18014
+
+Metadados de voz -> PostgreSQL local :55433
 ```
 
 Detalhes: [arquitetura](docs/architecture.md) e
@@ -66,26 +58,25 @@ Os recursos experimentais de mídia são opt-in. Consulte
 [o experimento de mídia natural](docs/experiments/natural-media.md) antes de
 ativá-los; o comportamento estável permanece como padrão.
 
-## Início rápido
+## Executar o Studio completo
 
 ```bash
 ./scripts/run_all.sh
 ```
 
 O comando prepara os ambientes, valida o workspace, executa os testes, inicia
-os módulos e publica o estado pronto somente após os smoke tests.
+os módulos do Studio e publica o estado pronto somente após os smoke tests.
+Esse fluxo não inicia nem consulta o SisTer e não solicita login.
 
 Acesse:
 
-- plataforma: `https://<ip-da-maquina>:8443`;
-- composição: `/`;
-- voz: `/voz/`;
-- vídeo: `/video/`;
-- usuários, somente administradores: `/admin/users`;
+- composição: `http://<ip-da-maquina>:18013`;
+- voz: `https://<ip-da-maquina>:18043`;
+- vídeo: `http://<ip-da-maquina>:18014`;
 - preparação do certificado local: `http://<ip-da-maquina>:8088`.
 
-No primeiro acesso é criada a conta administradora. As contas seguintes são
-criadas por um administrador.
+Para gravação pelo microfone em outro computador, instale o certificado local
+oferecido na porta `8088` antes de abrir o módulo de Voz.
 
 Para consultar ou encerrar:
 
@@ -96,24 +87,23 @@ Para consultar ou encerrar:
 
 ## Dados e privacidade
 
+Este modo confia na rede local: qualquer dispositivo que alcance as portas do
+Studio pode consultar, criar e excluir conteúdo do workspace compartilhado. Não
+publique essas portas na internet; use firewall ou uma VLAN confiável.
+
 Dados de execução nunca devem ser versionados. Eles permanecem sob `var/`:
 
-- `var/audio/generated/<user_id>/`: composições e metadados;
-- `var/pocket-tts/voices/<user_id>/`: perfis vocais;
-- `var/pocket-tts/outputs/<user_id>/`: locuções e legendas;
-- `var/video/users/<user_id>/`: projeto, uploads, áudio, SRT e renders;
+- `var/audio/generated/<local_id>/`: composições e metadados;
+- `var/pocket-tts/voices/<local_id>/`: perfis vocais;
+- `var/pocket-tts/outputs/<local_id>/`: locuções e legendas;
+- `var/video/users/<local_id>/`: projeto, uploads, áudio, SRT e renders;
 - `var/models/`: modelos de inferência;
 - `var/venvs/`: ambientes Python;
 - `var/run/` e `**/.run/`: processos e logs.
 
-O gateway remove cabeçalhos de identidade fornecidos pelo cliente e encaminha
-somente o usuário obtido de uma sessão válida. Consulta, download e exclusão
-repetem a verificação de propriedade. Veja
+Os serviços ignoram identidades fornecidas pelo cliente e usam somente o
+identificador técnico configurado no processo. Veja
 [acesso e arquivos](docs/access-and-files.md).
-
-A API inicial com o SisTer oferece somente capacidades e saúde sanitizada, com
-token de serviço e TLS verificado, sem dados pessoais, voz, texto ou mídia.
-Veja a [integração](SISTER_INTEGRATION.md).
 
 ## Desenvolvimento e testes
 

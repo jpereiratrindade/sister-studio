@@ -2,11 +2,10 @@
   "version": "1.0.0",
   "system_id": "sister_studio",
   "resources": [
-    {"owner": "studio_gateway", "kind": "https", "host": "0.0.0.0", "port": 8443, "environment": "dev"},
     {"owner": "voice_certificate", "kind": "http", "host": "0.0.0.0", "port": 8088, "environment": "dev"},
-    {"owner": "audio_engine", "kind": "http", "host": "127.0.0.1", "port": 18013, "environment": "dev", "exposure": "internal"},
-    {"owner": "voice_inference", "kind": "http", "host": "127.0.0.1", "port": 18043, "environment": "dev", "exposure": "internal"},
-    {"owner": "video_renderer", "kind": "http", "host": "127.0.0.1", "port": 18014, "environment": "dev", "exposure": "internal"},
-    {"owner": "identity_registry", "kind": "postgresql", "host": "127.0.0.1", "port": 55433, "environment": "dev", "scope": "platform", "container": "pocket_tts_postgres", "volume": "pocket_tts_postgres_data", "migration_note": "Nomes físicos legados preservados para não perder contas e sessões."}
+    {"owner": "audio_engine", "kind": "http", "host": "0.0.0.0", "port": 18013, "environment": "dev", "exposure": "lan"},
+    {"owner": "voice_inference", "kind": "https", "host": "0.0.0.0", "port": 18043, "environment": "dev", "exposure": "lan"},
+    {"owner": "video_renderer", "kind": "http", "host": "0.0.0.0", "port": 18014, "environment": "dev", "exposure": "lan"},
+    {"owner": "voice_metadata", "kind": "postgresql", "host": "127.0.0.1", "port": 55433, "environment": "dev", "scope": "local", "container": "pocket_tts_postgres", "volume": "pocket_tts_postgres_data", "migration_note": "Volume e nomes físicos legados preservados para não perder mídia nem metadados."}
   ]
 }

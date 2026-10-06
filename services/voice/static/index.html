@@ -10,7 +10,7 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Voltar ao início do Sister-Studio">
+      <a class="brand" id="compositionHome" href="http://127.0.0.1:18013/" aria-label="Voltar ao início do Sister-Studio">
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
           <g fill="none" stroke="currentColor" stroke-width="2.8"><path d="M32 5 55 18v28L32 59 9 46V18z"/><path d="M32 5v54M9 18l46 28M55 18 9 46"/></g>
           <g fill="currentColor"><circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/><circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/><circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/><circle cx="32" cy="32" r="5"/></g>
@@ -18,16 +18,15 @@
         <span><small>PLATAFORMA</small><strong>Sister-Studio</strong></span>
       </a>
       <p class="topbar-label">Síntese e clonagem de voz local</p>
-      <div class="account-area"><div class="engine-status" id="engineStatus"><i></i><span>Verificando sistema</span></div><a id="adminLink" href="/admin/users" hidden>Usuários</a><span class="account-name" id="currentUser">—</span><button id="logout" type="button">Sair</button></div>
+      <div class="account-area"><div class="engine-status" id="engineStatus"><i></i><span>Verificando sistema</span></div><span class="account-name" id="currentUser">Rede local · sem login</span></div>
     </header>
 
     <aside class="sidebar" aria-label="Navegação principal">
       <nav>
         <span class="nav-section-title">Funcionalidades</span>
-        <a href="/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
-        <a class="active" href="/voz/"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-7 4 13 2-8 2 5h3"/></svg>Voz</a>
-        <a href="/video/"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/></svg>Vídeo</a>
-        <a href="/?view=sister"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m9 11 6-4M9 13l6 4"/></svg>Integração SisTer</a>
+        <a id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
+        <a class="active" href="/"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-7 4 13 2-8 2 5h3"/></svg>Voz</a>
+        <a id="videoLink" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/></svg>Vídeo</a>
         <div class="context-nav">
           <span class="nav-section-title">Voz</span>
           <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
@@ -130,7 +129,7 @@
       </section>
 
       <section class="file-library" id="files">
-        <div class="section-heading"><span class="eyebrow">ARQUIVOS DA CONTA</span><h2>Meus arquivos</h2><p>Locuções e perfis enviados ficam disponíveis apenas para o usuário que os criou.</p></div>
+        <div class="section-heading"><span class="eyebrow">ARQUIVOS LOCAIS</span><h2>Arquivos do Studio</h2><p>Locuções e perfis ficam disponíveis para quem acessa esta instalação na rede local.</p></div>
         <div class="file-columns">
           <article class="panel"><div class="panel-heading compact"><div><span class="step">WAV</span><div><h2>Locuções geradas</h2><p>Áudio e legenda para baixar ou excluir.</p></div></div></div><div class="file-list" id="generatedFiles"></div></article>
           <article class="panel"><div class="panel-heading compact"><div><span class="step">VOZ</span><div><h2>Perfis carregados</h2><p>Amostras processadas vinculadas à sua conta.</p></div></div></div><div class="file-list" id="uploadedFiles"></div></article>

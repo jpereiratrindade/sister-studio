@@ -16,6 +16,7 @@
 #include <cctype>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -100,6 +101,37 @@ std::string response(int status, const std::string& reason, const std::string& b
     return out.str();
 }
 
+std::string media_response(const HttpRequest& request, const std::string& body, const std::string& type,
+                           const std::string& filename) {
+    const auto range_header = request.headers.find("range");
+    if (range_header == request.headers.end()) {
+        return response(200, "OK", body, type,
+                        "Accept-Ranges: bytes\r\nContent-Disposition: inline; filename=\"" + filename + "\"\r\n");
+    }
+
+    const std::regex pattern(R"(^bytes=([0-9]+)-([0-9]*)$)", std::regex::icase);
+    std::smatch match;
+    if (!std::regex_match(range_header->second, match, pattern) || body.empty()) {
+        return response(416, "Range Not Satisfiable", {}, type,
+                        "Content-Range: bytes */" + std::to_string(body.size()) + "\r\n");
+    }
+    const auto start = static_cast<std::size_t>(std::stoull(match[1].str()));
+    auto end = match[2].str().empty()
+        ? body.size() - 1
+        : static_cast<std::size_t>(std::stoull(match[2].str()));
+    if (start >= body.size() || start > end) {
+        return response(416, "Range Not Satisfiable", {}, type,
+                        "Content-Range: bytes */" + std::to_string(body.size()) + "\r\n");
+    }
+    end = std::min(end, body.size() - 1);
+    const auto partial = body.substr(start, end - start + 1);
+    return response(
+        206, "Partial Content", partial, type,
+        "Accept-Ranges: bytes\r\nContent-Range: bytes " + std::to_string(start) + '-' +
+            std::to_string(end) + '/' + std::to_string(body.size()) +
+            "\r\nContent-Disposition: inline; filename=\"" + filename + "\"\r\n");
+}
+
 std::string json_error(int status, const std::string& code, const std::string& message, const std::string& field = {}) {
     std::ostringstream body;
     body << "{\"error\":{\"code\":\"" << code << "\",\"message\":\"" << message << '"';
@@ -107,7 +139,10 @@ std::string json_error(int status, const std::string& code, const std::string& m
         body << ",\"field\":\"" << field << '"';
     }
     body << "}}";
-    const auto reason = status == 400 ? "Bad Request" : status == 401 ? "Unauthorized" : "Not Found";
+    const auto reason = status == 400 ? "Bad Request"
+        : status == 401              ? "Unauthorized"
+        : status == 503              ? "Service Unavailable"
+                                     : "Not Found";
     return response(status, reason, body.str(), "application/json; charset=utf-8");
 }
 
@@ -178,12 +213,16 @@ HttpRequest read_request(int client) {
 }
 
 std::string request_user(const HttpRequest& request) {
-    const auto found = request.headers.find("x-sister-user-id");
-    if (found == request.headers.end() ||
-        !std::regex_match(found->second, std::regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))) {
+    static const std::string local_user = [] {
+        const char* configured = std::getenv("SISTER_STUDIO_LOCAL_USER_ID");
+        return configured == nullptr ? std::string{} : std::string{configured};
+    }();
+    if (!std::regex_match(local_user,
+                          std::regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))) {
         return {};
     }
-    return found->second;
+    (void)request;
+    return local_user;
 }
 
 std::string request_summary(const GenerationRequest& request) {
@@ -273,7 +312,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         return response(
             200, "OK",
             std::string{R"({"id":"pocket_tts","name":"Estudio de Voz","status":")"} + status +
-                R"(","gateway_runtime":"C++20","engine_runtime":"Python/PyTorch","public_path":"/voz/","accepted_inputs":["wav","ogg","flac","mp3","m4a","webm"],"canonical_input":"wav_pcm_s16le_mono_24000hz","max_recommended_seconds":30})",
+                R"(","shell_runtime":"C++20","engine_runtime":"Python/PyTorch","public_url":"https://127.0.0.1:18043/","accepted_inputs":["wav","ogg","flac","mp3","m4a","webm"],"canonical_input":"wav_pcm_s16le_mono_24000hz","max_recommended_seconds":30})",
             "application/json; charset=utf-8");
     }
     if (request.method == "GET" && request.path == "/api/modules/video") {
@@ -281,7 +320,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         return response(
             200, "OK",
             std::string{R"({"id":"video","name":"Estudio de Video","status":")"} + status +
-                R"(","gateway_runtime":"C++20","engine_runtime":"Python/FFmpeg","public_path":"/video/","accepted_inputs":["wav","ogg","flac","mp3","m4a","aac","srt","png","jpg","webp"],"output":"mp4"})",
+                R"(","shell_runtime":"C++20","engine_runtime":"Python/FFmpeg","public_url":"http://127.0.0.1:18014/","accepted_inputs":["wav","ogg","flac","mp3","m4a","aac","srt","png","jpg","webp"],"output":"mp4"})",
             "application/json; charset=utf-8");
     }
     if (request.method == "GET" && request.path == "/api/presets") {
@@ -292,7 +331,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
     }
     const auto owner_id = request_user(request);
     if (owner_id.empty()) {
-        return json_error(401, "AUTHENTICATION_REQUIRED", "Sessao valida necessaria.");
+        return json_error(503, "LOCAL_WORKSPACE_UNAVAILABLE", "Workspace local nao configurado.");
     }
     if (request.method == "GET" && request.path == "/api/generations") {
         std::ostringstream body;
@@ -398,8 +437,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
         }
         if (request.method == "GET" && wav_request) {
             const auto body = read_file(found == generations.end() ? wav_path : found->second.wav_path, true);
-            return response(200, "OK", body, "audio/wav",
-                            "Content-Disposition: attachment; filename=\"sister-audio-" + id + ".wav\"\r\n");
+            return media_response(request, body, "audio/wav", "sister-audio-" + id + ".wav");
         }
         if (request.method == "GET" && ogg_request) {
             const auto selected_ogg = found == generations.end() ? ogg_path : found->second.ogg_path;
@@ -407,8 +445,7 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
                 return json_error(404, "FORMAT_UNAVAILABLE", "OGG nao esta disponivel nesta instalacao.");
             }
             const auto body = read_file(selected_ogg, true);
-            return response(200, "OK", body, "audio/ogg",
-                            "Content-Disposition: attachment; filename=\"sister-audio-" + id + ".ogg\"\r\n");
+            return media_response(request, body, "audio/ogg", "sister-audio-" + id + ".ogg");
         }
         if (request.method == "GET" && !format_request) {
             const auto body = found == generations.end() ? read_file(metadata_path) : generation_json(id, found->second);

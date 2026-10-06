@@ -1,3 +1,8 @@
+function apiUrl(path) {
+  const prefix = location.pathname.startsWith("/integrations/studio") ? "/integrations/studio" : "";
+  return prefix + (path.startsWith("/") ? path : "/" + path);
+}
+
 const state = {
   presets: [],
   generation: null,
@@ -22,45 +27,8 @@ let ensembleInstruments = {
   brazilian: {drums: "Bateria acústica", percussion: "Agogô", bass: "Contrabaixo acústico", harmony: "Violão de nylon", melody: "Acordeão", texture: "Flauta"},
   electronic: {drums: "Bateria eletrônica", percussion: "Bateria sintetizada", bass: "Baixo sintetizado", harmony: "Pad quente", melody: "Lead serrilhado", texture: "Pad new age"},
 };
-let platformIdentityAuthority = "sister_studio";
-
-function resolveSisTerUrl() {
-  const supplied = new URLSearchParams(location.search).get("sister_url");
-  if (supplied) {
-    try {
-      const candidate = new URL(supplied);
-      if (
-        candidate.hostname === location.hostname &&
-        ["http:", "https:"].includes(candidate.protocol) &&
-        ["8000", "8001"].includes(candidate.port)
-      ) {
-        sessionStorage.setItem("sister_url", candidate.origin);
-        return candidate;
-      }
-    } catch {
-      // Origem inválida: usa a configuração local segura.
-    }
-  }
-  const remembered = sessionStorage.getItem("sister_url");
-  if (remembered) {
-    try {
-      const candidate = new URL(remembered);
-      if (candidate.hostname === location.hostname && ["8000", "8001"].includes(candidate.port)) {
-        return candidate;
-      }
-    } catch {
-      sessionStorage.removeItem("sister_url");
-    }
-  }
-  const fallback = new URL("http://127.0.0.1:8000");
-  fallback.hostname = location.hostname;
-  return fallback;
-}
-
-const sisterUrl = resolveSisTerUrl();
-
 async function loadEnsembles() {
-  const response = await fetch("/api/ensembles");
+  const response = await fetch(apiUrl("/api/ensembles"));
   if (!response.ok) throw new Error("Não foi possível carregar os conjuntos instrumentais.");
   const ensembles = await response.json();
   ensembleInstruments = Object.fromEntries(ensembles.map((ensemble) => [
@@ -86,7 +54,7 @@ function syncInstrumentControls() {
 }
 
 async function loadPresets() {
-  const response = await fetch("/api/presets");
+  const response = await fetch(apiUrl("/api/presets"));
   if (!response.ok) throw new Error("Não foi possível carregar os presets.");
   state.presets = await response.json();
   renderPresets();
@@ -165,7 +133,7 @@ async function generate(event) {
   message.textContent = "Compondo eventos e renderizando MIDI, WAV e OGG…";
   try {
     const request = requestFromForm();
-    const response = await fetch("/api/generations", {
+    const response = await fetch(apiUrl("/api/generations"), {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(request),
@@ -308,7 +276,7 @@ async function renderHistory() {
   container.replaceChildren();
   let history = [];
   try {
-    const response = await fetch("/api/generations");
+    const response = await fetch(apiUrl("/api/generations"));
     if (!response.ok) throw new Error();
     history = await response.json();
   } catch {
@@ -395,8 +363,7 @@ function showView(name) {
   $$("[data-view]").forEach(
     (button) => button.classList.toggle("selected", button.dataset.view === name),
   );
-  $('.nav-item.app-item[href="/"]').classList.toggle("selected", name !== "sister");
-  if (name === "sister") loadSisTerStatus();
+  $('.nav-item.app-item[href="./"]').classList.add("selected");
 }
 
 function formatTime(seconds) {
@@ -404,47 +371,9 @@ function formatTime(seconds) {
     return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`;
 }
 
-async function loadPlatformIdentity() {
-  try {
-    const response = await fetch("/api/me");
-    if (response.status === 401) {
-      location.href = "/login";
-      return;
-    }
-    if (!response.ok) throw new Error("identity_unavailable");
-    const user = await response.json();
-    platformIdentityAuthority = user.identity_authority || "sister_studio";
-    $("#platform-user").textContent = user.name;
-    $("#platform-users").hidden = user.role !== "admin";
-    if (platformIdentityAuthority === "sister") {
-      $("#platform-logout").textContent = "Voltar ao SisTer";
-    }
-  } catch {
-    $("#platform-user").textContent = "Sessão indisponível";
-  }
-}
-
-async function loadSisTerStatus() {
-  const stateElement = $("#sister-api-state");
-  stateElement.classList.remove("online");
-  stateElement.querySelector("b").textContent = "Verificando API";
-  try {
-    const [health, voice, video] = await Promise.all([
-      fetch("/api/health", {cache: "no-store"}).then((response) => response.json()),
-      fetch("/api/modules/voice", {cache: "no-store"}).then((response) => response.json()),
-      fetch("/api/modules/video", {cache: "no-store"}).then((response) => response.json()),
-    ]);
-    const ready = health.status === "ok" && voice.status === "available" && video.status === "available";
-    stateElement.classList.toggle("online", ready);
-    stateElement.querySelector("b").textContent = ready
-      ? "API pronta para o SisTer"
-      : "Integração parcialmente disponível";
-  } catch {
-    stateElement.querySelector("b").textContent = "API de integração indisponível";
-  }
-}
-
 async function init() {
+  $("#voice-module-link").href = `https://${location.hostname}:18043/`;
+  $("#video-module-link").href = `http://${location.hostname}:18014/`;
   $$('[data-context="composition"] [data-view]').forEach(
     (button) => button.addEventListener("click", () => showView(button.dataset.view)),
   );
@@ -488,20 +417,9 @@ async function init() {
   }));
   $("#pause-button").addEventListener("click", pause);
   $("#stop-button").addEventListener("click", stopPlayback);
-  $("#platform-logout").addEventListener("click", async () => {
-    if (platformIdentityAuthority === "sister") {
-      location.href = sisterUrl.href;
-      return;
-    }
-    await fetch("/api/auth/logout", {method: "POST"});
-    location.href = "/login";
-  });
-  $("#sister-integration-button").addEventListener("click", () => showView("sister"));
-  $("#open-sister").href = sisterUrl.href;
   renderHistory();
-  loadPlatformIdentity();
   try {
-    const health = await fetch("/api/health").then((response) => response.json());
+    const health = await fetch(apiUrl("/api/health")).then((response) => response.json());
     $("#service-status").textContent = health.status === "ok" ? "Motor C++ disponível" : "Motor indisponível";
     $(".status-dot").classList.toggle("online", health.status === "ok");
     const soundfont = (health.audio_renderers || []).find((renderer) => renderer.id === "soundfont");
@@ -514,7 +432,6 @@ async function init() {
     await loadPresets();
     updateEnsembleLabels();
     syncInstrumentControls();
-    if (new URLSearchParams(location.search).get("view") === "sister") showView("sister");
   } catch (error) {
     $("#service-status").textContent = "Motor indisponível";
     $("#form-message").textContent = error.message;

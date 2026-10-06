@@ -1,7 +1,8 @@
 # Estúdio Pocket TTS
 
-Adaptador de síntese e clonagem local de voz do Sister-Studio. O cadastro,
-a sessão e a administração de usuários são compartilhados pela plataforma.
+Adaptador de síntese e clonagem local de voz do Sister-Studio. No modo padrão de
+LAN não há cadastro, sessão, usuário ou senha; a instalação usa um único
+workspace técnico local.
 
 Gravações WebM/Opus e arquivos enviados são validados por conteúdo e
 normalizados com FFmpeg para WAV mono PCM, 24 kHz, antes da criação do perfil.
@@ -23,12 +24,8 @@ O script cria ou inicia o PostgreSQL, aplica as migrações, gera os certificado
 
 Também são necessários `ffmpeg` e `ffprobe` no `PATH`.
 
-Na plataforma completa, use `../../scripts/run_all.sh`; o adaptador fica em
-`127.0.0.1:18043` e é acessado externamente somente pelo gateway em `/voz/`.
-
-No primeiro acesso ao Sister-Studio, a tela central de login cria a conta
-administradora. Depois, o administrador usa **Usuários** no cabeçalho comum
-para cadastrar contas válidas em Composição, Voz e Vídeo.
+Na plataforma completa, use `../../scripts/run_all.sh`; o módulo fica disponível
+diretamente em `https://<ip-da-maquina>:18043`.
 
 ## Microfone em outro computador
 
@@ -48,20 +45,18 @@ O certificado também fica disponível em `certs/ca.crt` na máquina servidora.
 - áudio e legenda: `../../var/pocket-tts/outputs/<user_id>/`;
 - ambiente Python: `../../var/venvs/voice/`;
 - modelos de inferência: `../../var/models/huggingface/`;
-- usuários, sessões, autoria e metadados: PostgreSQL;
-- senhas: Argon2id;
-- sessão: token opaco em cookie `Secure`, `HttpOnly` e `SameSite=Strict`.
+- proprietário técnico e metadados: PostgreSQL.
 
-`GET /api/files` lista os perfis carregados e as locuções geradas da conta.
+`GET /api/files` lista os perfis carregados e as locuções do workspace local.
 `DELETE /api/files/uploaded/{id}` e
 `DELETE /api/files/generated/{id}` removem apenas registros pertencentes ao
 usuário autenticado e seus respectivos arquivos.
 
 Ao selecionar um perfil personalizado no estúdio, a ação **Suprimir padrão**
-remove o perfil carregado da conta. Vozes nativas não exibem essa ação e
+remove o perfil carregado do workspace. Vozes nativas não exibem essa ação e
 locuções geradas anteriormente são preservadas.
 
-Os arquivos anteriores à implantação multiusuário são vinculados à primeira conta administradora quando possível.
+Os arquivos anteriores são vinculados ao identificador técnico local quando possível.
 
 ## Configuração opcional
 

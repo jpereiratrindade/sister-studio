@@ -17,6 +17,7 @@ DB_VOLUME="${DB_VOLUME:-pocket_tts_postgres_data}"
 DATA_DIR="${POCKET_TTS_DATA_DIR:-${PROJECT_DIR}/var}"
 CERT_DIR="${DATA_DIR}/certs"
 VOICE_INTERNAL_HTTP="${VOICE_INTERNAL_HTTP:-false}"
+export SISTER_STUDIO_LOCAL_USER_ID="${SISTER_STUDIO_LOCAL_USER_ID:-00000000-0000-4000-8000-000000000001}"
 MODEL_DIR="${SISTER_STUDIO_MODEL_DIR:-${PROJECT_DIR}/../../var/models}"
 export HF_HOME="${HF_HOME:-$MODEL_DIR/huggingface}"
 
@@ -131,7 +132,7 @@ if ! port_is_available "$CERT_HTTP_PORT"; then
   echo "Porta ${ORIGINAL_CERT_HTTP_PORT} ocupada; usando ${CERT_HTTP_PORT} para preparar os navegadores."
 fi
 
-export HTTPS_PORT="${SISTER_STUDIO_PORT:-8443}" CERT_HTTP_PORT
+export HTTPS_PORT="${VOICE_PUBLIC_HTTPS_PORT:-$PORT}" CERT_HTTP_PORT
 "$VENV_DIR/bin/python" "$PROJECT_DIR/cert_server.py" &
 CERT_SERVER_PID=$!
 cleanup() {
@@ -146,11 +147,10 @@ if ! kill -0 "$CERT_SERVER_PID" >/dev/null 2>&1; then
 fi
 
 echo
-echo "Estúdio Pocket TTS multiusuário"
-echo "Módulo interno: ${HOST}:${PORT}"
+echo "Estúdio Pocket TTS local sem autenticação"
+echo "Módulo de voz: ${HOST}:${PORT}"
 if [ -n "$LAN_IP" ]; then echo "Preparar navegador remoto: http://${LAN_IP}:${CERT_HTTP_PORT}"; fi
 echo "CA local: $CERT_DIR/ca.crt"
-echo "No primeiro acesso, crie a conta administradora."
 echo "Pressione Ctrl+C para encerrar a aplicação; o PostgreSQL permanecerá ativo."
 echo
 

@@ -136,8 +136,9 @@ acesso restrito e prazo próprio.
 ## Segurança e incidentes
 
 - criptografia em trânsito;
-- módulos internos em loopback;
-- segregação por usuário e menor privilégio;
+- no modo sem autenticação, publicação restrita a uma LAN confiável e nunca à internet;
+- firewall ou segmentação de rede como fronteira de acesso da implantação;
+- confinamento de caminhos ao workspace local e menor privilégio do processo;
 - rotação de credenciais e segredos fora do repositório;
 - logs minimizados e sem conteúdo de voz ou tokens;
 - registro de acesso e compartilhamento suficiente para prestação de contas;

@@ -71,7 +71,16 @@ struct Identity {
 
 Destination route(const std::string& path, const std::string& headers) {
     const auto query = path.find('?');
-    const auto clean_path = path.substr(0, query);
+    auto clean_path = path.substr(0, query);
+
+    if (const char* base_path = std::getenv("SISTER_STUDIO_BASE_PATH")) {
+        std::string prefix = base_path;
+        if (!prefix.empty() && clean_path.starts_with(prefix)) {
+            clean_path = clean_path.substr(prefix.size());
+            if (clean_path.empty()) clean_path = "/";
+        }
+    }
+
     const auto referer = header_value(headers, "Referer");
     const bool from_voice = referer.find("/voz") != std::string::npos;
     const bool from_video = referer.find("/video") != std::string::npos;
@@ -555,6 +564,7 @@ std::vector<int> port_list(const std::string& value) {
 } // namespace
 
 int main(int argc, char** argv) {
+    const auto bind_host = argument(argc, argv, "--bind-host", "127.0.0.1");
     const auto port = std::stoi(argument(argc, argv, "--port", "8443"));
     const auto certificate = argument(argc, argv, "--cert", "");
     const auto key = argument(argc, argv, "--key", "");
@@ -583,7 +593,7 @@ int main(int argc, char** argv) {
     setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
     sockaddr_in address{};
     address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    inet_pton(AF_INET, bind_host.c_str(), &address.sin_addr);
     address.sin_port = htons(static_cast<std::uint16_t>(port));
     if (bind(server, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 || listen(server, 64) != 0) {
         std::cerr << "gateway_bind_failed port=" << port << '\n';
@@ -592,7 +602,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     std::signal(SIGINT, stop);
-    std::cout << "sister_studio_gateway url=https://0.0.0.0:" << port << '\n';
+    std::cout << "sister_studio_gateway url=https://" << bind_host << ":" << port << '\n';
     while (running) {
         const int client = accept(server, nullptr, nullptr);
         if (client >= 0) {

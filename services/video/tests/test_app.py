@@ -28,7 +28,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()
         self.assertEqual(payload["service"], "sister-video")
-        self.assertEqual(payload["public_path"], "/video/")
+        self.assertEqual(payload["public_path"], "/")
         self.assertIn("ogg", payload["audio_imports"])
         self.assertEqual(payload["audio_internal"], "wav-pcm-s16le-44100-stereo")
         self.assertTrue(any(profile["id"] == "enhanced" for profile in payload["video_profiles"]))

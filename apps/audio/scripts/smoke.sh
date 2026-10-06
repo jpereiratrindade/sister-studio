@@ -9,7 +9,9 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 
 curl -fsS "$BASE_URL/" >"$TEMP_DIR/index.html"
 curl -fsS "$BASE_URL/app.js" >"$TEMP_DIR/app.js"
-grep -q "Integração SisTer" "$TEMP_DIR/index.html"
+grep -q "Rede local · sem login" "$TEMP_DIR/index.html"
+grep -q 'id="voice-module-link"' "$TEMP_DIR/index.html"
+grep -q 'id="video-module-link"' "$TEMP_DIR/index.html"
 grep -q 'id="ensemble"' "$TEMP_DIR/index.html"
 grep -q 'id="progression"' "$TEMP_DIR/index.html"
 grep -q 'id="harmonic-tension"' "$TEMP_DIR/index.html"
@@ -44,12 +46,19 @@ curl -fsS -H "$TEST_USER_HEADER" "$BASE_URL/api/generations" | grep -q "\"id\":\
 OTHER_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
   -H 'X-Sister-User-Id: 00000000-0000-4000-8000-000000000099' \
   "$BASE_URL/api/generations/$FIRST_ID/wav")"
-test "$OTHER_STATUS" = "404"
+test "$OTHER_STATUS" = "200"
 curl -fsS -H "$TEST_USER_HEADER" "$BASE_URL/api/generations/$FIRST_ID/midi" >"$TEMP_DIR/first.mid"
 curl -fsS -H "$TEST_USER_HEADER" "$BASE_URL/api/generations/$SECOND_ID/midi" >"$TEMP_DIR/second.mid"
 curl -fsS -H "$TEST_USER_HEADER" "$BASE_URL/api/generations/$FIRST_ID/wav" >"$TEMP_DIR/first.wav"
 curl -fsS -H "$TEST_USER_HEADER" "$BASE_URL/api/generations/$SECOND_ID/wav" >"$TEMP_DIR/second.wav"
 curl -fsS -H "$TEST_USER_HEADER" "$BASE_URL/api/generations/$FIRST_ID/ogg" >"$TEMP_DIR/first.ogg"
+curl -fsS -D "$TEMP_DIR/wav-headers.txt" -H "$TEST_USER_HEADER" -H 'Range: bytes=0-1023' \
+  "$BASE_URL/api/generations/$FIRST_ID/wav" >"$TEMP_DIR/first-partial.wav"
+grep -qi '^HTTP/1.1 206 Partial Content' "$TEMP_DIR/wav-headers.txt"
+grep -qi '^Accept-Ranges: bytes' "$TEMP_DIR/wav-headers.txt"
+grep -qi '^Content-Range: bytes 0-1023/' "$TEMP_DIR/wav-headers.txt"
+grep -qi '^Content-Disposition: inline;' "$TEMP_DIR/wav-headers.txt"
+test "$(wc -c <"$TEMP_DIR/first-partial.wav")" = "1024"
 cmp "$TEMP_DIR/first.mid" "$TEMP_DIR/second.mid"
 cmp "$TEMP_DIR/first.wav" "$TEMP_DIR/second.wav"
 test "$(head -c 4 "$TEMP_DIR/first.mid")" = "MThd"

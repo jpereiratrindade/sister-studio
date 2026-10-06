@@ -1,61 +1,56 @@
 # Acesso, propriedade e gestão de arquivos
 
-## Identidade confiável
+## Workspace local
 
-O gateway C++20 valida o cookie de sessão no registro de identidade. Cabeçalhos
-`X-Sister-User-Id` recebidos do cliente são descartados. Após a autenticação, o
-gateway encaminha aos módulos internos somente o identificador obtido da sessão.
+O Studio opera sem contas, senhas ou sessões. Os processos recebem um UUID
+técnico fixo por `SISTER_STUDIO_LOCAL_USER_ID`; cabeçalhos de identidade enviados
+por clientes não escolhem o workspace operacional.
 
-O registro pode ser o cadastro legado do Sister-Studio ou a autoridade SisTer.
-Na federação, o gateway consulta `/api/me` somente em portas locais previamente
-configuradas, remove todos os cabeçalhos `X-Sister-*` fornecidos pelo cliente e
-injeta UUID, papel e autoridade validados. A senha nunca atravessa essa
-fronteira.
-
-Os adaptadores não são interfaces públicas e permanecem ligados a loopback.
+Os três módulos são interfaces de LAN. Qualquer dispositivo que alcance as
+portas pode operar sobre os mesmos dados; o isolamento é feito pela rede, não
+por usuário da aplicação.
 
 ## Composição
 
 Cada composição é persistida em:
 
 ```text
-var/audio/generated/<user_id>/<generation_id>.{json,mid,wav,ogg}
+var/audio/generated/<local_id>/<generation_id>.{json,mid,wav,ogg}
 ```
 
-A API lista, baixa e exclui somente gerações do proprietário. O manifesto JSON
+A API lista, baixa e exclui as gerações do workspace local. O manifesto JSON
 permite recuperar a biblioteca após reiniciar o processo.
 
 ## Voz
 
-Metadados de perfis e locuções são vinculados ao usuário no PostgreSQL.
+Metadados de perfis e locuções são vinculados ao identificador técnico local no
+PostgreSQL.
 
 ```text
-var/pocket-tts/voices/<user_id>/
-var/pocket-tts/outputs/<user_id>/
+var/pocket-tts/voices/<local_id>/
+var/pocket-tts/outputs/<local_id>/
 ```
 
 A biblioteca separa arquivos gerados de perfis carregados. A ação **Suprimir
-padrão** remove apenas perfis personalizados da conta; vozes nativas são
+padrão** remove apenas perfis personalizados do workspace; vozes nativas são
 protegidas e locuções já produzidas permanecem disponíveis.
 
 ## Vídeo
 
-Cada conta recebe um workspace completo:
+O Studio mantém um workspace de vídeo:
 
 ```text
-var/video/users/<user_id>/
+var/video/users/<local_id>/
 ├── project.json
 ├── assets/
 └── output/
 ```
 
 Projeto, imagens, narração, trilha, SRT, estado do render e MP4 são resolvidos
-dentro desse diretório. O workspace legado é copiado para a primeira conta
-autenticada após a atualização e não é compartilhado com as demais.
+dentro desse diretório. O workspace legado é copiado para o identificador local
+na primeira execução.
 
 ## Exclusão
 
-A exclusão exige sessão válida e correspondência de proprietário. Caminhos são
-resolvidos dentro da raiz prevista do usuário antes da remoção. Uma consulta a
-um identificador pertencente a outra conta responde como arquivo inexistente,
-sem revelar sua existência.
+A exclusão é permitida a qualquer cliente da LAN. Caminhos continuam sendo
+resolvidos dentro da raiz prevista do workspace antes da remoção.

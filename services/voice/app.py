@@ -70,17 +70,12 @@ def session_token(request: Request) -> str | None:
 
 
 def current_user(request: Request) -> dict:
-    federated_id = request.headers.get("X-Sister-User-Id", "").lower()
-    authority = request.headers.get("X-Sister-Identity-Authority", "")
-    federated_role = request.headers.get("X-Sister-User-Role", "user")
-    if authority == "sister" and re.fullmatch(
+    local_user_id = os.getenv("SISTER_STUDIO_LOCAL_USER_ID", "").lower()
+    if re.fullmatch(
         r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-        federated_id,
+        local_user_id,
     ):
-        try:
-            return authdb.federated_user(federated_id, federated_role)
-        except ValueError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        return authdb.ensure_local_user(local_user_id)
     actor = authdb.session_user(session_token(request))
     if not actor:
         raise HTTPException(status_code=401, detail="Sessão inválida ou expirada.")
@@ -292,6 +287,8 @@ def health():
 
 @app.get("/login")
 def login_page(request: Request):
+    if os.getenv("SISTER_STUDIO_LOCAL_USER_ID"):
+        return RedirectResponse("/", status_code=303)
     if authdb.session_user(session_token(request)):
         return RedirectResponse("/", status_code=303)
     return FileResponse(STATIC / "login.html")
@@ -609,7 +606,12 @@ def baixar_saida(arquivo_id: str, extensao: str, actor: dict = Depends(current_u
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     media_type = "audio/wav" if extensao == "wav" else "application/x-subrip"
     nome = "audio-pocket-tts.wav" if extensao == "wav" else "legenda-pocket-tts.srt"
-    return FileResponse(arquivo, media_type=media_type, filename=nome)
+    return FileResponse(
+        arquivo,
+        media_type=media_type,
+        filename=nome,
+        content_disposition_type="inline" if extensao == "wav" else "attachment",
+    )
 
 
 # Compatibilidade com clientes da primeira versão.

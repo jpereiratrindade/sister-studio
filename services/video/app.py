@@ -40,6 +40,9 @@ render_states: dict[str, dict[str, Any]] = {}
 def current_user_id() -> str:
     if not has_request_context():
         return "00000000-0000-4000-8000-000000000001" if app.testing else ""
+    if not app.testing:
+        local_user = os.getenv("SISTER_STUDIO_LOCAL_USER_ID", "").lower()
+        return local_user if USER_ID_PATTERN.fullmatch(local_user) else ""
     value = request.headers.get("X-Sister-User-Id", "").lower()
     if app.testing and not value:
         return "00000000-0000-4000-8000-000000000001"
@@ -91,11 +94,11 @@ render_state = LocalProxy(user_render_state)
 
 
 @app.before_request
-def require_trusted_identity():
+def require_local_workspace():
     if request.path == "/api/health":
         return None
     if not current_user_id():
-        return jsonify(error="Autenticação do Sister-Studio necessária."), 401
+        return jsonify(error="Workspace local do Sister-Studio não configurado."), 503
     return None
 
 
@@ -231,7 +234,7 @@ def health():
         status="ok",
         service="sister-video",
         version="0.3.0-alpha.10",
-        public_path="/video/",
+        public_path="/",
         audio_imports=sorted(extension.lstrip(".") for extension in SUPPORTED_AUDIO_EXTENSIONS),
         audio_internal="wav-pcm-s16le-44100-stereo",
         video_profiles=[

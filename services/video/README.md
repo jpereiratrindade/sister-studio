@@ -55,14 +55,12 @@ output/prototipo_reconhecimento.mp4
 
 Um novo render substitui o arquivo anterior nesse caminho.
 
-Na plataforma integrada, cada conta possui um workspace em
-`../../var/video/users/<user_id>/`, contendo projeto, uploads, áudios, legendas e
-render. A identidade é inserida pelo gateway após a validação da sessão; uma
-conta não consulta nem altera arquivos de outra.
+Na plataforma completa, a instalação possui um workspace em
+`../../var/video/users/<local_id>/`, contendo projeto, uploads, áudios, legendas
+e render. Não há usuário ou senha; todos os clientes da LAN usam esse workspace.
 
 Na primeira abertura após a atualização, o workspace legado em `var/video/`
-é copiado e vinculado à primeira conta autenticada, preservando o projeto
-existente sem compartilhá-lo com as contas seguintes.
+é copiado para o identificador técnico local, preservando o projeto existente.
 
 ## Capacidades
 
@@ -142,7 +140,8 @@ python3 gerar_video.py \
 
 ## Observações importantes
 
-- O servidor escuta somente em `127.0.0.1`; ele não é publicado na rede.
+- No Studio completo, o servidor escuta na LAN em `0.0.0.0:18014`; não exponha
+  essa porta à internet.
 - `project.json`, uploads, áudios, SRT e renders são dados locais ignorados pelo
   Git. Na primeira execução, `project.example.json` origina o projeto local.
 - As legendas são incorporadas à imagem do vídeo e não podem ser desligadas no

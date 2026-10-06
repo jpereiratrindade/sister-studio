@@ -6,6 +6,7 @@ PORT="${SISTER_AUDIO_PORT:-8013}"
 HOST="${SISTER_STUDIO_HOST:-0.0.0.0}"
 DATA_DIR="${SISTER_AUDIO_DATA_DIR:-$ROOT_DIR/../../var/audio}"
 GENERATED_DIR="$DATA_DIR/generated"
+export SISTER_STUDIO_LOCAL_USER_ID="${SISTER_STUDIO_LOCAL_USER_ID:-00000000-0000-4000-8000-000000000001}"
 cd "$ROOT_DIR"
 
 cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
@@ -20,13 +21,13 @@ echo "$PID" > .run/sister-audio.pid
 
 for _ in $(seq 1 30); do
   if curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
-    echo "Sister-Studio gateway running at http://127.0.0.1:${PORT}"
+    echo "Sister-Studio composition running at http://127.0.0.1:${PORT}"
     echo "Log: $ROOT_DIR/.run/sister-audio.log"
     exit 0
   fi
   sleep 0.25
 done
 
-echo "Sister-Studio gateway failed to start." >&2
+echo "Sister-Studio composition failed to start." >&2
 cat .run/sister-audio.log >&2
 exit 1
