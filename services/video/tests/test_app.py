@@ -11,8 +11,10 @@ from app import app
 from gerar_video import (
     encoder_works,
     finish_video,
+    parse_srt_duration,
     select_video_encoder,
     subtitle_source,
+    timeline_target,
     validate_config,
     write_subtitles,
 )
@@ -31,6 +33,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(payload["public_path"], "/")
         self.assertIn("ogg", payload["audio_imports"])
         self.assertEqual(payload["audio_internal"], "wav-pcm-s16le-44100-stereo")
+        self.assertEqual(payload["subtitle_exports"], ["mp4-mov_text", "srt"])
         self.assertTrue(any(profile["id"] == "enhanced" for profile in payload["video_profiles"]))
 
     def test_scene_list_has_distinct_section_and_grid_targets(self) -> None:
@@ -44,6 +47,7 @@ class AppTests(unittest.TestCase):
         self.assertIn('id="subtitleFontSize"', markup)
         self.assertIn('id="subtitlePosition"', markup)
         self.assertIn('id="clearVideo"', markup)
+        self.assertIn('id="downloadSrt"', markup)
         self.assertIn('id="enhanced"', markup)
 
     def test_invalid_audio_extension_is_rejected(self) -> None:
@@ -104,6 +108,18 @@ class AppTests(unittest.TestCase):
         self.assertIn("FontSize=28", filter_graph)
         self.assertIn("Alignment=8", filter_graph)
         self.assertIn("MarginV=40", filter_graph)
+        self.assertIn("mov_text", command)
+        self.assertIn("language=por", command)
+
+    def test_external_srt_sets_timeline_and_is_validated(self) -> None:
+        content = (
+            "1\n00:00:00,000 --> 00:00:04,000\nOlá.\n\n"
+            "2\n00:00:04,500 --> 00:01:42,049\nFim.\n"
+        )
+        self.assertEqual(parse_srt_duration(content), 102.049)
+        self.assertEqual(timeline_target(None, 102.049), 102.049)
+        with self.assertRaisesRegex(ValueError, "mesma versão"):
+            timeline_target(38.8, 102.049)
 
     def test_empty_scene_captions_do_not_create_subtitle_entries(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -156,12 +172,17 @@ class AppTests(unittest.TestCase):
     def test_generated_video_can_be_cleared_when_idle(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "generated.mp4"
+            output_subtitle = output.with_suffix(".srt")
             output.write_bytes(b"generated video")
-            with patch.object(video_app, "OUTPUT_FILE", output):
+            output_subtitle.write_text("legenda", encoding="utf-8")
+            with patch.object(video_app, "OUTPUT_FILE", output), patch.object(
+                video_app, "OUTPUT_SUBTITLE_FILE", output_subtitle
+            ):
                 video_app.render_state["status"] = "done"
                 response = self.client.delete("/video")
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(output.exists())
+                self.assertFalse(output_subtitle.exists())
                 self.assertEqual(video_app.render_state["status"], "idle")
 
                 output.write_bytes(b"render in progress")
@@ -179,9 +200,15 @@ class AppTests(unittest.TestCase):
             ):
                 output = video_app.user_root() / "output" / "prototipo_reconhecimento.mp4"
                 output.write_bytes(b"test-mp4")
+                subtitle = output.with_suffix(".srt")
+                subtitle.write_text(
+                    "1\n00:00:00,000 --> 00:00:01,000\nTeste.\n",
+                    encoding="utf-8",
+                )
 
                 stream = self.client.get("/video")
                 download = self.client.get("/video?download=true")
+                subtitle_download = self.client.get("/subtitles")
                 try:
                     self.assertEqual(stream.status_code, 200)
                     self.assertEqual(stream.mimetype, "video/mp4")
@@ -190,9 +217,15 @@ class AppTests(unittest.TestCase):
                     self.assertEqual(download.data, b"test-mp4")
                     self.assertIn("attachment", download.headers["Content-Disposition"])
                     self.assertIn("sister-studio-video.mp4", download.headers["Content-Disposition"])
+                    self.assertEqual(subtitle_download.status_code, 200)
+                    self.assertIn(
+                        "sister-studio-video.srt",
+                        subtitle_download.headers["Content-Disposition"],
+                    )
                 finally:
                     stream.close()
                     download.close()
+                    subtitle_download.close()
 
     def test_selected_video_encoder_is_really_usable(self) -> None:
         label, options = select_video_encoder()

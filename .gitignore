@@ -4,6 +4,8 @@
 **/__pycache__/
 **/*.pyc
 **/*.zip
+**/*.mp4
+**/*.srt
 apps/audio/generated/
 var/*
 !var/.gitkeep

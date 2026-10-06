@@ -45,7 +45,7 @@ Para encerrar essa execução:
 5. Ajuste resolução, FPS e duração da transição.
 6. Opcionalmente, ative o acabamento e movimento aprimorados.
 7. Clique em **Gerar vídeo** e acompanhe o status e o log.
-8. Assista ou baixe o MP4 pela própria interface.
+8. Assista ou baixe o MP4 e o SRT sincronizado pela própria interface.
 
 No modo isolado, o resultado padrão é gravado em:
 
@@ -70,6 +70,8 @@ Na primeira abertura após a atualização, o workspace legado em `var/video/`
   `pan_down`;
 - crossfade configurável entre cenas;
 - legendas geradas pelos cards ou fornecidas por SRT externo;
+- SRT externo como referência de duração quando não há narração;
+- faixa de legenda `mov_text` selecionável no MP4 e SRT final lado a lado;
 - narração e trilha em WAV, OGG/OGA, FLAC, MP3, M4A ou AAC, normalizadas para
   WAV PCM estéreo 16-bit/44,1 kHz;
 - adequação automática da duração das cenas à narração;
@@ -144,8 +146,8 @@ python3 gerar_video.py \
   essa porta à internet.
 - `project.json`, uploads, áudios, SRT e renders são dados locais ignorados pelo
   Git. Na primeira execução, `project.example.json` origina o projeto local.
-- As legendas são incorporadas à imagem do vídeo e não podem ser desligadas no
-  player depois do render.
+- As legendas permanecem incorporadas à imagem e também são exportadas como
+  faixa selecionável e arquivo SRT para interoperabilidade.
 - Um SRT externo selecionado substitui os textos de legenda dos cards.
 - A interface usa o servidor de desenvolvimento do Flask, adequado para uso
   local. Consulte a documentação de arquitetura antes de expor o sistema.

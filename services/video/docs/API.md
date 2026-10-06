@@ -37,6 +37,9 @@ mídias selecionadas.
 
 Estados possíveis: `idle`, `running`, `done` e `error`.
 
+`GET /api/health` anuncia `subtitle_exports` para consumidores como o SINAL,
+incluindo `mp4-mov_text` e `srt`.
+
 ### `POST /api/render`
 
 Não salva o projeto por conta própria; a interface chama antes
@@ -127,6 +130,14 @@ Remove o SRT externo. O próximo render volta a gerar legendas pelos cards.
 Retorna o MP4 final com suporte a requisições condicionais e intervalos de
 bytes, permitindo reprodução no navegador. Retorna HTTP 404 antes do primeiro
 render.
+
+O MP4 inclui a mesma legenda visual como uma faixa `mov_text` selecionável.
+`GET /video?download=true` solicita o arquivo como anexo.
+
+### `GET /subtitles`
+
+Baixa o SRT efetivamente usado no último render. Retorna HTTP 404 quando o
+render foi produzido sem legendas ou ainda não existe.
 
 ### `DELETE /video`
 

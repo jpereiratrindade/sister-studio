@@ -17,7 +17,7 @@ from typing import Any
 from flask import Flask, has_request_context, jsonify, render_template, request, send_file
 from werkzeug.local import LocalProxy
 
-from gerar_video import validate_config
+from gerar_video import parse_srt_duration, validate_config
 
 
 CODE_ROOT = Path(__file__).resolve().parent
@@ -89,6 +89,9 @@ def user_render_state() -> dict[str, Any]:
 
 PROJECT_FILE = LocalProxy(lambda: user_root() / "project.json")
 OUTPUT_FILE = LocalProxy(lambda: user_root() / "output" / "prototipo_reconhecimento.mp4")
+OUTPUT_SUBTITLE_FILE = LocalProxy(
+    lambda: user_root() / "output" / "prototipo_reconhecimento.srt"
+)
 ASSETS_DIR = LocalProxy(lambda: user_root() / "assets")
 render_state = LocalProxy(user_render_state)
 
@@ -121,6 +124,9 @@ def snapshot() -> dict[str, Any]:
         data["log"] = render_state["log"][-100:]
     data["video_ready"] = OUTPUT_FILE.is_file() and data["status"] in {"idle", "done"}
     data["video_mtime"] = OUTPUT_FILE.stat().st_mtime if OUTPUT_FILE.is_file() else None
+    data["output_subtitle_ready"] = (
+        data["video_ready"] and OUTPUT_SUBTITLE_FILE.is_file()
+    )
     config = load_project()
     workspace = user_root()
     audio_config = config.get("audio", {})
@@ -237,6 +243,8 @@ def health():
         public_path="/",
         audio_imports=sorted(extension.lstrip(".") for extension in SUPPORTED_AUDIO_EXTENSIONS),
         audio_internal="wav-pcm-s16le-44100-stereo",
+        subtitle_exports=["mp4-mov_text", "srt"],
+        subtitle_language="por",
         video_profiles=[
             {"id": "standard", "available": True},
             {
@@ -406,8 +414,10 @@ def upload_subtitles():
         content = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         return jsonify(error="O SRT precisa estar codificado em UTF-8."), 400
-    if "-->" not in content:
-        return jsonify(error="O arquivo não parece conter legendas SRT válidas."), 400
+    try:
+        duration = parse_srt_duration(content)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
 
     destination = ASSETS_DIR / "legendas.srt"
     destination.write_text(content, encoding="utf-8")
@@ -421,6 +431,7 @@ def upload_subtitles():
         ok=True,
         name=Path(uploaded.filename).name,
         path=destination.relative_to(user_root()).as_posix(),
+        duration=duration,
     )
 
 
@@ -612,12 +623,26 @@ def video():
     )
 
 
+@app.get("/subtitles")
+def rendered_subtitles():
+    if not OUTPUT_FILE.is_file() or not OUTPUT_SUBTITLE_FILE.is_file():
+        return jsonify(error="O SRT final ainda não foi gerado."), 404
+    return send_file(
+        str(OUTPUT_SUBTITLE_FILE),
+        mimetype="application/x-subrip",
+        conditional=True,
+        as_attachment=True,
+        download_name="sister-studio-video.srt",
+    )
+
+
 @app.delete("/video")
 def delete_video():
     with state_lock:
         if render_state["status"] == "running":
             return jsonify(error="Aguarde o término da renderização antes de limpar o vídeo."), 409
         OUTPUT_FILE.unlink(missing_ok=True)
+        OUTPUT_SUBTITLE_FILE.unlink(missing_ok=True)
         render_state.update(
             status="idle",
             message="Pronto para renderizar",

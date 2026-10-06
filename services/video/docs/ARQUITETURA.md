@@ -60,11 +60,13 @@ arquivos.
 6. Encadear os clipes com o filtro `xfade`.
 7. Escolher SRT externo ou gerar um SRT temporário pelos cards.
 8. No perfil aprimorado, aplicar `hqdn3d`, `unsharp` e `minterpolate`.
-9. Queimar as legendas com libass, quando habilitadas.
+9. Queimar as legendas com libass e preservar a mesma linha do tempo como faixa
+   `mov_text`, quando habilitadas.
 10. Reamostrar e mixar áudio; repetir a trilha quando necessário.
 11. Codificar MP4 com AAC e H.264 ou AV1, aplicar `yuv420p` e mover o índice
     MP4 para o início.
-12. Apagar automaticamente os intermediários do diretório temporário.
+12. Copiar o SRT efetivamente usado para junto do MP4 final.
+13. Apagar automaticamente os intermediários do diretório temporário.
 
 O renderizador testa os codificadores com um quadro real. Prefere
 `libx264`; quando ele não existe, usa AV1/SVT. OpenH264 só é aceito se passar
@@ -86,6 +88,9 @@ produzidas, descontando cada sobreposição.
 
 Quando existe narração, a soma ajustada das cenas inclui novamente as
 sobreposições para que o resultado, depois dos descontos, coincida com o áudio.
+Sem narração, um SRT externo passa a definir essa mesma duração. Quando ambos
+existem, o render é rejeitado se o SRT ultrapassar significativamente a
+narração, impedindo a exportação de artefatos de versões diferentes.
 
 ## Arquivos e ciclo de vida
 
@@ -100,6 +105,7 @@ sobreposições para que o resultado, depois dos descontos, coincida com o áudi
 | `assets/legendas.srt` | SRT externo selecionado |
 | `/tmp/video_reconhecimento_*` | intermediários descartáveis |
 | `output/*.mp4` | resultados finais |
+| `output/*.srt` | legenda final sincronizada e interoperável |
 
 `project.json`, mídias carregadas e resultados são estado local e ficam fora do
 Git. Isso evita versionar arquivos potencialmente grandes ou específicos de uma

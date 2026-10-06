@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -217,6 +218,62 @@ def seconds_to_srt(value: float) -> str:
     minutes, remainder = divmod(remainder, 60_000)
     seconds, milliseconds = divmod(remainder, 1000)
     return f"{hours:02d}:{minutes:02d}:{seconds:02d},{milliseconds:03d}"
+
+
+_SRT_TIMING = re.compile(
+    r"^\s*(?P<start>\d{1,3}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*"
+    r"(?P<end>\d{1,3}:\d{2}:\d{2}[,.]\d{3})(?:\s+.*)?$",
+    re.MULTILINE,
+)
+
+
+def _srt_seconds(value: str) -> float:
+    clock, milliseconds = value.replace(".", ",").rsplit(",", 1)
+    hours, minutes, seconds = (int(part) for part in clock.split(":"))
+    if not 0 <= minutes < 60 or not 0 <= seconds < 60:
+        raise ValueError(f"Timestamp SRT inválido: {value}")
+    return hours * 3600 + minutes * 60 + seconds + int(milliseconds) / 1000
+
+
+def parse_srt_duration(content: str) -> float:
+    """Valida a ordem básica do SRT e retorna o fim da última legenda."""
+
+    matches = list(_SRT_TIMING.finditer(content.replace("\r\n", "\n").replace("\r", "\n")))
+    if not matches:
+        raise ValueError("O arquivo não contém uma linha de tempo SRT válida.")
+
+    previous_start = -1.0
+    last_end = 0.0
+    for position, match in enumerate(matches, start=1):
+        start = _srt_seconds(match.group("start"))
+        end = _srt_seconds(match.group("end"))
+        if end < start:
+            raise ValueError(f"Legenda {position}: o fim ocorre antes do início.")
+        if start < previous_start:
+            raise ValueError(f"Legenda {position}: a linha do tempo está fora de ordem.")
+        previous_start = start
+        last_end = max(last_end, end)
+    return last_end
+
+
+def subtitle_duration(path: Path) -> float:
+    return parse_srt_duration(path.read_text(encoding="utf-8-sig"))
+
+
+def timeline_target(
+    narration_duration: float | None, external_subtitle_duration: float | None
+) -> float | None:
+    """Escolhe uma linha do tempo única e rejeita artefatos incompatíveis."""
+
+    if narration_duration is not None and external_subtitle_duration is not None:
+        tolerance = max(1.0, narration_duration * 0.02)
+        if external_subtitle_duration > narration_duration + tolerance:
+            raise ValueError(
+                "A narração dura "
+                f"{narration_duration:.3f}s, mas o SRT termina em "
+                f"{external_subtitle_duration:.3f}s. Use arquivos da mesma versão."
+            )
+    return narration_duration or external_subtitle_duration
 
 
 def escape_subtitle_path(path: Path) -> str:
@@ -419,15 +476,24 @@ def finish_video(
     output_fps: int = 30,
 ) -> None:
     command = ["ffmpeg", "-y", "-i", str(video)]
-    audio_inputs = 0
+    next_input_index = 1
+    narration_index: int | None = None
+    music_index: int | None = None
+    subtitle_input_index: int | None = None
 
     if narration:
+        narration_index = next_input_index
         command.extend(["-i", str(narration)])
-        audio_inputs += 1
+        next_input_index += 1
 
     if music:
+        music_index = next_input_index
         command.extend(["-stream_loop", "-1", "-i", str(music)])
-        audio_inputs += 1
+        next_input_index += 1
+
+    if subtitles:
+        subtitle_input_index = next_input_index
+        command.extend(["-i", str(subtitles)])
 
     filters: list[str] = []
     video_label = "0:v"
@@ -459,8 +525,7 @@ def finish_video(
 
     audio_label: str | None = None
     if narration and music:
-        narration_index = 1
-        music_index = 2
+        assert narration_index is not None and music_index is not None
         filters.extend([
             f"[{narration_index}:a]aresample=async=1:first_pts=0,volume=1.0[voice]",
             f"[{music_index}:a]aresample=async=1:first_pts=0,volume={music_volume:.3f}[music]",
@@ -468,10 +533,12 @@ def finish_video(
         ])
         audio_label = "[aout]"
     elif narration:
-        filters.append("[1:a]aresample=async=1:first_pts=0[aout]")
+        assert narration_index is not None
+        filters.append(f"[{narration_index}:a]aresample=async=1:first_pts=0[aout]")
         audio_label = "[aout]"
     elif music:
-        filters.append(f"[1:a]volume={music_volume:.3f}[aout]")
+        assert music_index is not None
+        filters.append(f"[{music_index}:a]volume={music_volume:.3f}[aout]")
         audio_label = "[aout]"
 
     if filters:
@@ -482,6 +549,22 @@ def finish_video(
         command.extend(["-map", audio_label, "-c:a", "aac", "-b:a", "192k"])
     else:
         command.append("-an")
+
+    if subtitle_input_index is not None:
+        command.extend(
+            [
+                "-map",
+                f"{subtitle_input_index}:0",
+                "-c:s",
+                "mov_text",
+                "-metadata:s:s:0",
+                "language=por",
+                "-metadata:s:s:0",
+                "title=Português (Sister-Studio)",
+                "-disposition:s:0",
+                "0",
+            ]
+        )
 
     command.extend([
         *video_encoder,
@@ -542,8 +625,19 @@ def main() -> int:
     narration = narration_path if narration_path.is_file() and not args.preview else None
     music = music_path if music_path.is_file() and not args.preview else None
 
+    subtitle_config = config.get("subtitles", {})
+    external_subtitle = root / str(subtitle_config.get("file", ""))
+    external_subtitle_duration = None
+    if (
+        subtitle_config.get("enabled", True)
+        and not args.no_subtitles
+        and external_subtitle.is_file()
+    ):
+        external_subtitle_duration = subtitle_duration(external_subtitle)
+
     target_from_audio = media_duration(narration) if narration else None
-    durations = adjusted_durations(scenes, transition_duration, target_from_audio)
+    target_duration = timeline_target(target_from_audio, external_subtitle_duration)
+    durations = adjusted_durations(scenes, transition_duration, target_duration)
     final_duration = sum(durations) - transition_duration * max(0, len(durations) - 1)
 
     if args.output:
@@ -577,7 +671,6 @@ def main() -> int:
         )
 
         subtitle_path: Path | None = None
-        subtitle_config = config.get("subtitles", {})
         if subtitle_config.get("enabled", True) and not args.no_subtitles:
             subtitle_path = subtitle_source(
                 root,
@@ -603,8 +696,15 @@ def main() -> int:
             output_fps=fps,
         )
         shutil.move(completed, final_path)
+        final_subtitle = final_path.with_suffix(".srt")
+        if subtitle_path is not None:
+            shutil.copyfile(subtitle_path, final_subtitle)
+        else:
+            final_subtitle.unlink(missing_ok=True)
 
     print(f"\nVídeo criado: {final_path}")
+    if subtitle_path is not None:
+        print(f"SRT criado: {final_path.with_suffix('.srt')}")
     print(f"Duração final: {final_duration:.2f} segundos")
     if args.preview:
         print("Prévia concluída sem áudio.")
