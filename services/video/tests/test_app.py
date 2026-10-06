@@ -171,6 +171,29 @@ class AppTests(unittest.TestCase):
                 self.assertTrue(output.exists())
         video_app.render_state["status"] = "idle"
 
+    def test_generated_video_streams_and_downloads_as_mp4(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(video_app, "ROOT", root), patch.object(
+                video_app, "USERS_ROOT", root / "users"
+            ):
+                output = video_app.user_root() / "output" / "prototipo_reconhecimento.mp4"
+                output.write_bytes(b"test-mp4")
+
+                stream = self.client.get("/video")
+                download = self.client.get("/video?download=true")
+                try:
+                    self.assertEqual(stream.status_code, 200)
+                    self.assertEqual(stream.mimetype, "video/mp4")
+                    self.assertNotIn("attachment", stream.headers.get("Content-Disposition", ""))
+                    self.assertEqual(download.status_code, 200)
+                    self.assertEqual(download.data, b"test-mp4")
+                    self.assertIn("attachment", download.headers["Content-Disposition"])
+                    self.assertIn("sister-studio-video.mp4", download.headers["Content-Disposition"])
+                finally:
+                    stream.close()
+                    download.close()
+
     def test_selected_video_encoder_is_really_usable(self) -> None:
         label, options = select_video_encoder()
         self.assertTrue(label)

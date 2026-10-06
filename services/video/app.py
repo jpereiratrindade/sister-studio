@@ -602,7 +602,14 @@ def delete_scene(index: int):
 def video():
     if not OUTPUT_FILE.is_file():
         return jsonify(error="O vídeo ainda não foi gerado."), 404
-    return send_file(OUTPUT_FILE, mimetype="video/mp4", conditional=True)
+    download = request.args.get("download", "").lower() in {"1", "true", "yes"}
+    return send_file(
+        str(OUTPUT_FILE),
+        mimetype="video/mp4",
+        conditional=True,
+        as_attachment=download,
+        download_name="sister-studio-video.mp4",
+    )
 
 
 @app.delete("/video")

@@ -139,7 +139,7 @@
     <div>
       <div class="card">
         <div class="preview"><div class="empty" id="empty"><strong>A história começa aqui.</strong>Gere a primeira versão para assistir.</div><video id="video" controls></video></div>
-        <div class="status"><div style="display:flex;align-items:center;gap:11px"><span class="pulse" id="pulse"></span><div class="status-copy"><strong id="statusTitle">Pronto para renderizar</strong><span id="statusTime">Aguardando</span></div></div><div class="status-actions"><button class="clear-video" id="clearVideo" type="button" hidden>Limpar vídeo</button><a class="button secondary" id="download" href="/video" download hidden>Baixar MP4</a></div></div>
+        <div class="status"><div style="display:flex;align-items:center;gap:11px"><span class="pulse" id="pulse"></span><div class="status-copy"><strong id="statusTitle">Pronto para renderizar</strong><span id="statusTime">Aguardando</span></div></div><div class="status-actions"><button class="clear-video" id="clearVideo" type="button" hidden>Limpar vídeo</button><a class="button secondary" id="download" href="/video?download=true" download="sister-studio-video.mp4" hidden>Baixar MP4</a></div></div>
       </div>
       <div class="card scenes" id="scenes">
         <div class="scenes-head"><h2>Cenas <span class="scene-count" id="sceneCount">0</span></h2><div class="scene-actions"><button class="ghost" id="save">Salvar ajustes</button><label class="button add-scene">+ Nova cena<input id="newSceneFile" type="file" accept="image/png,image/jpeg,image/webp"></label></div></div>
@@ -174,6 +174,7 @@
   const esc = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   function toast(message) { const t=$('toast'); t.textContent=message; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
   async function json(url, options={}) { const response=await fetch(url,options); const body=await response.json(); if(!response.ok) throw new Error(body.error||'Algo deu errado.'); return body; }
+  async function downloadVideo(event) { event.preventDefault(); toast('Preparando download…'); try { const response=await fetch('/video?download=true',{cache:'no-store'}); if(!response.ok) { const body=await response.json().catch(()=>({})); throw new Error(body.error||'O MP4 não pôde ser baixado.'); } const objectUrl=URL.createObjectURL(await response.blob()); const link=document.createElement('a'); link.href=objectUrl; link.download='sister-studio-video.mp4'; link.hidden=true; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(objectUrl),30000); toast('Download iniciado.'); } catch(error) { toast(error.message); } }
   async function loadProject() {
     project=await json('/api/project'); $('width').value=project.format.width; $('height').value=project.format.height; $('fps').value=project.format.fps; $('transition').value=project.transition.duration;
     project.subtitles=project.subtitles||{}; $('subtitleFontSize').value=project.subtitles.font_size||32; $('subtitlePosition').value=String(project.subtitles.alignment||2);
@@ -196,6 +197,7 @@
   async function removeScene(index) { if(!confirm(`Remover a cena ${index+1}?`)) return; try { await json('/api/project',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(collect())}); await json('/api/scenes/'+index,{method:'DELETE'}); await loadProject(); toast('Cena removida.'); } catch(e) { toast(e.message); } }
   $('newSceneFile').onchange=()=>addScene($('newSceneFile'));
   $('clearVideo').onclick=clearVideo;
+  $('download').onclick=downloadVideo;
   $('narrationFile').onchange=()=>upload('narration',$('narrationFile')); $('musicFile').onchange=()=>upload('music',$('musicFile'));
   $('narrationRemove').onclick=()=>removeAudio('narration'); $('musicRemove').onclick=()=>removeAudio('music'); $('subtitleFile').onchange=()=>uploadSubtitle($('subtitleFile')); $('subtitleRemove').onclick=removeSubtitle;
   let lastStatus='';
