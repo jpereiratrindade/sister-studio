@@ -52,6 +52,19 @@ async function errorMessage(response){
   try{const data=await response.json();return data.detail||"Não foi possível concluir a operação."}catch{return "Não foi possível concluir a operação."}
 }
 
+async function downloadFile(url,filename){
+  const downloadUrl=new URL(url,location.href);downloadUrl.searchParams.set("download","true");
+  notify("Preparando download…");
+  try{
+    const response=await fetch(downloadUrl,{cache:"no-store"});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const objectUrl=URL.createObjectURL(await response.blob());
+    const link=document.createElement("a");link.href=objectUrl;link.download=filename;link.hidden=true;
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+    notify("Download iniciado.");
+  }catch(error){notify(`Não foi possível baixar o arquivo: ${error.message}`,"error");}
+}
+
 function refreshVoiceSelect(selected){
   const builtin=defaultVoices[language.value];
   voice.innerHTML="";
@@ -93,7 +106,7 @@ async function generateAudio(){
     const response=await fetch("/api/generate",{method:"POST",body:form});
     if(!response.ok)throw new Error(await errorMessage(response));
     const data=await response.json();
-    $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_url;$("#downloadSrt").href=data.subtitle_url;
+    $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_download_url;$("#downloadAudio").dataset.url=data.audio_download_url;$("#downloadSrt").href=data.subtitle_url;$("#downloadSrt").dataset.url=data.subtitle_url;
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
     $("#resultMeta").textContent=`${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
@@ -166,7 +179,7 @@ function fileRow(item,kind){
   meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}`;
   copy.append(title,meta);const actions=document.createElement("div");
   if(kind==="generated"){
-    [["WAV",item.audio_url],["SRT",item.subtitle_url]].forEach(([label,url])=>{const link=document.createElement("a");link.href=url;link.download="";link.textContent=label;actions.append(link)});
+    [["WAV",item.audio_download_url||item.audio_url,"wav"],["SRT",item.subtitle_url,"srt"]].forEach(([label,url,extension])=>{const link=document.createElement("a");link.href=url;link.download=`sister-studio-voz-${item.id}.${extension}`;link.textContent=label;link.onclick=event=>{event.preventDefault();downloadFile(url,link.download)};actions.append(link)});
   }
   const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
   row.append(copy,actions);return row;
@@ -191,6 +204,8 @@ $("#suppressVoice").addEventListener("click",()=>{
   if(voice.value.startsWith("profile:"))deleteFile("uploaded",voice.value.slice("profile:".length));
 });
 $("#generate").addEventListener("click",generateAudio);
+$("#downloadAudio").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-voz.wav")});
+$("#downloadSrt").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-legenda.srt")});
 $("#temperature").addEventListener("input",updateTemperatureLabel);
 $("#startRecording").addEventListener("click",startRecording);
 $("#copySample").addEventListener("click",copySampleText);

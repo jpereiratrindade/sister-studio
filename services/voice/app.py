@@ -401,6 +401,7 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "duration": item["duration_seconds"],
             "created_at": item["created_at"],
             "audio_url": f"/outputs/{item['generation_id']}.wav",
+            "audio_download_url": f"/outputs/{item['generation_id']}.wav?download=true",
             "subtitle_url": f"/outputs/{item['generation_id']}.srt",
         }
         for item in authdb.generations_for(actor["user_id"])
@@ -527,6 +528,7 @@ def gerar_audio(
     return {
         "id": arquivo_id,
         "audio_url": f"/outputs/{arquivo_id}.wav",
+        "audio_download_url": f"/outputs/{arquivo_id}.wav?download=true",
         "subtitle_url": f"/outputs/{arquivo_id}.srt",
         "duration": duracao,
         "paragraphs": quantidade_paragrafos,
@@ -594,7 +596,12 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
 
 
 @app.get("/outputs/{arquivo_id}.{extensao}")
-def baixar_saida(arquivo_id: str, extensao: str, actor: dict = Depends(current_user)):
+def baixar_saida(
+    arquivo_id: str,
+    extensao: str,
+    download: bool = False,
+    actor: dict = Depends(current_user),
+):
     if extensao not in {"wav", "srt"}:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     arquivo_id = validar_id(arquivo_id)
@@ -610,7 +617,7 @@ def baixar_saida(arquivo_id: str, extensao: str, actor: dict = Depends(current_u
         arquivo,
         media_type=media_type,
         filename=nome,
-        content_disposition_type="inline" if extensao == "wav" else "attachment",
+        content_disposition_type="attachment" if download or extensao == "srt" else "inline",
     )
 
 
