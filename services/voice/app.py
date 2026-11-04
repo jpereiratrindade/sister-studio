@@ -222,6 +222,14 @@ def chatterbox_disponivel() -> bool:
     )
 
 
+def extrair_json_saida(texto: str) -> dict:
+    linhas = [linha.strip() for linha in texto.strip().splitlines() if linha.strip()]
+    for linha in reversed(linhas):
+        if linha.startswith("{") and linha.endswith("}"):
+            return json.loads(linha)
+    return json.loads(texto)
+
+
 def qwen_disponivel() -> bool:
     return ROCM_RUNNER.is_file() and QWEN_ADAPTER.is_file() and Path("/dev/kfd").exists()
 
@@ -238,7 +246,7 @@ def executar_qwen(
             str(ROCM_RUNNER), "python", str(QWEN_ADAPTER),
             "--request-json", str(manifest), "--device", "cuda",
         ], check=True, capture_output=True, text=True)
-        json.loads(result.stdout)
+        extrair_json_saida(result.stdout)
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or "Falha no Qwen3-TTS.").strip()
         raise HTTPException(status_code=500, detail=detail[-1200:]) from exc
@@ -273,7 +281,7 @@ def executar_chatterbox(
         result = subprocess.run(
             command, check=True, capture_output=True, text=True, env=environment
         )
-        json.loads(result.stdout)
+        extrair_json_saida(result.stdout)
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or "Falha no Chatterbox PT-BR.").strip()
         raise HTTPException(status_code=500, detail=detail[-1200:]) from exc
@@ -553,6 +561,7 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "audio_url": f"/outputs/{item['generation_id']}.wav",
             "audio_download_url": f"/outputs/{item['generation_id']}.wav?download=true",
             "subtitle_url": f"/outputs/{item['generation_id']}.srt",
+            "can_compare": str(item.get("voice_reference") or "").startswith("profile:"),
         }
         for item in authdb.generations_for(actor["user_id"])
     ]
@@ -564,6 +573,9 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "source_name": item["source_filename"],
             "language": item["language"],
             "created_at": item["created_at"],
+            "reference_audio_url": f"/api/voices/{item['profile_id']}/reference"
+            if item.get("reference_path") and Path(item["reference_path"]).is_file()
+            else None,
         }
         for item in vozes_com_rotulo(actor["user_id"])
     ]
@@ -730,6 +742,7 @@ def gerar_audio(
         "paragraph_pause_ms": paragraph_pause_ms if quantidade_paragrafos > 1 else 0,
         "directed_pauses": sum(1 for _, pausa in segmentos[:-1] if pausa > 0),
         "engine": engine,
+        "can_compare": voice_reference.startswith("profile:") and reference_path is not None and reference_path.is_file(),
     }
 
 
@@ -826,6 +839,88 @@ def baixar_saida(
         filename=nome,
         content_disposition_type="attachment" if download or extensao == "srt" else "inline",
     )
+
+
+@app.get("/api/voices/{profile_id}/reference")
+def baixar_referencia_voz(
+    profile_id: str,
+    download: bool = False,
+    actor: dict = Depends(current_user),
+):
+    profile_uuid = validar_id(profile_id)
+    perfil = authdb.voice_for(actor["user_id"], profile_uuid)
+    if not perfil or not perfil.get("reference_path"):
+        raise HTTPException(status_code=404, detail="Referência de áudio não encontrada.")
+    caminho = Path(perfil["reference_path"])
+    if not caminho.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo de referência não disponível.")
+    return FileResponse(
+        caminho,
+        media_type="audio/wav",
+        filename=f"referencia-{profile_id}.wav",
+        content_disposition_type="attachment" if download else "inline",
+    )
+
+
+@app.get("/api/generations/{generation_id}/comparison")
+def comparar_geracao(
+    generation_id: str,
+    actor: dict = Depends(current_user),
+):
+    gen_uuid = validar_id(generation_id)
+    registro = authdb.generation_for(actor["user_id"], gen_uuid)
+    if not registro:
+        raise HTTPException(status_code=404, detail="Locução não encontrada.")
+
+    voice_ref = str(registro.get("voice_reference") or "")
+    if not voice_ref.startswith("profile:"):
+        return {
+            "available": False,
+            "message": "A comparação biométrica está disponível apenas para locuções com perfil clonado.",
+        }
+
+    profile_id = voice_ref.removeprefix("profile:")
+    perfil = authdb.voice_for(actor["user_id"], validar_id(profile_id))
+    if not perfil or not perfil.get("reference_path"):
+        return {
+            "available": False,
+            "message": "O perfil associado não possui arquivo de referência WAV preservado.",
+        }
+
+    reference_path = Path(perfil["reference_path"])
+    audio_path = Path(registro["audio_path"])
+    if not reference_path.is_file() or not audio_path.is_file():
+        raise HTTPException(status_code=404, detail="Arquivos de áudio para comparação indisponíveis.")
+
+    comparer_script = WORKSPACE / "scripts/compare_voice_profiles.sh"
+    if not comparer_script.is_file():
+        raise HTTPException(status_code=503, detail="Script comparador indisponível.")
+
+    try:
+        resultado = subprocess.run(
+            [str(comparer_script), "--reference", str(reference_path), "--candidates", str(audio_path), "--json"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        )
+        report = json.loads(resultado.stdout)
+        comp = report["comparisons"][0]
+        return {
+            "available": True,
+            "reference_audio_url": f"/api/voices/{profile_id}/reference",
+            "cloned_audio_url": f"/outputs/{generation_id}.wav",
+            "voice_name": perfil["name"],
+            "engine": registro.get("engine", "pocket-tts"),
+            "metrics": comp["metrics"],
+            "verdict": comp["verdict"],
+            "reference": report["reference"],
+            "candidate": comp["candidate_profile"],
+        }
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(status_code=504, detail="Tempo esgotado na análise comparativa de áudio.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falha na análise comparativa: {exc}") from exc
 
 
 # Compatibilidade com clientes da primeira versão.

@@ -14,6 +14,12 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
   Qwen3-TTS 1.7B Base para avaliação na Radeon RX 7900 XTX;
 - Qwen3-TTS 1.7B Base no seletor da interface e transcrição de referência
   persistida nos novos perfis para clonagem com contexto completo;
+- comparador biométrico e acústico automatizado (`scripts/compare_voice_profiles.sh`)
+  com extração de similaridade de locutor, pitch ($F_0$) e taxa de pausas;
+- painel interativo de aferição biométrica embarcado na interface web, com
+  reprodução A/B da amostra original e telemetria paramétrica objetiva;
+- roteiro estruturado de leitura em 3 blocos fonéticos com pausas de respiração
+  visíveis e preenchimento assistido na interface;
 - preservação privada da referência WAV canônica para permitir perfis derivados
   por motor sem novo envio da voz;
 - métricas de volume, saturação, silêncio e duração para amostras vocais.
@@ -26,6 +32,9 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
 ### Corrigido
 
+- extração resiliente de payload JSON na saída de motores de voz (Qwen e Chatterbox),
+  evitando erros falsos de indisponibilidade (HTTP 503) por mensagens de advertência
+  de bibliotecas upstream no stdout;
 - Chatterbox agora pode ser selecionado antes da criação do perfil e orienta o
   usuário a gravar uma referência PT-BR compatível, sem parecer indisponível.
 - locuções segmentadas do Chatterbox reutilizam uma única carga do modelo por

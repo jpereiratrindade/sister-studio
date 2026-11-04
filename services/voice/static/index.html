@@ -100,7 +100,69 @@
       <section class="result-panel" id="resultPanel" hidden aria-live="polite">
         <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO PRONTO</span><h2>Sua locução foi gerada</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
         <audio id="audioPlayer" controls></audio>
-        <div class="download-actions"><a id="downloadAudio" class="download-button" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Baixar WAV</a><a id="downloadSrt" class="download-button secondary" download><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg>Baixar SRT</a></div>
+        <div class="download-actions">
+          <button id="compareBtn" class="download-button outline" type="button" hidden><svg viewBox="0 0 24 24"><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Comparar com original</button>
+          <a id="downloadAudio" class="download-button" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Baixar WAV</a>
+          <a id="downloadSrt" class="download-button secondary" download><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg>Baixar SRT</a>
+        </div>
+      </section>
+
+      <section class="comparison-section" id="comparisonSection" hidden aria-live="polite">
+        <div class="comparison-header">
+          <div>
+            <span class="eyebrow">AFERIÇÃO PARAMÉTRICA REPRODUTÍVEL</span>
+            <h2>Comparação com a voz original</h2>
+            <p id="comparisonSubtitle">Análise matemática e biométrica comparando a locução gerada com a sua referência gravada.</p>
+          </div>
+          <button id="closeComparison" class="quiet-button" type="button">Fechar ×</button>
+        </div>
+
+        <div class="comparison-players">
+          <div class="audio-compare-box">
+            <span class="tag neutral">REFERÊNCIA ORIGINAL</span>
+            <strong id="refVoiceTitle">Minha voz gravada</strong>
+            <audio id="refPlayer" controls></audio>
+            <div class="audio-meta-row" id="refMetaText">Pitch médio: -- Hz · -- s</div>
+          </div>
+          <div class="audio-compare-box">
+            <span class="tag">LOCUÇÃO GERADA</span>
+            <strong id="candVoiceTitle">Locução sintetizada</strong>
+            <audio id="candPlayer" controls></audio>
+            <div class="audio-meta-row" id="candMetaText">Pitch médio: -- Hz · -- s</div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card hero-card">
+            <div class="metric-head">
+              <span class="metric-tag">SIMILARIDADE BIOMÉTRICA</span>
+              <strong id="similarityValue">--%</strong>
+            </div>
+            <div class="metric-meter"><div id="similarityMeterFill" style="width: 0%"></div></div>
+            <div class="metric-verdict-row">
+              <span id="similarityBadge" class="verdict-badge">Calculando...</span>
+              <small>Extraído via embeddings neurais de locutor (VoiceEncoder).</small>
+            </div>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">PITCH MÉDIO (F0)</span>
+              <strong id="pitchValue">-- Hz</strong>
+            </div>
+            <div class="metric-sub" id="pitchDiffText">Desvio: -- Hz</div>
+            <p id="pitchExplainText">Tessitura e afinação vocal correspondente à laringe natural.</p>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-head">
+              <span class="metric-tag">PAUSAS E DINÂMICA</span>
+              <strong id="pauseValue">--%</strong>
+            </div>
+            <div class="metric-sub" id="pauseDiffText">Desvio: --%</div>
+            <p id="pauseExplainText">Proporção de pausas e ritmo entre frases e parágrafos.</p>
+          </div>
+        </div>
       </section>
 
       <section class="voice-lab" id="voiceLab">
@@ -110,9 +172,15 @@
             <span class="lab-icon"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
             <div><span class="tag">RECOMENDADO</span><h3>Gravar minha voz</h3><p>Faça uma leitura clara, sem música ou ruído ao fundo, entre 20 e 30 segundos.</p></div>
             <div class="sample-script">
-              <div><span>ROTEIRO SUGERIDO · 25–30 SEGUNDOS</span><button id="copySample" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>Copiar</button></div>
-              <blockquote id="sampleText">Hoje eu quero registrar minha voz de forma clara e natural. Pela manhã, o céu estava azul e uma brisa suave atravessava as árvores do jardim. Caminhei devagar e observei cada detalhe. Gosto de explicar ideias com calma, fazer perguntas e contar histórias que aproximam as pessoas. Agora são oito horas e vinte e cinco minutos. Tenho três livros, duas canetas e um projeto importante para concluir.</blockquote>
-              <p>Leia no seu ritmo habitual, sem interpretar ou forçar a voz.</p>
+              <div><span>ROTEIRO ESTRUTURADO · 25–30 SEGUNDOS</span><button id="copySample" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>Copiar</button></div>
+              <blockquote id="sampleText">
+                <p>O manejo do campo nativo exige decisões diárias baseadas na observação atenta do ambiente. Não trabalhamos com uma pastagem uniforme; existem muitas espécies convivendo no mesmo espaço.</p>
+                <div class="script-pause-marker"><span>⏸ Pausa de 1 s · respirar</span></div>
+                <p>Algumas plantas crescem rápido na primavera, enquanto outras resistem melhor à estiagem. Como o produtor pode reconhecer esses sinais antes que o solo se degrade? Caminhando com calma, observando a vegetação e ajustando a lotação dos animais.</p>
+                <div class="script-pause-marker"><span>⏸ Pausa de 1 s · respirar</span></div>
+                <p>Às oito horas e vinte e cinco minutos, registramos chuva recente e três áreas em recuperação. Manejar bem o campo não é controlar a natureza, mas trabalhar em harmonia com ela.</p>
+              </blockquote>
+              <p>Faça uma breve pausa de 1 segundo para respirar entre os parágrafos. Leia no seu ritmo natural de conversa.</p>
             </div>
             <div class="microphone-readiness" id="microphoneReadiness"><i></i><span>Verificando acesso seguro ao microfone...</span></div>
             <div class="recorder-state"><i id="recordingDot"></i><strong id="recordingTime">00:00</strong><span id="recordingLabel">Pronto para gravar</span></div>
@@ -126,8 +194,11 @@
             <div><span class="tag neutral">ARQUIVO LOCAL</span><h3>Enviar amostra de áudio</h3><p>Use WAV, MP3, WEBM, OGG, FLAC ou M4A. Limite de 50 MB.</p></div>
             <label class="drop-zone" for="voiceFile"><svg viewBox="0 0 24 24"><path d="M12 16V6m-4 4 4-4 4 4M5 20h14"/></svg><strong id="fileLabel">Escolher arquivo de voz</strong><span>ou arraste o arquivo para cá</span></label>
             <input id="voiceFile" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,audio/*" hidden>
-            <label for="referenceText">Transcrição exata · necessária para Qwen</label>
-            <textarea id="referenceText" class="reference-transcript" maxlength="2000" rows="4" placeholder="Digite exatamente o que é falado na amostra."></textarea>
+            <div class="transcript-header">
+              <label for="referenceText">Transcrição exata · necessária para Qwen</label>
+              <button id="pasteSample" class="chip-button" type="button">Usar roteiro sugerido</button>
+            </div>
+            <textarea id="referenceText" class="reference-transcript" maxlength="2000" rows="4" placeholder="Digite exatamente o que é falado na amostra, respeitando parágrafos e pausas."></textarea>
             <button id="useFile" class="link-button" type="button" disabled>Criar perfil com este arquivo →</button>
           </article>
         </div>

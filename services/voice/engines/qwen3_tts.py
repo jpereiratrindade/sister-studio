@@ -52,9 +52,10 @@ def main() -> int:
     if not args.reference.is_file():
         parser().error("arquivo de referência não encontrado")
 
-    import soundfile as sf
-    import torch
-    from qwen_tts import Qwen3TTSModel
+    with contextlib.redirect_stdout(sys.stderr):
+        import soundfile as sf
+        import torch
+        from qwen_tts import Qwen3TTSModel
 
     if args.device == "cuda" and not torch.cuda.is_available():
         raise SystemExit("GPU ROCm/CUDA indisponível")

@@ -10,7 +10,14 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import baixar_saida, current_user, listar_vozes, normalizar_amostra_voz
+from app import (
+    baixar_referencia_voz,
+    baixar_saida,
+    comparar_geracao,
+    current_user,
+    listar_vozes,
+    normalizar_amostra_voz,
+)
 
 
 def request_with_headers(headers: dict[str, str]) -> Request:
@@ -80,6 +87,42 @@ class LocalAuthenticationTests(unittest.TestCase):
             response.headers["content-disposition"],
             'attachment; filename="audio-pocket-tts.wav"',
         )
+
+    @patch("app.authdb.voice_for")
+    def test_reference_audio_serves_wav_file(self, voice_for):
+        profile_id = "00000000-0000-4000-8000-000000000009"
+        with tempfile.TemporaryDirectory() as directory:
+            ref = Path(directory) / "reference.wav"
+            ref.write_bytes(b"RIFF-ref")
+            voice_for.return_value = {
+                "profile_id": profile_id,
+                "reference_path": str(ref),
+            }
+
+            response = baixar_referencia_voz(
+                profile_id,
+                False,
+                {"user_id": "00000000-0000-4000-8000-000000000001"},
+            )
+
+        self.assertEqual(response.media_type, "audio/wav")
+
+    @patch("app.authdb.generation_for")
+    def test_comparison_endpoint_returns_unavailable_for_builtin_voices(self, generation_for):
+        generation_id = "00000000-0000-4000-8000-000000000008"
+        generation_for.return_value = {
+            "generation_id": generation_id,
+            "voice_reference": "rafael",
+            "audio_path": "/tmp/dummy.wav",
+        }
+
+        result = comparar_geracao(
+            generation_id,
+            {"user_id": "00000000-0000-4000-8000-000000000001"},
+        )
+
+        self.assertFalse(result["available"])
+        self.assertIn("perfil clonado", result["message"])
 
 
 class VoiceSampleQualityTests(unittest.TestCase):

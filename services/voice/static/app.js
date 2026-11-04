@@ -32,8 +32,13 @@ function insertPause(milliseconds){
   notify(`Pausa de ${(milliseconds/1000).toLocaleString("pt-BR")} s inserida no roteiro.`);
 }
 
+function getSampleScriptText(){
+  const paragraphs=Array.from(document.querySelectorAll("#sampleText p")).map(p=>p.textContent.trim());
+  return paragraphs.filter(Boolean).join("\n\n");
+}
+
 async function copySampleText(){
-  const sample=$("#sampleText").textContent.trim();
+  const sample=getSampleScriptText();
   try{await navigator.clipboard.writeText(sample);notify("Roteiro de leitura copiado.");}
   catch{const range=document.createRange();range.selectNodeContents($("#sampleText"));const selection=getSelection();selection.removeAllRanges();selection.addRange(range);notify("Roteiro selecionado. Use Ctrl+C para copiar.");}
 }
@@ -132,6 +137,12 @@ async function generateAudio(){
     if(!response.ok)throw new Error(await errorMessage(response));
     const data=await response.json();
     $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_download_url;$("#downloadAudio").dataset.url=data.audio_download_url;$("#downloadSrt").href=data.subtitle_url;$("#downloadSrt").dataset.url=data.subtitle_url;
+    if(data.can_compare){
+      $("#compareBtn").hidden=false;
+      $("#compareBtn").onclick=()=>showComparison(data.id);
+    }else{
+      $("#compareBtn").hidden=true;
+    }
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
     const engineName=data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
     $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
@@ -206,7 +217,12 @@ function fileRow(item,kind){
   meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}`;
   copy.append(title,meta);const actions=document.createElement("div");
   if(kind==="generated"){
+    if(item.can_compare){
+      const compBtn=document.createElement("button");compBtn.type="button";compBtn.style.color="var(--teal)";compBtn.style.background="#eff9f8";compBtn.style.borderColor="#cce8e6";compBtn.textContent="Comparar";compBtn.onclick=()=>showComparison(item.id);actions.append(compBtn);
+    }
     [["WAV",item.audio_download_url||item.audio_url,"wav"],["SRT",item.subtitle_url,"srt"]].forEach(([label,url,extension])=>{const link=document.createElement("a");link.href=url;link.download=`sister-studio-voz-${item.id}.${extension}`;link.textContent=label;link.onclick=event=>{event.preventDefault();downloadFile(url,link.download)};actions.append(link)});
+  } else if(kind==="uploaded"&&item.reference_audio_url){
+    const refLink=document.createElement("a");refLink.href=item.reference_audio_url;refLink.textContent="Ouvir WAV";refLink.onclick=event=>{event.preventDefault();$("#audioPlayer").src=item.reference_audio_url;$("#resultMeta").textContent=`${item.name} · Amostra WAV original`;$("#resultPanel").hidden=false;$("#compareBtn").hidden=true;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});$("#audioPlayer").play().catch(()=>{});};actions.append(refLink);
   }
   const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
   row.append(copy,actions);return row;
@@ -222,6 +238,42 @@ async function loadFiles(){
   }catch(error){generated.textContent=uploaded.textContent="Não foi possível carregar os arquivos.";}
 }
 
+async function showComparison(generationId){
+  setLoading(true);
+  try{
+    const res=await fetch(`/api/generations/${generationId}/comparison`);
+    if(!res.ok)throw new Error(await errorMessage(res));
+    const comp=await res.json();
+    if(!comp.available){notify(comp.message,"error");return;}
+    $("#refPlayer").src=comp.reference_audio_url;
+    $("#candPlayer").src=comp.cloned_audio_url;
+    $("#refVoiceTitle").textContent=`${comp.voice_name} · Amostra original`;
+    $("#candVoiceTitle").textContent=`Locução gerada · ${comp.engine}`;
+    $("#refMetaText").textContent=`Pitch médio: ${comp.reference.pitch.mean_hz} Hz · ${comp.reference.temporal.duration_seconds} s (${comp.reference.temporal.pause_ratio_percent}% silêncio)`;
+    $("#candMetaText").textContent=`Pitch médio: ${comp.candidate.pitch.mean_hz} Hz · ${comp.candidate.temporal.duration_seconds} s (${comp.candidate.temporal.pause_ratio_percent}% silêncio)`;
+
+    const sim=comp.metrics.speaker_similarity_percent;
+    $("#similarityValue").textContent=`${sim.toLocaleString("pt-BR")}%`;
+    $("#similarityMeterFill").style.width=`${Math.min(100, Math.max(0, sim))}%`;
+
+    const badge=$("#similarityBadge");
+    badge.textContent=comp.verdict.identity;
+    badge.className="verdict-badge"+(sim>=85?"":sim>=75?" warn":" danger");
+
+    const f0Diff=comp.metrics.f0_diff_mean_hz;
+    $("#pitchValue").textContent=`${comp.candidate.pitch.mean_hz} Hz`;
+    $("#pitchDiffText").textContent=`Desvio: ${f0Diff>0?"+":""}${f0Diff.toLocaleString("pt-BR")} Hz (${comp.verdict.pitch})`;
+
+    const pauseDiff=comp.metrics.pause_ratio_diff_percent;
+    $("#pauseValue").textContent=`${comp.candidate.temporal.pause_ratio_percent}%`;
+    $("#pauseDiffText").textContent=`Desvio de ${pauseDiff>0?"+":""}${pauseDiff.toLocaleString("pt-BR")}% em relação à referência`;
+
+    $("#comparisonSection").hidden=false;
+    $("#comparisonSection").scrollIntoView({behavior:"smooth",block:"start"});
+    notify("Análise comparativa carregada.");
+  }catch(err){notify(err.message,"error");}finally{setLoading(false);}
+}
+
 text.addEventListener("input",updateTextStats);
 document.querySelectorAll("[data-pause]").forEach(button=>button.addEventListener("click",()=>insertPause(Number(button.dataset.pause))));
 $("#clearText").addEventListener("click",()=>{text.value="";updateTextStats();text.focus()});
@@ -234,11 +286,13 @@ $("#suppressVoice").addEventListener("click",()=>{
 $("#generate").addEventListener("click",generateAudio);
 $("#downloadAudio").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-voz.wav")});
 $("#downloadSrt").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-legenda.srt")});
+$("#closeComparison")?.addEventListener("click",()=>{$("#comparisonSection").hidden=true;});
 $("#temperature").addEventListener("input",updateTemperatureLabel);
 $("#startRecording").addEventListener("click",startRecording);
 $("#copySample").addEventListener("click",copySampleText);
 $("#stopRecording").addEventListener("click",stopRecording);
-$("#useRecording").addEventListener("click",()=>{const extension=recordedBlob.type.includes("ogg")?"ogg":"webm";createVoice(new File([recordedBlob],`minha-voz.${extension}`,{type:recordedBlob.type}),$("#sampleText").textContent.trim())});
+$("#useRecording").addEventListener("click",()=>{const extension=recordedBlob.type.includes("ogg")?"ogg":"webm";createVoice(new File([recordedBlob],`minha-voz.${extension}`,{type:recordedBlob.type}),getSampleScriptText())});
+$("#pasteSample")?.addEventListener("click",()=>{$("#referenceText").value=getSampleScriptText();notify("Roteiro sugerido inserido na transcrição.");});
 $("#voiceFile").addEventListener("change",event=>{const file=event.target.files[0];$("#fileLabel").textContent=file?file.name:"Escolher arquivo de voz";$("#useFile").disabled=!file;});
 $("#useFile").addEventListener("click",()=>{const file=$("#voiceFile").files[0];if(file)createVoice(file,$("#referenceText").value)});
 const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging")}));
