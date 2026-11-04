@@ -29,6 +29,7 @@ rollback() {
   echo "Falha ao iniciar o Sister-Studio; encerrando os módulos iniciados." >&2
   "$ROOT_DIR/apps/audio/scripts/stop.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/services/voice/scripts/stop.sh" >/dev/null 2>&1 || true
+  "$ROOT_DIR/scripts/stop_voice_worker.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/services/video/scripts/stop.sh" >/dev/null 2>&1 || true
   exit "$result"
 }
@@ -39,6 +40,7 @@ trap rollback ERR INT TERM
 "$ROOT_DIR/services/voice/scripts/bootstrap.sh"
 "$ROOT_DIR/services/video/scripts/bootstrap.sh"
 "$ROOT_DIR/scripts/run_quality.sh"
+"$ROOT_DIR/scripts/run_voice_worker.sh" >/dev/null 2>&1 || true
 "$ROOT_DIR/services/voice/scripts/serve.sh"
 "$ROOT_DIR/services/video/scripts/serve.sh"
 "$ROOT_DIR/apps/audio/scripts/serve.sh"

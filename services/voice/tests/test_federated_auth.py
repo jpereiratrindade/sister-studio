@@ -15,6 +15,7 @@ from app import (
     baixar_saida,
     comparar_geracao,
     current_user,
+    executar_via_worker,
     exportar_voz,
     gerar_audio,
     listar_vozes,
@@ -257,6 +258,44 @@ class VoiceDecouplingTests(unittest.TestCase):
             )
         self.assertEqual(ctx.exception.status_code, 400)
         self.assertIn("CFG", ctx.exception.detail)
+
+    def test_worker_fallback_when_socket_missing(self):
+        result = executar_via_worker(
+            engine="qwen3-tts-1.7b-base",
+            items=[("Olá", Path("/tmp/out.wav"))],
+            reference=Path("/tmp/ref.wav"),
+        )
+        self.assertIsNone(result)
+
+    @patch("app.WORKSPACE")
+    @patch("httpx.Client")
+    def test_worker_dispatches_when_socket_available(self, mock_client_cls, mock_workspace):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sock = Path(tmpdir) / "var/run/voice_worker.sock"
+            sock.parent.mkdir(parents=True, exist_ok=True)
+            # Create a real socket to satisfy is_socket()
+            import socket
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.bind(str(sock))
+            mock_workspace.__truediv__.return_value = sock
+
+            mock_client = mock_client_cls.return_value.__enter__.return_value
+            mock_resp = unittest.mock.MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {"cached_model": True, "realtime_factor": 0.2}
+            mock_client.post.return_value = mock_resp
+
+            ref = Path(tmpdir) / "ref.wav"
+            ref.touch()
+            res = executar_via_worker(
+                engine="qwen3-tts-1.7b-base",
+                items=[("Olá", Path(tmpdir) / "out.wav")],
+                reference=ref,
+            )
+
+            s.close()
+            self.assertIsNotNone(res)
+            self.assertTrue(res["cached_model"])
 
 
 if __name__ == "__main__":

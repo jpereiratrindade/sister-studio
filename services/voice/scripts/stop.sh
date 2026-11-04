@@ -21,3 +21,4 @@ if [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null; then
   done
 fi
 rm -f "$PID_FILE"
+

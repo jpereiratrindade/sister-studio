@@ -6,6 +6,7 @@ export PORT="${PORT:-18043}" VOICE_INTERNAL_HTTP="${VOICE_INTERNAL_HTTP:-false}"
 export SISTER_AUDIO_PORT="${SISTER_AUDIO_PORT:-18013}"
 export SISTER_VIDEO_PORT="${SISTER_VIDEO_PORT:-18014}"
 "$ROOT_DIR/scripts/stop_gateway.sh"
+"$ROOT_DIR/scripts/stop_voice_worker.sh" >/dev/null 2>&1 || true
 "$ROOT_DIR/apps/audio/scripts/stop.sh"
 "$ROOT_DIR/services/voice/scripts/stop.sh"
 "$ROOT_DIR/services/video/scripts/stop.sh"

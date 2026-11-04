@@ -231,6 +231,41 @@ def extrair_json_saida(texto: str) -> dict:
     return json.loads(texto)
 
 
+def executar_via_worker(
+    engine: str,
+    items: list[tuple[str, Path]],
+    reference: Path,
+    reference_text: str = "",
+    temperature: float = 0.7,
+    exaggeration: float = 0.5,
+    cfg_weight: float = 0.5,
+) -> dict | None:
+    socket_path = WORKSPACE / "var/run/voice_worker.sock"
+    if not socket_path.is_socket():
+        return None
+    try:
+        import httpx
+        transport = httpx.HTTPTransport(uds=str(socket_path))
+        with httpx.Client(transport=transport, timeout=180.0) as client:
+            payload = {
+                "engine": engine,
+                "reference": str(reference.resolve()),
+                "reference_text": reference_text,
+                "temperature": temperature,
+                "exaggeration": exaggeration,
+                "cfg_weight": cfg_weight,
+                "items": [{"text": text, "output": str(output.resolve())} for text, output in items],
+            }
+            res = client.post("http://worker/synthesize", json=payload)
+            if res.status_code == 200:
+                return res.json()
+            logging.getLogger("uvicorn.error").warning("Worker retornou status %s: %s", res.status_code, res.text)
+            return None
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").warning("Worker indisponível via UDS (%s); acionando fallback CLI.", exc)
+        return None
+
+
 def qwen_disponivel() -> bool:
     return ROCM_RUNNER.is_file() and QWEN_ADAPTER.is_file() and Path("/dev/kfd").exists()
 
@@ -238,6 +273,15 @@ def qwen_disponivel() -> bool:
 def executar_qwen(
     items: list[tuple[str, Path]], reference: Path, reference_text: str, manifest: Path
 ) -> None:
+    res = executar_via_worker(
+        engine="qwen3-tts-1.7b-base",
+        items=items,
+        reference=reference,
+        reference_text=reference_text,
+    )
+    if res is not None:
+        return
+
     manifest.write_text(json.dumps({
         "reference": str(reference), "reference_text": reference_text,
         "items": [{"text": text, "output": str(output)} for text, output in items],
@@ -265,6 +309,17 @@ def executar_chatterbox(
     exaggeration: float = 0.5,
     cfg_weight: float = 0.5,
 ) -> None:
+    res = executar_via_worker(
+        engine="chatterbox-v3-pt-br",
+        items=items,
+        reference=reference,
+        temperature=temperature,
+        exaggeration=exaggeration,
+        cfg_weight=cfg_weight,
+    )
+    if res is not None:
+        return
+
     if not chatterbox_disponivel():
         raise HTTPException(
             status_code=503,
@@ -495,9 +550,11 @@ def create_managed_user(payload: UserPayload, actor: dict = Depends(admin_user))
 @app.get("/api/status")
 def status(actor: dict = Depends(current_user)):
     counts = authdb.user_counts(actor["user_id"])
+    worker_sock = WORKSPACE / "var/run/voice_worker.sock"
     return {
         "status": "online",
         "engine": "Pocket TTS 2",
+        "worker_online": worker_sock.is_socket(),
         "voices": counts["voices"],
         "outputs": counts["outputs"],
     }
