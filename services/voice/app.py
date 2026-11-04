@@ -42,6 +42,8 @@ MAX_TEXT_LENGTH = 10_000
 MAX_VOICE_SIZE = 50 * 1024 * 1024
 MAX_VOICE_DURATION = 60.0
 MIN_VOICE_DURATION = 2.0
+RECOMMENDED_VOICE_DURATION_MIN = 5.0
+RECOMMENDED_VOICE_DURATION_MAX = 30.0
 VOICE_SAMPLE_RATE = 24_000
 SUPPORTED_VOICE_EXTENSIONS = {".wav", ".mp3", ".webm", ".ogg", ".oga", ".flac", ".m4a"}
 PAUSE_MARKER = re.compile(r"\[\[pausa:(\d{1,4})\]\]", re.IGNORECASE)
@@ -203,7 +205,7 @@ def executar_pocket_tts(argumentos: list[str]) -> None:
 
 
 def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
-    """Valida o conteúdo e produz o WAV canônico aceito pelo Pocket TTS."""
+    """Valida o conteúdo e produz referência WAV neutra para motores locais."""
     try:
         probe = subprocess.run(
             [
@@ -246,11 +248,39 @@ def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
             raise ValueError("A amostra precisa ter pelo menos 2 segundos.")
         if duration > MAX_VOICE_DURATION:
             raise ValueError("A amostra deve ter no máximo 60 segundos.")
+        audio, _ = sf.read(str(destination), dtype="float32", always_2d=False)
+        if audio.ndim > 1:
+            audio = audio[:, 0]
+        absolute = np.abs(audio)
+        peak = float(np.max(absolute)) if len(absolute) else 0.0
+        rms = float(np.sqrt(np.mean(np.square(audio)))) if len(audio) else 0.0
+        if rms < 1e-5:
+            raise ValueError("A amostra não contém voz audível.")
+        peak_dbfs = 20 * np.log10(max(peak, 1e-12))
+        rms_dbfs = 20 * np.log10(max(rms, 1e-12))
+        clipping_percent = float(np.mean(absolute >= 0.999) * 100)
+        silence_percent = float(np.mean(absolute < 10 ** (-45 / 20)) * 100)
+        warnings: list[str] = []
+        if duration < RECOMMENDED_VOICE_DURATION_MIN:
+            warnings.append("Use pelo menos 5 segundos para clonagem mais fiel.")
+        elif duration > RECOMMENDED_VOICE_DURATION_MAX:
+            warnings.append("Prefira 5 a 30 segundos de fala limpa e contínua.")
+        if rms_dbfs < -30:
+            warnings.append("Volume baixo; aproxime o microfone ou normalize a gravação.")
+        if clipping_percent > 0.1:
+            warnings.append("Amostra com saturação; reduza o ganho de gravação.")
+        if silence_percent > 45:
+            warnings.append("Amostra contém silêncio excessivo.")
         return {
             "source_codec": streams[0].get("codec_name", "unknown"),
             "duration": duration,
             "sample_rate": info.samplerate,
             "channels": info.channels,
+            "peak_dbfs": round(float(peak_dbfs), 2),
+            "rms_dbfs": round(float(rms_dbfs), 2),
+            "clipping_percent": round(clipping_percent, 3),
+            "silence_percent": round(silence_percent, 2),
+            "warnings": warnings,
         }
     except FileNotFoundError as exc:
         raise HTTPException(
@@ -437,6 +467,8 @@ def excluir_perfil(perfil_id: str, actor: dict = Depends(current_user)):
     if not registro:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     remover_arquivo_do_usuario(registro["file_path"], VOICES, actor["user_id"])
+    if registro.get("reference_path"):
+        remover_arquivo_do_usuario(registro["reference_path"], VOICES, actor["user_id"])
 
 
 @app.post("/api/generate")
@@ -549,8 +581,8 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     user_voice.mkdir(exist_ok=True)
     profile_id = uuid.uuid4()
     raw_path = user_voice / f"{uuid.uuid4()}_upload{extensao}"
-    normalized_path = user_voice / f"{uuid.uuid4()}_amostra.wav"
-    voice_profile = user_voice / f"{profile_id}.safetensors"
+    normalized_path = user_voice / f"{profile_id}.reference.wav"
+    voice_profile = user_voice / f"{profile_id}.pocket-tts.safetensors"
     tamanho = 0
     metadata: dict = {}
     try:
@@ -572,25 +604,32 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
             )
     except Exception:
         voice_profile.unlink(missing_ok=True)
+        normalized_path.unlink(missing_ok=True)
         raise
     finally:
-        # As amostras são temporárias; o perfil contém o estado necessário.
         raw_path.unlink(missing_ok=True)
-        normalized_path.unlink(missing_ok=True)
 
-    authdb.add_voice(
-        profile_id,
-        actor["user_id"],
-        authdb.next_voice_name(actor["user_id"]),
-        language,
-        voice_profile,
-        voice_file.filename,
-    )
+    try:
+        authdb.add_voice(
+            profile_id,
+            actor["user_id"],
+            authdb.next_voice_name(actor["user_id"]),
+            language,
+            voice_profile,
+            voice_file.filename,
+            normalized_path,
+            metadata,
+        )
+    except Exception:
+        voice_profile.unlink(missing_ok=True)
+        normalized_path.unlink(missing_ok=True)
+        raise
 
     return {
         "voice_path": f"profile:{profile_id}",
         "voice_id": str(profile_id),
         "sample": metadata,
+        "reference_retained": True,
         "message": "Perfil de voz criado com sucesso.",
     }
 

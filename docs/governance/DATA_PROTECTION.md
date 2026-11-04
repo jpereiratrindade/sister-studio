@@ -133,6 +133,12 @@ exclusão de perfil, encerramento da conta e término da finalidade devem dispar
 revisão de retenção. Backups e auditoria podem exigir tratamento separado, com
 acesso restrito e prazo próprio.
 
+No workspace local do Studio, a referência WAV normalizada usada para clonagem
+permanece enquanto existir o perfil vocal correspondente. Sua finalidade é gerar
+artefatos locais equivalentes em motores diferentes e permitir comparação de
+qualidade sem novo envio da voz. A exclusão do perfil remove a referência e os
+artefatos derivados; nenhum deles é compartilhado externamente por padrão.
+
 ## Segurança e incidentes
 
 - criptografia em trânsito;

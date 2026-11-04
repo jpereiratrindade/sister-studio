@@ -4,11 +4,13 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+import soundfile as sf
 from fastapi import HTTPException
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import baixar_saida, current_user
+from app import baixar_saida, current_user, normalizar_amostra_voz
 
 
 def request_with_headers(headers: dict[str, str]) -> Request:
@@ -78,6 +80,36 @@ class LocalAuthenticationTests(unittest.TestCase):
             response.headers["content-disposition"],
             'attachment; filename="audio-pocket-tts.wav"',
         )
+
+
+class VoiceSampleQualityTests(unittest.TestCase):
+    def test_clean_reference_reports_metrics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.wav"
+            destination = Path(directory) / "normalized.wav"
+            sample_rate = 24_000
+            timeline = np.arange(sample_rate * 6) / sample_rate
+            audio = (0.2 * np.sin(2 * np.pi * 220 * timeline)).astype("float32")
+            sf.write(source, audio, sample_rate)
+
+            metrics = normalizar_amostra_voz(source, destination)
+
+        self.assertEqual(metrics["warnings"], [])
+        self.assertLess(metrics["clipping_percent"], 0.1)
+        self.assertGreater(metrics["rms_dbfs"], -30)
+
+    def test_short_reference_gets_actionable_warning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.wav"
+            destination = Path(directory) / "normalized.wav"
+            sample_rate = 24_000
+            timeline = np.arange(sample_rate * 3) / sample_rate
+            audio = (0.2 * np.sin(2 * np.pi * 220 * timeline)).astype("float32")
+            sf.write(source, audio, sample_rate)
+
+            metrics = normalizar_amostra_voz(source, destination)
+
+        self.assertIn("pelo menos 5 segundos", metrics["warnings"][0])
 
 
 if __name__ == "__main__":

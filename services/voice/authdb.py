@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import secrets
 import sys
@@ -150,9 +151,32 @@ def list_users() -> list[dict]:
         return conn.execute("SELECT user_id,name,email,role,status,created_at,last_access_at FROM users ORDER BY created_at").fetchall()
 
 
-def add_voice(profile_id, user_id, name, language, path, source_filename) -> None:
+def add_voice(
+    profile_id,
+    user_id,
+    name,
+    language,
+    path,
+    source_filename,
+    reference_path=None,
+    sample_metrics=None,
+) -> None:
     with connection() as conn:
-        conn.execute("INSERT INTO voice_profiles(profile_id,user_id,name,language,file_path,source_filename) VALUES (%s,%s,%s,%s,%s,%s)", (profile_id,user_id,name,language,str(path),source_filename))
+        conn.execute(
+            "INSERT INTO voice_profiles(profile_id,user_id,name,language,file_path,"
+            "source_filename,reference_path,sample_metrics) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb)",
+            (
+                profile_id,
+                user_id,
+                name,
+                language,
+                str(path),
+                source_filename,
+                str(reference_path) if reference_path else None,
+                json.dumps(sample_metrics or {}),
+            ),
+        )
 
 
 def next_voice_name(user_id) -> str:
@@ -167,7 +191,12 @@ def next_voice_name(user_id) -> str:
 
 def voices_for(user_id) -> list[dict]:
     with connection() as conn:
-        return conn.execute("SELECT profile_id,name,language,file_path,source_filename,created_at FROM voice_profiles WHERE user_id=%s ORDER BY created_at DESC", (user_id,)).fetchall()
+        return conn.execute(
+            "SELECT profile_id,name,language,file_path,source_filename,reference_path,"
+            "sample_metrics,created_at FROM voice_profiles WHERE user_id=%s "
+            "ORDER BY created_at DESC",
+            (user_id,),
+        ).fetchall()
 
 
 def voice_for(user_id, profile_id) -> dict | None:
@@ -211,7 +240,8 @@ def delete_generation(user_id, generation_id) -> dict | None:
 def delete_voice(user_id, profile_id) -> dict | None:
     with connection() as conn:
         row = conn.execute(
-            "DELETE FROM voice_profiles WHERE user_id=%s AND profile_id=%s RETURNING profile_id,file_path",
+            "DELETE FROM voice_profiles WHERE user_id=%s AND profile_id=%s "
+            "RETURNING profile_id,file_path,reference_path",
             (user_id, profile_id),
         ).fetchone()
         if row:

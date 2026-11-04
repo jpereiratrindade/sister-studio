@@ -31,6 +31,11 @@ var/pocket-tts/voices/<local_id>/
 var/pocket-tts/outputs/<local_id>/
 ```
 
+Cada novo perfil mantém uma referência canônica privada
+`<profile_id>.reference.wav` e artefatos derivados por motor. A referência
+permite comparar motores sem reenviar nem degradar a amostra. Ela permanece
+somente no workspace local e é removida junto com o perfil.
+
 A biblioteca separa arquivos gerados de perfis carregados. A ação **Suprimir
 padrão** remove apenas perfis personalizados do workspace; vozes nativas são
 protegidas e locuções já produzidas permanecem disponíveis.

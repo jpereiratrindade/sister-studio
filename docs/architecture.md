@@ -6,8 +6,8 @@ Navegador
    v
    |-- Composição HTTP :18013 [C++20]
    |-- Estúdio de Voz HTTPS :18043 [FastAPI]
-   |      |-- validação e FFmpeg -> WAV canônico
-   |      `-- inferência -> Pocket-TTS/PyTorch
+   |      |-- validação e FFmpeg -> referência WAV canônica privada
+   |      `-- inferência -> artefato derivado Pocket-TTS/PyTorch
    `-- Estúdio de Vídeo HTTP :18014 [Flask/FFmpeg]
           |-- cenas, movimentos e legendas
           `-- renderização MP4

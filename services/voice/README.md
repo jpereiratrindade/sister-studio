@@ -41,9 +41,22 @@ O certificado também fica disponível em `certs/ca.crt` na máquina servidora.
 
 ## Persistência e isolamento
 
-- perfis de voz: `../../var/pocket-tts/voices/<user_id>/`;
+- referências WAV privadas e perfis derivados: `../../var/pocket-tts/voices/<user_id>/`;
 - áudio e legenda: `../../var/pocket-tts/outputs/<user_id>/`;
 - ambiente Python: `../../var/venvs/voice/`;
+
+## Chatterbox V3 PT-BR experimental
+
+O candidato PT-BR usa ambiente e pesos isolados do Pocket TTS:
+
+```bash
+../../scripts/bootstrap_chatterbox.sh
+../../scripts/benchmark_voice_engines.sh /caminho/referencia.wav "Texto de teste."
+```
+
+Código, ambientes, pesos, referências e resultados ficam sob `var/`. O adapter
+fixa a revisão oficial do Space e sempre grava áudio com watermark PerTh. Ele
+ainda não substitui o Pocket TTS nem aparece como motor padrão do produto.
 - modelos de inferência: `../../var/models/huggingface/`;
 - proprietário técnico e metadados: PostgreSQL.
 
