@@ -699,10 +699,10 @@ def gerar_audio(
         raise HTTPException(status_code=400, detail="A pausa deve ficar entre 0 e 2.500 ms.")
     if not 0.3 <= temperature <= 1.2:
         raise HTTPException(status_code=400, detail="A expressividade deve ficar entre 0,3 e 1,2.")
-    if not 0.0 <= cfg_weight <= 1.0:
-        raise HTTPException(status_code=400, detail="O peso de condicionamento (CFG) deve ficar entre 0,0 e 1,0.")
-    if not 0.0 <= exaggeration <= 2.0:
-        raise HTTPException(status_code=400, detail="O fator de exagero deve ficar entre 0,0 e 2,0.")
+    if not 0.2 <= cfg_weight <= 1.0:
+        raise HTTPException(status_code=400, detail="A intensidade do condicionamento (CFG) deve ficar entre 0,2 e 1,0.")
+    if not 0.25 <= exaggeration <= 2.0:
+        raise HTTPException(status_code=400, detail="A entonação de prosódia (exagero) deve ficar entre 0,25 e 2,0.")
     if engine not in {"pocket-tts", "chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"}:
         raise HTTPException(status_code=400, detail="Motor de voz inválido.")
     if engine in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"} and language != "portuguese":
@@ -859,7 +859,6 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     profile_id = uuid.uuid4()
     raw_path = user_voice / f"{uuid.uuid4()}_upload{extensao}"
     normalized_path = user_voice / f"{profile_id}.reference.wav"
-    safetensors_path = user_voice / f"{profile_id}.pocket-tts.safetensors"
     tamanho = 0
     metadata: dict = {}
     try:
@@ -869,44 +868,27 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
                 if tamanho > MAX_VOICE_SIZE:
                     raise HTTPException(status_code=413, detail="O arquivo deve ter no máximo 50 MB.")
                 destino.write(chunk)
-        # 1. Normalização canônica neutra (PCM 24 kHz mono)
+        # Normalização canônica neutra (PCM 24 kHz mono)
         metadata = normalizar_amostra_voz(raw_path, normalized_path)
-
-        # 2. Pré-compilação oportunística do Pocket-TTS:
-        # Se falhar ou não estiver disponível, o perfil canônico é preservado e
-        # o safetensors poderá ser derivado sob demanda na primeira geração.
-        try:
-            executar_pocket_tts([
-                "export-voice", "--quiet", "--language", language,
-                str(normalized_path), str(safetensors_path)
-            ])
-        except Exception as exc:
-            logging.getLogger("uvicorn.error").info(
-                "Pré-compilação Pocket-TTS adiada para lazy generation (%s)", exc
-            )
-            safetensors_path.unlink(missing_ok=True)
     except Exception:
-        safetensors_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)
         raise
     finally:
         raw_path.unlink(missing_ok=True)
 
-    caminho_armazenado = safetensors_path if safetensors_path.is_file() else normalized_path
     try:
         authdb.add_voice(
             profile_id,
             actor["user_id"],
             authdb.next_voice_name(actor["user_id"]),
             language,
-            caminho_armazenado,
+            normalized_path,
             voice_file.filename,
             normalized_path,
             metadata,
             reference_text or None,
         )
     except Exception:
-        safetensors_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)
         raise
 

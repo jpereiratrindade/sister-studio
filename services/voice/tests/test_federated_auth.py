@@ -178,13 +178,11 @@ class VoiceSampleQualityTests(unittest.TestCase):
 
 class VoiceDecouplingTests(unittest.TestCase):
     @patch("app.authdb.add_voice")
-    @patch("app.executar_pocket_tts")
     @patch("app.normalizar_amostra_voz")
-    def test_voice_export_succeeds_even_when_pocket_tts_fails(
-        self, normalizar, executar_pocket, add_voice
+    def test_voice_export_creates_pure_canonical_reference(
+        self, normalizar, add_voice
     ):
         normalizar.return_value = {"warnings": [], "clipping_percent": 0.0, "rms_dbfs": -20.0}
-        executar_pocket.side_effect = RuntimeError("Pocket-TTS failure")
 
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             tmp.write(b"RIFF" + b"\x00" * 100)
@@ -253,11 +251,22 @@ class VoiceDecouplingTests(unittest.TestCase):
                 text="Teste.",
                 language="portuguese",
                 voice="rafael",
-                cfg_weight=1.5,  # Invalid: max is 1.0
+                cfg_weight=0.1,  # Invalid: min is 0.2
                 actor={"user_id": "00000000-0000-4000-8000-000000000001"},
             )
         self.assertEqual(ctx.exception.status_code, 400)
         self.assertIn("CFG", ctx.exception.detail)
+
+        with self.assertRaises(HTTPException) as ctx:
+            gerar_audio(
+                text="Teste.",
+                language="portuguese",
+                voice="rafael",
+                exaggeration=0.1,  # Invalid: min is 0.25
+                actor={"user_id": "00000000-0000-4000-8000-000000000001"},
+            )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertIn("exagero", ctx.exception.detail)
 
     def test_worker_fallback_when_socket_missing(self):
         result = executar_via_worker(

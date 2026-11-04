@@ -40,8 +40,8 @@ class SynthesisRequest(BaseModel):
     reference: str = Field(..., description="Absolute path to canonical reference WAV")
     reference_text: str = Field("", description="Exact reference transcript (mandatory for Qwen)")
     temperature: float = Field(0.7, ge=0.05, le=5.0)
-    cfg_weight: float = Field(0.5, ge=0.0, le=1.0)
-    exaggeration: float = Field(0.5, ge=0.0, le=2.0)
+    cfg_weight: float = Field(0.5, ge=0.2, le=1.0)
+    exaggeration: float = Field(0.5, ge=0.25, le=2.0)
     items: list[SynthesisItem]
 
 
