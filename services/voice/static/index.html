@@ -126,6 +126,8 @@
             <div><span class="tag neutral">ARQUIVO LOCAL</span><h3>Enviar amostra de áudio</h3><p>Use WAV, MP3, WEBM, OGG, FLAC ou M4A. Limite de 50 MB.</p></div>
             <label class="drop-zone" for="voiceFile"><svg viewBox="0 0 24 24"><path d="M12 16V6m-4 4 4-4 4 4M5 20h14"/></svg><strong id="fileLabel">Escolher arquivo de voz</strong><span>ou arraste o arquivo para cá</span></label>
             <input id="voiceFile" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,audio/*" hidden>
+            <label for="referenceText">Transcrição exata · necessária para Qwen</label>
+            <textarea id="referenceText" class="reference-transcript" maxlength="2000" rows="4" placeholder="Digite exatamente o que é falado na amostra."></textarea>
             <button id="useFile" class="link-button" type="button" disabled>Criar perfil com este arquivo →</button>
           </article>
         </div>

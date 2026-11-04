@@ -35,6 +35,8 @@ CHATTERBOX_ROOT = Path(
     os.getenv("CHATTERBOX_PT_BR_ROOT", WORKSPACE / "var/models/chatterbox-pt-br-space")
 ).resolve()
 CHATTERBOX_ADAPTER = BASE / "engines/chatterbox_pt_br.py"
+ROCM_RUNNER = WORKSPACE / "scripts/run_voice_rocm.sh"
+QWEN_ADAPTER = BASE / "engines/qwen3_tts.py"
 VOICES.mkdir(parents=True, exist_ok=True)
 OUTPUTS.mkdir(parents=True, exist_ok=True)
 
@@ -218,6 +220,32 @@ def chatterbox_disponivel() -> bool:
         and (CHATTERBOX_ROOT / "chatterbox/src/chatterbox/tts.py").is_file()
         and CHATTERBOX_ADAPTER.is_file()
     )
+
+
+def qwen_disponivel() -> bool:
+    return ROCM_RUNNER.is_file() and QWEN_ADAPTER.is_file() and Path("/dev/kfd").exists()
+
+
+def executar_qwen(
+    items: list[tuple[str, Path]], reference: Path, reference_text: str, manifest: Path
+) -> None:
+    manifest.write_text(json.dumps({
+        "reference": str(reference), "reference_text": reference_text,
+        "items": [{"text": text, "output": str(output)} for text, output in items],
+    }, ensure_ascii=False), encoding="utf-8")
+    try:
+        result = subprocess.run([
+            str(ROCM_RUNNER), "python", str(QWEN_ADAPTER),
+            "--request-json", str(manifest), "--device", "cuda",
+        ], check=True, capture_output=True, text=True)
+        json.loads(result.stdout)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "Falha no Qwen3-TTS.").strip()
+        raise HTTPException(status_code=500, detail=detail[-1200:]) from exc
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Qwen3-TTS indisponível.") from exc
+    finally:
+        manifest.unlink(missing_ok=True)
 
 
 def executar_chatterbox(
@@ -479,6 +507,13 @@ def engines(actor: dict = Depends(current_user)):
                 "languages": ["portuguese"],
                 "custom_voice_required": True,
             },
+            {
+                "id": "qwen3-tts-1.7b-base",
+                "label": "Qwen3-TTS 1.7B Base · Radeon",
+                "available": qwen_disponivel(),
+                "languages": ["portuguese"],
+                "custom_voice_required": True,
+            },
         ],
     }
 
@@ -494,6 +529,10 @@ def listar_vozes(actor: dict = Depends(current_user)):
                 ["chatterbox-v3-pt-br"]
                 if item.get("reference_path") and Path(item["reference_path"]).is_file()
                 else []
+            ) + (
+                ["qwen3-tts-1.7b-base"]
+                if item.get("reference_path") and Path(item["reference_path"]).is_file()
+                and str(item.get("reference_text") or "").strip() else []
             ),
         }
         for item in vozes_com_rotulo(actor["user_id"])
@@ -573,13 +612,14 @@ def gerar_audio(
         raise HTTPException(status_code=400, detail="A pausa deve ficar entre 0 e 2.500 ms.")
     if not 0.3 <= temperature <= 1.2:
         raise HTTPException(status_code=400, detail="A expressividade deve ficar entre 0,3 e 1,2.")
-    if engine not in {"pocket-tts", "chatterbox-v3-pt-br"}:
+    if engine not in {"pocket-tts", "chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"}:
         raise HTTPException(status_code=400, detail="Motor de voz inválido.")
-    if engine == "chatterbox-v3-pt-br" and language != "portuguese":
-        raise HTTPException(status_code=400, detail="Chatterbox experimental aceita somente português brasileiro.")
+    if engine in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"} and language != "portuguese":
+        raise HTTPException(status_code=400, detail="Motor experimental aceita somente português nesta versão.")
 
     voice_reference = voice
     reference_path: Path | None = None
+    reference_text = ""
     if voice.startswith("profile:"):
         profile_id = validar_id(voice.removeprefix("profile:"))
         perfil = authdb.voice_for(actor["user_id"], profile_id)
@@ -593,6 +633,7 @@ def gerar_audio(
         voice = str(caminho_voz)
         if perfil.get("reference_path"):
             reference_path = Path(perfil["reference_path"])
+        reference_text = str(perfil.get("reference_text") or "").strip()
     elif not re.fullmatch(r"[a-zA-Z0-9_-]+", voice):
         raise HTTPException(status_code=400, detail="Voz inválida.")
     if engine == "chatterbox-v3-pt-br" and (
@@ -602,6 +643,10 @@ def gerar_audio(
             status_code=400,
             detail="Chatterbox exige um perfil novo com referência WAV preservada.",
         )
+    if engine == "qwen3-tts-1.7b-base" and (
+        reference_path is None or not reference_path.is_file() or not reference_text
+    ):
+        raise HTTPException(status_code=400, detail="Qwen exige perfil novo com transcrição exata da amostra.")
 
     arquivo_id = str(uuid.uuid4())
     user_output = OUTPUTS / str(actor["user_id"])
@@ -631,9 +676,15 @@ def gerar_audio(
                 user_output / f"{arquivo_id}.request.json",
                 temperature,
             )
+        elif engine == "qwen3-tts-1.7b-base":
+            executar_qwen(
+                [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
+                reference_path, reference_text,
+                user_output / f"{arquivo_id}.request.json",
+            )
         for indice, (trecho, pausa) in enumerate(segmentos):
             parte = partes[indice]
-            if engine != "chatterbox-v3-pt-br":
+            if engine not in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"}:
                 executar_pocket_tts([
                     "generate", "--text", trecho, "--language", language,
                     "--voice", voice, "--temperature", str(temperature),
@@ -683,12 +734,15 @@ def gerar_audio(
 
 
 @app.post("/voice/export")
-def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portuguese"), actor: dict = Depends(current_user)):
+def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portuguese"), reference_text: str = Form(""), actor: dict = Depends(current_user)):
     if language not in LANGUAGES:
         raise HTTPException(status_code=400, detail="Idioma não suportado.")
     extensao = Path(voice_file.filename or "voz.wav").suffix.lower()
     if extensao not in SUPPORTED_VOICE_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
+    reference_text = re.sub(r"\s+", " ", reference_text.strip())
+    if len(reference_text) > 2_000:
+        raise HTTPException(status_code=400, detail="A transcrição deve ter até 2.000 caracteres.")
 
     user_voice = VOICES / str(actor["user_id"])
     user_voice.mkdir(exist_ok=True)
@@ -732,6 +786,7 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
             voice_file.filename,
             normalized_path,
             metadata,
+            reference_text or None,
         )
     except Exception:
         voice_profile.unlink(missing_ok=True)

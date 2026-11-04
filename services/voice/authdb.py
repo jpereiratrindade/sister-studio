@@ -160,12 +160,13 @@ def add_voice(
     source_filename,
     reference_path=None,
     sample_metrics=None,
+    reference_text=None,
 ) -> None:
     with connection() as conn:
         conn.execute(
             "INSERT INTO voice_profiles(profile_id,user_id,name,language,file_path,"
-            "source_filename,reference_path,sample_metrics) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb)",
+            "source_filename,reference_path,sample_metrics,reference_text) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
             (
                 profile_id,
                 user_id,
@@ -175,6 +176,7 @@ def add_voice(
                 source_filename,
                 str(reference_path) if reference_path else None,
                 json.dumps(sample_metrics or {}),
+                reference_text,
             ),
         )
 
@@ -193,7 +195,7 @@ def voices_for(user_id) -> list[dict]:
     with connection() as conn:
         return conn.execute(
             "SELECT profile_id,name,language,file_path,source_filename,reference_path,"
-            "sample_metrics,created_at FROM voice_profiles WHERE user_id=%s "
+            "sample_metrics,reference_text,created_at FROM voice_profiles WHERE user_id=%s "
             "ORDER BY created_at DESC",
             (user_id,),
         ).fetchall()

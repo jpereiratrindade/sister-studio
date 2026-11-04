@@ -12,6 +12,8 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
   que possuam referência canônica preservada;
 - runtime experimental AMD ROCm 7.2.1 isolado e adapter local do
   Qwen3-TTS 1.7B Base para avaliação na Radeon RX 7900 XTX;
+- Qwen3-TTS 1.7B Base no seletor da interface e transcrição de referência
+  persistida nos novos perfis para clonagem com contexto completo;
 - preservação privada da referência WAV canônica para permitir perfis derivados
   por motor sem novo envio da voz;
 - métricas de volume, saturação, silêncio e duração para amostras vocais.
