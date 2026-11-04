@@ -2,6 +2,7 @@ const $ = (selector) => document.querySelector(selector);
 const text = $("#text");
 const language = $("#language");
 const voice = $("#voice");
+const engine = $("#engine");
 const defaultVoices = {portuguese:"rafael",english:"alba",spanish:"lola",french:"estelle",german:"juergen",italian:"giovanni"};
 const voiceNames = {rafael:"Rafael",alba:"Alba",lola:"Lola",estelle:"Estelle",juergen:"Jürgen",giovanni:"Giovanni"};
 let customVoices = [];
@@ -71,7 +72,7 @@ function refreshVoiceSelect(selected){
   voice.add(new Option(`${voiceNames[builtin]} · voz padrão`,builtin));
   if(customVoices.length){
     const group=document.createElement("optgroup");group.label="Vozes personalizadas";
-    customVoices.forEach(item=>group.append(new Option(item.label,item.value)));
+    customVoices.forEach(item=>{const option=new Option(item.label,item.value);option.dataset.engines=(item.engines||["pocket-tts"]).join(",");group.append(option)});
     voice.append(group);
   }
   if(selected&&[...voice.options].some(option=>option.value===selected))voice.value=selected;
@@ -83,13 +84,25 @@ function updateVoiceActions(){
   const custom=voice.value.startsWith("profile:");
   $("#profileActions").hidden=!custom;
   $("#suppressVoice").disabled=!custom;
+  updateEngineState();
+}
+
+function updateEngineState(){
+  const chatterbox=engine.querySelector('option[value="chatterbox-v3-pt-br"]');
+  const voiceEngines=voice.selectedOptions[0]?.dataset.engines?.split(",")||["pocket-tts"];
+  if(chatterbox)chatterbox.disabled=!voiceEngines.includes("chatterbox-v3-pt-br")||language.value!=="portuguese"||chatterbox.dataset.available!=="true";
+  if(engine.selectedOptions[0]?.disabled)engine.value="pocket-tts";
+  const experimental=engine.value==="chatterbox-v3-pt-br";
+  $("#engineHint").textContent=experimental?"PT-BR experimental · maior fidelidade potencial, geração mais lenta em CPU.":"Motor padrão local, otimizado para CPU.";
+  $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
 }
 
 async function loadSystem(){
   try{
-    const [statusResponse,voicesResponse,meResponse]=await Promise.all([fetch("/api/status"),fetch("/api/voices"),fetch("/api/me")]);
-    if(!statusResponse.ok||!voicesResponse.ok||!meResponse.ok)throw new Error();
-    const status=await statusResponse.json();const voicesData=await voicesResponse.json();const me=await meResponse.json();
+    const [statusResponse,voicesResponse,meResponse,enginesResponse]=await Promise.all([fetch("/api/status"),fetch("/api/voices"),fetch("/api/me"),fetch("/api/engines")]);
+    if(!statusResponse.ok||!voicesResponse.ok||!meResponse.ok||!enginesResponse.ok)throw new Error();
+    const status=await statusResponse.json();const voicesData=await voicesResponse.json();const me=await meResponse.json();const enginesData=await enginesResponse.json();
+    engine.replaceChildren(...enginesData.items.map(item=>{const option=new Option(`${item.label}${item.available?"":" · indisponível"}`,item.id);option.dataset.available=String(item.available);option.disabled=!item.available;return option}));
     customVoices=voicesData.custom||[];refreshVoiceSelect();
     $("#voiceCount").textContent=status.voices;$("#engineStatus").classList.add("online");
     $("#engineStatus span").textContent=`${status.engine} online`;
@@ -100,6 +113,7 @@ async function loadSystem(){
 async function generateAudio(){
   if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
   const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
+  form.append("engine",engine.value);
   form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
   setLoading(true);
   try{
@@ -108,7 +122,8 @@ async function generateAudio(){
     const data=await response.json();
     $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_download_url;$("#downloadAudio").dataset.url=data.audio_download_url;$("#downloadSrt").href=data.subtitle_url;$("#downloadSrt").dataset.url=data.subtitle_url;
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
-    $("#resultMeta").textContent=`${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
+    const engineName=data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
+    $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
     $("#audioPlayer").play().catch(error=>{
       notify(`Locução pronta, mas o navegador bloqueou a reprodução automática: ${error.message}`,"error");
@@ -200,6 +215,7 @@ document.querySelectorAll("[data-pause]").forEach(button=>button.addEventListene
 $("#clearText").addEventListener("click",()=>{text.value="";updateTextStats();text.focus()});
 language.addEventListener("change",()=>refreshVoiceSelect());
 voice.addEventListener("change",updateVoiceActions);
+engine.addEventListener("change",updateEngineState);
 $("#suppressVoice").addEventListener("click",()=>{
   if(voice.value.startsWith("profile:"))deleteFile("uploaded",voice.value.slice("profile:".length));
 });

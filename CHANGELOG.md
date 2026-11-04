@@ -8,6 +8,8 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
 - adapter experimental isolado para Chatterbox Multilingual V3 PT-BR, com
   bootstrap CPU reproduzível e benchmark A/B contra Pocket TTS;
+- seletor de motor na interface de Voz, habilitando Chatterbox para perfis PT-BR
+  que possuam referência canônica preservada;
 - preservação privada da referência WAV canônica para permitir perfis derivados
   por motor sem novo envio da voz;
 - métricas de volume, saturação, silêncio e duração para amostras vocais.

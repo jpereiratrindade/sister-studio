@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import baixar_saida, current_user, normalizar_amostra_voz
+from app import baixar_saida, current_user, listar_vozes, normalizar_amostra_voz
 
 
 def request_with_headers(headers: dict[str, str]) -> Request:
@@ -110,6 +110,24 @@ class VoiceSampleQualityTests(unittest.TestCase):
             metrics = normalizar_amostra_voz(source, destination)
 
         self.assertIn("pelo menos 5 segundos", metrics["warnings"][0])
+
+    @patch("app.authdb.voices_for")
+    def test_only_retained_reference_enables_chatterbox(self, voices_for):
+        with tempfile.TemporaryDirectory() as directory:
+            reference = Path(directory) / "reference.wav"
+            reference.touch()
+            voices_for.return_value = [
+                {
+                    "profile_id": "00000000-0000-4000-8000-000000000009",
+                    "name": "Voz clonada 1",
+                    "language": "portuguese",
+                    "reference_path": str(reference),
+                }
+            ]
+
+            result = listar_vozes({"user_id": "user"})
+
+        self.assertIn("chatterbox-v3-pt-br", result["custom"][0]["engines"])
 
 
 if __name__ == "__main__":

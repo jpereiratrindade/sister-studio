@@ -206,7 +206,13 @@ def voice_for(user_id, profile_id) -> dict | None:
 
 def add_generation(values: tuple) -> None:
     with connection() as conn:
-        conn.execute("INSERT INTO generations(generation_id,user_id,text_content,language,voice_reference,paragraph_pause_ms,temperature,duration_seconds,audio_path,subtitle_path) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", values)
+        conn.execute(
+            "INSERT INTO generations(generation_id,user_id,text_content,language,"
+            "voice_reference,paragraph_pause_ms,temperature,duration_seconds,"
+            "audio_path,subtitle_path,engine) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            values,
+        )
 
 
 def generation_for(user_id, generation_id) -> dict | None:
@@ -217,7 +223,8 @@ def generation_for(user_id, generation_id) -> dict | None:
 def generations_for(user_id) -> list[dict]:
     with connection() as conn:
         return conn.execute(
-            "SELECT generation_id,text_content,language,voice_reference,duration_seconds,audio_path,subtitle_path,created_at "
+            "SELECT generation_id,text_content,language,voice_reference,duration_seconds,"
+            "audio_path,subtitle_path,engine,created_at "
             "FROM generations WHERE user_id=%s ORDER BY created_at DESC",
             (user_id,),
         ).fetchall()

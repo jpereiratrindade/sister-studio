@@ -27,6 +27,14 @@ DATA = Path(os.getenv("POCKET_TTS_DATA_DIR", BASE / "var")).resolve()
 VOICES = DATA / "voices"
 OUTPUTS = DATA / "outputs"
 STATIC = BASE / "static"
+WORKSPACE = BASE.parents[1]
+CHATTERBOX_VENV = Path(
+    os.getenv("CHATTERBOX_VENV_DIR", WORKSPACE / "var/venvs/chatterbox-pt-br")
+).resolve()
+CHATTERBOX_ROOT = Path(
+    os.getenv("CHATTERBOX_PT_BR_ROOT", WORKSPACE / "var/models/chatterbox-pt-br-space")
+).resolve()
+CHATTERBOX_ADAPTER = BASE / "engines/chatterbox_pt_br.py"
 VOICES.mkdir(parents=True, exist_ok=True)
 OUTPUTS.mkdir(parents=True, exist_ok=True)
 
@@ -202,6 +210,45 @@ def executar_pocket_tts(argumentos: list[str]) -> None:
         raise HTTPException(status_code=500, detail=detalhe[-1200:]) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail="Pocket TTS não está instalado.") from exc
+
+
+def chatterbox_disponivel() -> bool:
+    return (
+        (CHATTERBOX_VENV / "bin/python").is_file()
+        and (CHATTERBOX_ROOT / "chatterbox/src/chatterbox/tts.py").is_file()
+        and CHATTERBOX_ADAPTER.is_file()
+    )
+
+
+def executar_chatterbox(
+    text: str, reference: Path, output: Path, temperature: float
+) -> None:
+    if not chatterbox_disponivel():
+        raise HTTPException(
+            status_code=503,
+            detail="Chatterbox PT-BR não está preparado neste computador.",
+        )
+    environment = os.environ.copy()
+    environment["CHATTERBOX_PT_BR_ROOT"] = str(CHATTERBOX_ROOT)
+    environment.setdefault("HF_HOME", str(WORKSPACE / "var/models/huggingface"))
+    command = [
+        str(CHATTERBOX_VENV / "bin/python"),
+        str(CHATTERBOX_ADAPTER),
+        "--text", text,
+        "--reference", str(reference),
+        "--output", str(output),
+        "--temperature", str(temperature),
+    ]
+    try:
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True, env=environment
+        )
+        json.loads(result.stdout)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "Falha no Chatterbox PT-BR.").strip()
+        raise HTTPException(status_code=500, detail=detail[-1200:]) from exc
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Chatterbox PT-BR indisponível.") from exc
 
 
 def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
@@ -408,6 +455,30 @@ def status(actor: dict = Depends(current_user)):
     }
 
 
+@app.get("/api/engines")
+def engines(actor: dict = Depends(current_user)):
+    del actor
+    return {
+        "default": "pocket-tts",
+        "items": [
+            {
+                "id": "pocket-tts",
+                "label": "Pocket TTS 2",
+                "available": True,
+                "languages": list(LANGUAGES),
+                "custom_voice_required": False,
+            },
+            {
+                "id": "chatterbox-v3-pt-br",
+                "label": "Chatterbox V3 · PT-BR",
+                "available": chatterbox_disponivel(),
+                "languages": ["portuguese"],
+                "custom_voice_required": True,
+            },
+        ],
+    }
+
+
 @app.get("/api/voices")
 def listar_vozes(actor: dict = Depends(current_user)):
     customizadas = [
@@ -415,6 +486,11 @@ def listar_vozes(actor: dict = Depends(current_user)):
             "value": f"profile:{item['profile_id']}",
             "label": item["name"],
             "language": item["language"],
+            "engines": ["pocket-tts"] + (
+                ["chatterbox-v3-pt-br"]
+                if item.get("reference_path") and Path(item["reference_path"]).is_file()
+                else []
+            ),
         }
         for item in vozes_com_rotulo(actor["user_id"])
     ]
@@ -429,6 +505,7 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "kind": "generation",
             "name": f"Locução · {str(item['text_content']).strip()[:60]}",
             "duration": item["duration_seconds"],
+            "engine": item["engine"],
             "created_at": item["created_at"],
             "audio_url": f"/outputs/{item['generation_id']}.wav",
             "audio_download_url": f"/outputs/{item['generation_id']}.wav?download=true",
@@ -478,6 +555,7 @@ def gerar_audio(
     voice: str = Form("rafael"),
     paragraph_pause_ms: int = Form(650),
     temperature: float = Form(0.7),
+    engine: str = Form("pocket-tts"),
     actor: dict = Depends(current_user),
 ):
     text = text.strip()
@@ -491,8 +569,13 @@ def gerar_audio(
         raise HTTPException(status_code=400, detail="A pausa deve ficar entre 0 e 2.500 ms.")
     if not 0.3 <= temperature <= 1.2:
         raise HTTPException(status_code=400, detail="A expressividade deve ficar entre 0,3 e 1,2.")
+    if engine not in {"pocket-tts", "chatterbox-v3-pt-br"}:
+        raise HTTPException(status_code=400, detail="Motor de voz inválido.")
+    if engine == "chatterbox-v3-pt-br" and language != "portuguese":
+        raise HTTPException(status_code=400, detail="Chatterbox experimental aceita somente português brasileiro.")
 
     voice_reference = voice
+    reference_path: Path | None = None
     if voice.startswith("profile:"):
         profile_id = validar_id(voice.removeprefix("profile:"))
         perfil = authdb.voice_for(actor["user_id"], profile_id)
@@ -504,8 +587,17 @@ def gerar_audio(
         if not caminho_voz.is_file():
             raise HTTPException(status_code=410, detail="Arquivo do perfil de voz não está disponível.")
         voice = str(caminho_voz)
+        if perfil.get("reference_path"):
+            reference_path = Path(perfil["reference_path"])
     elif not re.fullmatch(r"[a-zA-Z0-9_-]+", voice):
         raise HTTPException(status_code=400, detail="Voz inválida.")
+    if engine == "chatterbox-v3-pt-br" and (
+        reference_path is None or not reference_path.is_file()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Chatterbox exige um perfil novo com referência WAV preservada.",
+        )
 
     arquivo_id = str(uuid.uuid4())
     user_output = OUTPUTS / str(actor["user_id"])
@@ -522,11 +614,19 @@ def gerar_audio(
         for indice, (trecho, pausa) in enumerate(segmentos):
             parte = output_file if len(segmentos) == 1 else user_output / f"{arquivo_id}.part-{indice}.wav"
             partes.append(parte)
-            executar_pocket_tts([
-                "generate", "--text", trecho, "--language", language,
-                "--voice", voice, "--temperature", str(temperature),
-                "--output-path", str(parte), "--quiet",
-            ])
+            if engine == "chatterbox-v3-pt-br":
+                if len(trecho) > 300:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="No Chatterbox, cada trecho entre pausas aceita até 300 caracteres.",
+                    )
+                executar_chatterbox(trecho, reference_path, parte, temperature)
+            else:
+                executar_pocket_tts([
+                    "generate", "--text", trecho, "--language", language,
+                    "--voice", voice, "--temperature", str(temperature),
+                    "--output-path", str(parte), "--quiet",
+                ])
             if not parte.is_file():
                 raise HTTPException(status_code=500, detail="O mecanismo não produziu o arquivo de áudio.")
 
@@ -556,7 +656,7 @@ def gerar_audio(
     srt_file = output_file.with_suffix(".srt")
     gerar_srt_segmentado(segmentos_srt, srt_file)
     duracao = round(sf.info(str(output_file)).duration, 1)
-    authdb.add_generation((arquivo_id, actor["user_id"], text, language, voice_reference, paragraph_pause_ms, temperature, duracao, str(output_file), str(srt_file)))
+    authdb.add_generation((arquivo_id, actor["user_id"], text, language, voice_reference, paragraph_pause_ms, temperature, duracao, str(output_file), str(srt_file), engine))
     return {
         "id": arquivo_id,
         "audio_url": f"/outputs/{arquivo_id}.wav",
@@ -566,6 +666,7 @@ def gerar_audio(
         "paragraphs": quantidade_paragrafos,
         "paragraph_pause_ms": paragraph_pause_ms if quantidade_paragrafos > 1 else 0,
         "directed_pauses": sum(1 for _, pausa in segmentos[:-1] if pausa > 0),
+        "engine": engine,
     }
 
 
@@ -665,6 +766,14 @@ def baixar_saida(
 def gerar_audio_legado(
     text: str = Form(...), language: str = Form("portuguese"), voice: str = Form("rafael"), actor: dict = Depends(current_user)
 ):
-    resultado = gerar_audio(text, language, voice, 0, 0.7, actor)
+    resultado = gerar_audio(
+        text=text,
+        language=language,
+        voice=voice,
+        paragraph_pause_ms=0,
+        temperature=0.7,
+        engine="pocket-tts",
+        actor=actor,
+    )
     arquivo = Path(authdb.generation_for(actor["user_id"], resultado["id"])["audio_path"])
     return FileResponse(arquivo, media_type="audio/wav", filename="audio.wav")
