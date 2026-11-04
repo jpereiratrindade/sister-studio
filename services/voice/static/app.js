@@ -68,15 +68,23 @@ async function downloadFile(url,filename){
 
 function refreshVoiceSelect(selected){
   const builtin=defaultVoices[language.value];
+  const chatterbox=engine.value==="chatterbox-v3-pt-br";
   voice.innerHTML="";
-  voice.add(new Option(`${voiceNames[builtin]} · voz padrão`,builtin));
+  const builtinOption=new Option(`${voiceNames[builtin]} · voz padrão`,builtin);
+  builtinOption.disabled=chatterbox;voice.add(builtinOption);
   if(customVoices.length){
     const group=document.createElement("optgroup");group.label="Vozes personalizadas";
-    customVoices.forEach(item=>{const option=new Option(item.label,item.value);option.dataset.engines=(item.engines||["pocket-tts"]).join(",");group.append(option)});
+    customVoices.forEach(item=>{const option=new Option(item.label,item.value);option.dataset.engines=(item.engines||["pocket-tts"]).join(",");option.disabled=chatterbox&&!item.engines?.includes("chatterbox-v3-pt-br");group.append(option)});
     voice.append(group);
   }
-  if(selected&&[...voice.options].some(option=>option.value===selected))voice.value=selected;
-  $("#voiceHint").textContent=`${voiceNames[builtin]} é a voz padrão para ${language.options[language.selectedIndex].text.toLowerCase()}.`;
+  const selectedOption=[...voice.options].find(option=>option.value===selected&&!option.disabled);
+  const firstEnabled=[...voice.options].find(option=>!option.disabled);
+  if(selectedOption)voice.value=selectedOption.value;
+  else if(firstEnabled)voice.value=firstEnabled.value;
+  else{const placeholder=new Option("Crie um novo perfil PT-BR abaixo","",true,true);placeholder.disabled=true;voice.add(placeholder,0)}
+  $("#voiceHint").textContent=chatterbox
+    ?firstEnabled?"Perfil com referência WAV pronto para Chatterbox.":"Chatterbox precisa de um novo perfil. Grave ou envie uma amostra abaixo."
+    :`${voiceNames[builtin]} é a voz padrão para ${language.options[language.selectedIndex].text.toLowerCase()}.`;
   updateVoiceActions();
 }
 
@@ -89,8 +97,7 @@ function updateVoiceActions(){
 
 function updateEngineState(){
   const chatterbox=engine.querySelector('option[value="chatterbox-v3-pt-br"]');
-  const voiceEngines=voice.selectedOptions[0]?.dataset.engines?.split(",")||["pocket-tts"];
-  if(chatterbox)chatterbox.disabled=!voiceEngines.includes("chatterbox-v3-pt-br")||language.value!=="portuguese"||chatterbox.dataset.available!=="true";
+  if(chatterbox)chatterbox.disabled=chatterbox.dataset.available!=="true";
   if(engine.selectedOptions[0]?.disabled)engine.value="pocket-tts";
   const experimental=engine.value==="chatterbox-v3-pt-br";
   $("#engineHint").textContent=experimental?"PT-BR experimental · maior fidelidade potencial, geração mais lenta em CPU.":"Motor padrão local, otimizado para CPU.";
@@ -112,6 +119,7 @@ async function loadSystem(){
 
 async function generateAudio(){
   if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
+  if(engine.value==="chatterbox-v3-pt-br"&&!voice.value.startsWith("profile:")){notify("Crie um novo perfil PT-BR para usar Chatterbox.","error");location.hash="voiceLab";return;}
   const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
   form.append("engine",engine.value);
   form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
@@ -213,9 +221,9 @@ async function loadFiles(){
 text.addEventListener("input",updateTextStats);
 document.querySelectorAll("[data-pause]").forEach(button=>button.addEventListener("click",()=>insertPause(Number(button.dataset.pause))));
 $("#clearText").addEventListener("click",()=>{text.value="";updateTextStats();text.focus()});
-language.addEventListener("change",()=>refreshVoiceSelect());
+language.addEventListener("change",()=>{if(engine.value==="chatterbox-v3-pt-br")language.value="portuguese";refreshVoiceSelect()});
 voice.addEventListener("change",updateVoiceActions);
-engine.addEventListener("change",updateEngineState);
+engine.addEventListener("change",()=>{if(engine.value==="chatterbox-v3-pt-br")language.value="portuguese";refreshVoiceSelect();updateEngineState()});
 $("#suppressVoice").addEventListener("click",()=>{
   if(voice.value.startsWith("profile:"))deleteFile("uploaded",voice.value.slice("profile:".length));
 });
