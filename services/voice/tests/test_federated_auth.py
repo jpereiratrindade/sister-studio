@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 import soundfile as sf
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,6 +15,8 @@ from app import (
     baixar_saida,
     comparar_geracao,
     current_user,
+    exportar_voz,
+    gerar_audio,
     listar_vozes,
     normalizar_amostra_voz,
 )
@@ -171,6 +173,90 @@ class VoiceSampleQualityTests(unittest.TestCase):
             result = listar_vozes({"user_id": "user"})
 
         self.assertIn("chatterbox-v3-pt-br", result["custom"][0]["engines"])
+
+
+class VoiceDecouplingTests(unittest.TestCase):
+    @patch("app.authdb.add_voice")
+    @patch("app.executar_pocket_tts")
+    @patch("app.normalizar_amostra_voz")
+    def test_voice_export_succeeds_even_when_pocket_tts_fails(
+        self, normalizar, executar_pocket, add_voice
+    ):
+        normalizar.return_value = {"warnings": [], "clipping_percent": 0.0, "rms_dbfs": -20.0}
+        executar_pocket.side_effect = RuntimeError("Pocket-TTS failure")
+
+        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+            tmp.write(b"RIFF" + b"\x00" * 100)
+            tmp.seek(0)
+            upload_file = UploadFile(filename="minha_voz.wav", file=tmp)
+
+            result = exportar_voz(
+                voice_file=upload_file,
+                language="portuguese",
+                reference_text="Teste de fala",
+                actor={"user_id": "00000000-0000-4000-8000-000000000001"},
+            )
+
+        self.assertTrue(result["reference_retained"])
+        self.assertIn("profile:", result["voice_path"])
+        add_voice.assert_called_once()
+        args, _ = add_voice.call_args
+        self.assertTrue(str(args[4]).endswith(".reference.wav"))
+
+    @patch("app.authdb.voice_for")
+    @patch("app.executar_pocket_tts")
+    @patch("app.sf.read")
+    @patch("app.sf.write")
+    @patch("app.sf.info")
+    @patch("app.authdb.add_generation")
+    def test_pocket_tts_compiles_safetensors_lazily(
+        self, add_gen, sf_info, sf_write, sf_read, executar_pocket, voice_for
+    ):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ref_wav = Path(tmpdir) / "profile.reference.wav"
+            ref_wav.write_bytes(b"RIFF")
+            voice_for.return_value = {
+                "file_path": str(ref_wav),
+                "reference_path": str(ref_wav),
+                "reference_text": "",
+            }
+            sf_read.return_value = (np.zeros((24000, 1), dtype=np.float32), 24000)
+            info_mock = unittest.mock.MagicMock()
+            info_mock.duration = 1.0
+            sf_info.return_value = info_mock
+
+            def fake_pocket(args):
+                if args[0] == "export-voice":
+                    Path(args[-1]).write_bytes(b"safetensors")
+                elif args[0] == "generate":
+                    out_idx = args.index("--output-path") + 1
+                    Path(args[out_idx]).write_bytes(b"wav")
+
+            executar_pocket.side_effect = fake_pocket
+
+            result = gerar_audio(
+                text="Olá mundo.",
+                language="portuguese",
+                voice="profile:00000000-0000-4000-8000-000000000009",
+                engine="pocket-tts",
+                actor={"user_id": "00000000-0000-4000-8000-000000000001"},
+            )
+
+            self.assertIn("id", result)
+            call_args_list = [c[0][0] for c in executar_pocket.call_args_list]
+            self.assertTrue(any(cmd[0] == "export-voice" for cmd in call_args_list))
+
+    def test_chatterbox_prosody_parameters_validation(self):
+        with self.assertRaises(HTTPException) as ctx:
+            gerar_audio(
+                text="Teste.",
+                language="portuguese",
+                voice="rafael",
+                cfg_weight=1.5,  # Invalid: max is 1.0
+                actor={"user_id": "00000000-0000-4000-8000-000000000001"},
+            )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertIn("CFG", ctx.exception.detail)
 
 
 if __name__ == "__main__":

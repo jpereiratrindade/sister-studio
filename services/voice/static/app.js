@@ -109,6 +109,8 @@ function updateEngineState(){
   const experimental=engine.value==="chatterbox-v3-pt-br";
   $("#engineHint").textContent=engine.value==="qwen3-tts-1.7b-base"?"Qwen 1.7B na Radeon · exige transcrição e possui alta latência.":experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
   $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
+  const cbControls=$("#chatterboxControls");
+  if(cbControls)cbControls.hidden=!experimental;
 }
 
 async function loadSystem(){
@@ -131,6 +133,10 @@ async function generateAudio(){
   const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
   form.append("engine",engine.value);
   form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
+  if(engine.value==="chatterbox-v3-pt-br"){
+    form.append("cfg_weight",$("#cfgWeight")?.value||"0.5");
+    form.append("exaggeration",$("#exaggeration")?.value||"0.5");
+  }
   setLoading(true);
   try{
     const response=await fetch("/api/generate",{method:"POST",body:form});
@@ -288,6 +294,8 @@ $("#downloadAudio").addEventListener("click",event=>{event.preventDefault();cons
 $("#downloadSrt").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-legenda.srt")});
 $("#closeComparison")?.addEventListener("click",()=>{$("#comparisonSection").hidden=true;});
 $("#temperature").addEventListener("input",updateTemperatureLabel);
+$("#cfgWeight")?.addEventListener("input",e=>{$("#cfgWeightValue").textContent=e.target.value;});
+$("#exaggeration")?.addEventListener("input",e=>{$("#exaggerationValue").textContent=e.target.value;});
 $("#startRecording").addEventListener("click",startRecording);
 $("#copySample").addEventListener("click",copySampleText);
 $("#stopRecording").addEventListener("click",stopRecording);

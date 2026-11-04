@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 import shutil
@@ -257,7 +258,12 @@ def executar_qwen(
 
 
 def executar_chatterbox(
-    items: list[tuple[str, Path]], reference: Path, manifest: Path, temperature: float
+    items: list[tuple[str, Path]],
+    reference: Path,
+    manifest: Path,
+    temperature: float,
+    exaggeration: float = 0.5,
+    cfg_weight: float = 0.5,
 ) -> None:
     if not chatterbox_disponivel():
         raise HTTPException(
@@ -276,6 +282,8 @@ def executar_chatterbox(
         str(CHATTERBOX_ADAPTER),
         "--request-json", str(manifest),
         "--temperature", str(temperature),
+        "--exaggeration", str(exaggeration),
+        "--cfg-weight", str(cfg_weight),
     ]
     try:
         result = subprocess.run(
@@ -601,6 +609,9 @@ def excluir_perfil(perfil_id: str, actor: dict = Depends(current_user)):
     remover_arquivo_do_usuario(registro["file_path"], VOICES, actor["user_id"])
     if registro.get("reference_path"):
         remover_arquivo_do_usuario(registro["reference_path"], VOICES, actor["user_id"])
+    safetensors_candidato = VOICES / str(actor["user_id"]) / f"{perfil_id}.pocket-tts.safetensors"
+    if safetensors_candidato.is_file():
+        remover_arquivo_do_usuario(str(safetensors_candidato), VOICES, actor["user_id"])
 
 
 @app.post("/api/generate")
@@ -611,9 +622,16 @@ def gerar_audio(
     paragraph_pause_ms: int = Form(650),
     temperature: float = Form(0.7),
     engine: str = Form("pocket-tts"),
+    exaggeration: float = Form(0.5),
+    cfg_weight: float = Form(0.5),
     actor: dict = Depends(current_user),
 ):
     text = text.strip()
+    paragraph_pause_ms = int(paragraph_pause_ms.default if hasattr(paragraph_pause_ms, "default") else paragraph_pause_ms)
+    temperature = float(temperature.default if hasattr(temperature, "default") else temperature)
+    exaggeration = float(exaggeration.default if hasattr(exaggeration, "default") else exaggeration)
+    cfg_weight = float(cfg_weight.default if hasattr(cfg_weight, "default") else cfg_weight)
+    engine = str(engine.default if hasattr(engine, "default") else engine)
     if not text:
         raise HTTPException(status_code=400, detail="Digite um texto para gerar o áudio.")
     if len(text) > MAX_TEXT_LENGTH:
@@ -624,6 +642,10 @@ def gerar_audio(
         raise HTTPException(status_code=400, detail="A pausa deve ficar entre 0 e 2.500 ms.")
     if not 0.3 <= temperature <= 1.2:
         raise HTTPException(status_code=400, detail="A expressividade deve ficar entre 0,3 e 1,2.")
+    if not 0.0 <= cfg_weight <= 1.0:
+        raise HTTPException(status_code=400, detail="O peso de condicionamento (CFG) deve ficar entre 0,0 e 1,0.")
+    if not 0.0 <= exaggeration <= 2.0:
+        raise HTTPException(status_code=400, detail="O fator de exagero deve ficar entre 0,0 e 2,0.")
     if engine not in {"pocket-tts", "chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"}:
         raise HTTPException(status_code=400, detail="Motor de voz inválido.")
     if engine in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"} and language != "portuguese":
@@ -637,15 +659,31 @@ def gerar_audio(
         perfil = authdb.voice_for(actor["user_id"], profile_id)
         if not perfil:
             raise HTTPException(status_code=400, detail="Perfil de voz inválido.")
-        caminho_registrado = Path(perfil["file_path"])
-        caminho_migrado = VOICES / caminho_registrado.name
-        caminho_voz = caminho_migrado if caminho_migrado.is_file() else caminho_registrado
-        if not caminho_voz.is_file():
-            raise HTTPException(status_code=410, detail="Arquivo do perfil de voz não está disponível.")
-        voice = str(caminho_voz)
         if perfil.get("reference_path"):
             reference_path = Path(perfil["reference_path"])
         reference_text = str(perfil.get("reference_text") or "").strip()
+
+        if engine == "pocket-tts":
+            caminho_registrado = Path(perfil["file_path"])
+            caminho_migrado = VOICES / caminho_registrado.name
+            caminho_voz = caminho_migrado if caminho_migrado.is_file() else caminho_registrado
+            if caminho_voz.is_file() and caminho_voz.suffix == ".safetensors":
+                voice = str(caminho_voz)
+            elif reference_path and reference_path.is_file():
+                safetensors_path = reference_path.with_name(f"{profile_id}.pocket-tts.safetensors")
+                if not safetensors_path.is_file():
+                    executar_pocket_tts([
+                        "export-voice", "--quiet", "--language", language,
+                        str(reference_path), str(safetensors_path)
+                    ])
+                voice = str(safetensors_path)
+            else:
+                raise HTTPException(status_code=410, detail="Arquivo do perfil de voz não está disponível.")
+        else:
+            if reference_path and reference_path.is_file():
+                voice = str(reference_path)
+            else:
+                raise HTTPException(status_code=410, detail="Referência de áudio não encontrada para clonagem.")
     elif not re.fullmatch(r"[a-zA-Z0-9_-]+", voice):
         raise HTTPException(status_code=400, detail="Voz inválida.")
     if engine == "chatterbox-v3-pt-br" and (
@@ -687,6 +725,8 @@ def gerar_audio(
                 reference_path,
                 user_output / f"{arquivo_id}.request.json",
                 temperature,
+                exaggeration=exaggeration,
+                cfg_weight=cfg_weight,
             )
         elif engine == "qwen3-tts-1.7b-base":
             executar_qwen(
@@ -762,7 +802,7 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     profile_id = uuid.uuid4()
     raw_path = user_voice / f"{uuid.uuid4()}_upload{extensao}"
     normalized_path = user_voice / f"{profile_id}.reference.wav"
-    voice_profile = user_voice / f"{profile_id}.pocket-tts.safetensors"
+    safetensors_path = user_voice / f"{profile_id}.pocket-tts.safetensors"
     tamanho = 0
     metadata: dict = {}
     try:
@@ -772,37 +812,44 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
                 if tamanho > MAX_VOICE_SIZE:
                     raise HTTPException(status_code=413, detail="O arquivo deve ter no máximo 50 MB.")
                 destino.write(chunk)
+        # 1. Normalização canônica neutra (PCM 24 kHz mono)
         metadata = normalizar_amostra_voz(raw_path, normalized_path)
-        executar_pocket_tts([
-            "export-voice", "--quiet", "--language", language,
-            str(normalized_path), str(voice_profile)
-        ])
-        if not voice_profile.is_file():
-            raise HTTPException(
-                status_code=500,
-                detail="O mecanismo não produziu o perfil de voz.",
+
+        # 2. Pré-compilação oportunística do Pocket-TTS:
+        # Se falhar ou não estiver disponível, o perfil canônico é preservado e
+        # o safetensors poderá ser derivado sob demanda na primeira geração.
+        try:
+            executar_pocket_tts([
+                "export-voice", "--quiet", "--language", language,
+                str(normalized_path), str(safetensors_path)
+            ])
+        except Exception as exc:
+            logging.getLogger("uvicorn.error").info(
+                "Pré-compilação Pocket-TTS adiada para lazy generation (%s)", exc
             )
+            safetensors_path.unlink(missing_ok=True)
     except Exception:
-        voice_profile.unlink(missing_ok=True)
+        safetensors_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)
         raise
     finally:
         raw_path.unlink(missing_ok=True)
 
+    caminho_armazenado = safetensors_path if safetensors_path.is_file() else normalized_path
     try:
         authdb.add_voice(
             profile_id,
             actor["user_id"],
             authdb.next_voice_name(actor["user_id"]),
             language,
-            voice_profile,
+            caminho_armazenado,
             voice_file.filename,
             normalized_path,
             metadata,
             reference_text or None,
         )
     except Exception:
-        voice_profile.unlink(missing_ok=True)
+        safetensors_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)
         raise
 

@@ -91,6 +91,15 @@
             <div class="range-label"><label for="temperature">Expressividade</label><output id="temperatureValue" for="temperature">Equilibrada</output></div>
             <input id="temperature" type="range" min="0.3" max="1.2" step="0.1" value="0.7">
             <div class="range-scale"><span>Estável</span><span>Variada</span></div>
+            <div id="chatterboxControls" hidden>
+              <div class="range-label" style="margin-top: 12px;"><label for="cfgWeight">Fidelidade ao locutor (CFG)</label><output id="cfgWeightValue" for="cfgWeight">0.5</output></div>
+              <input id="cfgWeight" type="range" min="0.1" max="1.0" step="0.05" value="0.5">
+              <div class="range-scale"><span>Flexível</span><span>Rigorosa</span></div>
+
+              <div class="range-label" style="margin-top: 12px;"><label for="exaggeration">Entonação de prosódia</label><output id="exaggerationValue" for="exaggeration">0.5</output></div>
+              <input id="exaggeration" type="range" min="0.0" max="1.5" step="0.05" value="0.5">
+              <div class="range-scale"><span>Sóbria</span><span>Expressiva</span></div>
+            </div>
             <p class="paragraph-tip">Separe os parágrafos com uma linha em branco para aplicar a pausa.</p>
           </div>
           <button class="primary-button" id="generate" type="button"><span class="button-icon"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5Z"/></svg></span><span><strong>Gerar áudio</strong><small>Processar locução localmente</small></span></button>
