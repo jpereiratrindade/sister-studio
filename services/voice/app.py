@@ -266,6 +266,29 @@ def executar_via_worker(
         return None
 
 
+def transcrever_via_worker(audio_path: Path, language: str = "portuguese") -> str | None:
+    socket_path = WORKSPACE / "var/run/voice_worker.sock"
+    if not socket_path.is_socket():
+        return None
+    try:
+        import httpx
+        transport = httpx.HTTPTransport(uds=str(socket_path))
+        with httpx.Client(transport=transport, timeout=120.0) as client:
+            payload = {
+                "audio_path": str(audio_path.resolve()),
+                "language": language,
+            }
+            res = client.post("http://worker/transcribe", json=payload)
+            if res.status_code == 200:
+                data = res.json()
+                return data.get("text", "").strip()
+            logging.getLogger("uvicorn.error").warning("Worker transcribe retornou status %s: %s", res.status_code, res.text)
+            return None
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").warning("Worker transcribe indisponível (%s)", exc)
+        return None
+
+
 def qwen_disponivel() -> bool:
     return ROCM_RUNNER.is_file() and QWEN_ADAPTER.is_file() and Path("/dev/kfd").exists()
 
@@ -876,6 +899,15 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     finally:
         raw_path.unlink(missing_ok=True)
 
+    if not reference_text:
+        # Auto-transcrição local via ASR Whisper caso o usuário não tenha digitado
+        try:
+            transcrito = transcrever_via_worker(normalized_path, language=language)
+            if transcrito:
+                reference_text = transcrito
+        except Exception:
+            pass
+
     try:
         authdb.add_voice(
             profile_id,
@@ -899,6 +931,37 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
         "reference_retained": True,
         "message": "Perfil de voz criado com sucesso.",
     }
+
+
+@app.post("/api/transcribe")
+def transcrever_audio(
+    audio_file: UploadFile = File(...),
+    language: str = Form("portuguese"),
+    actor: dict = Depends(current_user),
+):
+    extensao = Path(audio_file.filename or "audio.wav").suffix.lower()
+    if extensao not in SUPPORTED_VOICE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
+
+    user_voice = VOICES / str(actor["user_id"])
+    user_voice.mkdir(exist_ok=True)
+    raw_path = user_voice / f"transcribe_{uuid.uuid4()}{extensao}"
+    normalized_path = user_voice / f"transcribe_{uuid.uuid4()}.wav"
+    try:
+        with raw_path.open("wb") as destino:
+            while chunk := audio_file.file.read(1024 * 1024):
+                destino.write(chunk)
+        normalizar_amostra_voz(raw_path, normalized_path)
+        texto = transcrever_via_worker(normalized_path, language=language)
+        if not texto:
+            raise HTTPException(
+                status_code=503,
+                detail="Serviço de transcrição automática ASR indisponível no momento.",
+            )
+        return {"text": texto}
+    finally:
+        raw_path.unlink(missing_ok=True)
+        normalized_path.unlink(missing_ok=True)
 
 
 @app.get("/outputs/{arquivo_id}.{extensao}")

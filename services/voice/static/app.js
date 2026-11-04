@@ -301,11 +301,24 @@ $("#copySample").addEventListener("click",copySampleText);
 $("#stopRecording").addEventListener("click",stopRecording);
 $("#useRecording").addEventListener("click",()=>{const extension=recordedBlob.type.includes("ogg")?"ogg":"webm";createVoice(new File([recordedBlob],`minha-voz.${extension}`,{type:recordedBlob.type}),getSampleScriptText())});
 $("#pasteSample")?.addEventListener("click",()=>{$("#referenceText").value=getSampleScriptText();notify("Roteiro sugerido inserido na transcrição.");});
-$("#voiceFile").addEventListener("change",event=>{const file=event.target.files[0];$("#fileLabel").textContent=file?file.name:"Escolher arquivo de voz";$("#useFile").disabled=!file;});
+$("#voiceFile").addEventListener("change",event=>{const file=event.target.files[0];$("#fileLabel").textContent=file?file.name:"Escolher arquivo de voz";$("#useFile").disabled=!file;$("#autoTranscribeBtn").hidden=!file;});
+$("#autoTranscribeBtn")?.addEventListener("click",async()=>{
+  const file=$("#voiceFile").files[0];
+  if(!file)return;
+  const form=new FormData();form.append("audio_file",file);form.append("language","portuguese");
+  setLoading(true);
+  try{
+    const res=await fetch("/api/transcribe",{method:"POST",body:form});
+    if(!res.ok)throw new Error(await errorMessage(res));
+    const data=await res.json();
+    $("#referenceText").value=data.text;
+    notify("Áudio transcrito automaticamente via Whisper local.");
+  }catch(err){notify(err.message,"error");}finally{setLoading(false);}
+});
 $("#useFile").addEventListener("click",()=>{const file=$("#voiceFile").files[0];if(file)createVoice(file,$("#referenceText").value)});
 const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging")}));
 ;["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging")}));
-dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;});
+dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;$("#autoTranscribeBtn").hidden=false;});
 document.querySelectorAll(".context-link").forEach(link=>link.addEventListener("click",()=>{document.querySelectorAll(".context-link").forEach(item=>item.classList.remove("active"));link.classList.add("active")}));
 const studioHost=location.hostname;$("#compositionHome").href=`http://${studioHost}:18013/`;$("#compositionLink").href=`http://${studioHost}:18013/`;$("#videoLink").href=`http://${studioHost}:18014/`;
 updateTextStats();updateTemperatureLabel();loadSystem();loadFiles();

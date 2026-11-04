@@ -205,7 +205,10 @@
             <input id="voiceFile" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,audio/*" hidden>
             <div class="transcript-header">
               <label for="referenceText">Transcrição exata · necessária para Qwen</label>
-              <button id="pasteSample" class="chip-button" type="button">Usar roteiro sugerido</button>
+              <div style="display: flex; gap: 6px;">
+                <button id="autoTranscribeBtn" class="chip-button" type="button" hidden>Transcrever áudio (ASR)</button>
+                <button id="pasteSample" class="chip-button" type="button">Usar roteiro sugerido</button>
+              </div>
             </div>
             <textarea id="referenceText" class="reference-transcript" maxlength="2000" rows="4" placeholder="Digite exatamente o que é falado na amostra, respeitando parágrafos e pausas."></textarea>
             <button id="useFile" class="link-button" type="button" disabled>Criar perfil com este arquivo →</button>

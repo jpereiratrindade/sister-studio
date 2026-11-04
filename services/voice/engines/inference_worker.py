@@ -45,6 +45,11 @@ class SynthesisRequest(BaseModel):
     items: list[SynthesisItem]
 
 
+class TranscribeRequest(BaseModel):
+    audio_path: str = Field(..., description="Absolute path to WAV audio file")
+    language: str = Field("portuguese", description="Spoken language ID")
+
+
 def get_qwen_model():
     if "qwen3-tts-1.7b-base" not in _MODELS:
         started = time.monotonic()
@@ -89,6 +94,23 @@ def get_chatterbox_model():
             _MODELS["chatterbox-v3-pt-br"] = model
             _MODEL_LOAD_TIMES["chatterbox-v3-pt-br"] = time.monotonic() - started
     return _MODELS["chatterbox-v3-pt-br"]
+
+
+def get_whisper_pipeline():
+    if "whisper-base" not in _MODELS:
+        started = time.monotonic()
+        with contextlib.redirect_stdout(sys.stderr):
+            import torch
+            from transformers import pipeline
+
+            _MODELS["whisper-base"] = pipeline(
+                "automatic-speech-recognition",
+                model="openai/whisper-base",
+                device="cuda:0" if torch.cuda.is_available() else "cpu",
+                torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+            )
+            _MODEL_LOAD_TIMES["whisper-base"] = time.monotonic() - started
+    return _MODELS["whisper-base"]
 
 
 @app.get("/health")
@@ -177,6 +199,33 @@ def synthesize(req: SynthesisRequest):
         "generation_seconds": gen_seconds,
         "realtime_factor": round(gen_seconds / max(0.001, total_audio_seconds), 3),
         "cached_model": was_cached,
+    }
+
+
+@app.post("/transcribe")
+def transcribe(req: TranscribeRequest):
+    audio_path = Path(req.audio_path)
+    if not audio_path.is_file():
+        raise HTTPException(status_code=400, detail="Arquivo de áudio não encontrado.")
+
+    started = time.monotonic()
+    audio, sr = sf.read(str(audio_path))
+    asr = get_whisper_pipeline()
+    with contextlib.redirect_stdout(sys.stderr):
+        res = asr(
+            {"sampling_rate": sr, "raw": audio},
+            generate_kwargs={"language": req.language, "task": "transcribe"},
+            return_timestamps=True,
+        )
+    elapsed = round(time.monotonic() - started, 3)
+    duration = round(sf.info(str(audio_path)).duration, 3)
+
+    return {
+        "text": res["text"].strip(),
+        "chunks": res.get("chunks", []),
+        "audio_seconds": duration,
+        "transcription_seconds": elapsed,
+        "realtime_factor": round(elapsed / max(0.001, duration), 3),
     }
 
 

@@ -20,6 +20,8 @@ from app import (
     gerar_audio,
     listar_vozes,
     normalizar_amostra_voz,
+    transcrever_audio,
+    transcrever_via_worker,
 )
 
 
@@ -305,6 +307,26 @@ class VoiceDecouplingTests(unittest.TestCase):
             s.close()
             self.assertIsNotNone(res)
             self.assertTrue(res["cached_model"])
+
+    @patch("app.transcrever_via_worker")
+    @patch("app.normalizar_amostra_voz")
+    def test_transcribe_endpoint_processes_audio(self, mock_norm, mock_transcribe):
+        mock_norm.return_value = {}
+        mock_transcribe.return_value = "Transcrição automática de teste."
+
+        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+            tmp.write(b"RIFF" + b"\x00" * 100)
+            tmp.seek(0)
+            upload_file = UploadFile(filename="amostra.wav", file=tmp)
+
+            res = transcrever_audio(
+                audio_file=upload_file,
+                language="portuguese",
+                actor={"user_id": "00000000-0000-4000-8000-000000000001"},
+            )
+
+        self.assertEqual(res["text"], "Transcrição automática de teste.")
+        mock_transcribe.assert_called_once()
 
 
 if __name__ == "__main__":
