@@ -159,6 +159,21 @@ async function generateAudio(){
   }catch(error){notify(error.message,"error");}finally{setLoading(false);}
 }
 
+async function autoTranscribeBlob(blob, targetInput){
+  const form=new FormData();
+  const extension=blob.type.includes("ogg")?"ogg":"webm";
+  form.append("audio_file",new File([blob],`audio.${extension}`,{type:blob.type}));
+  form.append("language","portuguese");
+  notify("Transcrevendo áudio via Whisper local...","info");
+  try{
+    const res=await fetch("/api/transcribe",{method:"POST",body:form});
+    if(!res.ok)throw new Error(await errorMessage(res));
+    const data=await res.json();
+    if(targetInput)targetInput.value=data.text;
+    notify("Transcrição exata obtida via Whisper local.");
+  }catch(err){notify(`Não foi possível transcrever automaticamente: ${err.message}`,"error");}
+}
+
 async function startRecording(){
   if(!window.isSecureContext){notify("O microfone exige HTTPS. Abra o endereço seguro informado pelo servidor.","error");return;}
   if(!navigator.mediaDevices?.getUserMedia){notify("O navegador não disponibilizou o microfone. Confira a permissão do site.","error");return;}
@@ -172,13 +187,17 @@ async function startRecording(){
     mediaRecorder.onstop=()=>{
       recordedBlob=new Blob(recordingChunks,{type:mediaRecorder.mimeType||"audio/webm"});
       const preview=$("#recordingPreview");preview.src=URL.createObjectURL(recordedBlob);preview.hidden=false;
-      $("#useRecording").disabled=false;stream.getTracks().forEach(track=>track.stop());
+      const transcriptWrap=$("#recordingTranscriptWrap");
+      if(transcriptWrap)transcriptWrap.hidden=false;
+      $("#useRecording").disabled=false;
+      stream.getTracks().forEach(track=>track.stop());
+      autoTranscribeBlob(recordedBlob,$("#recordingReferenceText"));
     };
-    mediaRecorder.start();recordingSeconds=0;updateRecordingTime();
+    mediaRecorder.start(250);recordingSeconds=0;updateRecordingTime();
     recordingTimer=setInterval(()=>{recordingSeconds+=1;updateRecordingTime();if(recordingSeconds>=30)stopRecording();},1000);
     $(".recorder-state").classList.add("recording");$("#recordingLabel").textContent="Gravando sua amostra";
     $("#startRecording").disabled=true;$("#stopRecording").disabled=false;$("#useRecording").disabled=true;
-  }catch{notify("Não foi possível acessar o microfone. Verifique a permissão do navegador.","error");}
+  }catch(err){notify(`Não foi possível acessar o microfone: ${err.message}`,"error");}
 }
 
 function updateRecordingTime(){const m=String(Math.floor(recordingSeconds/60)).padStart(2,"0");const s=String(recordingSeconds%60).padStart(2,"0");$("#recordingTime").textContent=`${m}:${s}`;}
@@ -299,23 +318,38 @@ $("#exaggeration")?.addEventListener("input",e=>{$("#exaggerationValue").textCon
 $("#startRecording").addEventListener("click",startRecording);
 $("#copySample").addEventListener("click",copySampleText);
 $("#stopRecording").addEventListener("click",stopRecording);
-$("#useRecording").addEventListener("click",()=>{const extension=recordedBlob.type.includes("ogg")?"ogg":"webm";createVoice(new File([recordedBlob],`minha-voz.${extension}`,{type:recordedBlob.type}),getSampleScriptText())});
-$("#pasteSample")?.addEventListener("click",()=>{$("#referenceText").value=getSampleScriptText();notify("Roteiro sugerido inserido na transcrição.");});
-$("#voiceFile").addEventListener("change",event=>{const file=event.target.files[0];$("#fileLabel").textContent=file?file.name:"Escolher arquivo de voz";$("#useFile").disabled=!file;$("#autoTranscribeBtn").hidden=!file;});
+$("#useRecording").addEventListener("click",()=>{
+  if(!recordedBlob)return;
+  const extension=recordedBlob.type.includes("ogg")?"ogg":"webm";
+  const refText=$("#recordingReferenceText")?.value.trim()||getSampleScriptText();
+  createVoice(new File([recordedBlob],`minha-voz.${extension}`,{type:recordedBlob.type}),refText);
+});
+$("#pasteRecSample")?.addEventListener("click",()=>{
+  $("#recordingReferenceText").value=getSampleScriptText();
+  notify("Roteiro sugerido inserido na transcrição.");
+});
+$("#autoTranscribeRecBtn")?.addEventListener("click",()=>{
+  if(recordedBlob)autoTranscribeBlob(recordedBlob,$("#recordingReferenceText"));
+});
+$("#pasteSample")?.addEventListener("click",()=>{
+  $("#referenceText").value=getSampleScriptText();
+  notify("Roteiro sugerido inserido na transcrição.");
+});
+$("#voiceFile").addEventListener("change",event=>{
+  const file=event.target.files[0];
+  $("#fileLabel").textContent=file?file.name:"Escolher arquivo de voz";
+  $("#useFile").disabled=!file;
+  $("#autoTranscribeBtn").hidden=!file;
+});
 $("#autoTranscribeBtn")?.addEventListener("click",async()=>{
   const file=$("#voiceFile").files[0];
   if(!file)return;
-  const form=new FormData();form.append("audio_file",file);form.append("language","portuguese");
-  setLoading(true);
-  try{
-    const res=await fetch("/api/transcribe",{method:"POST",body:form});
-    if(!res.ok)throw new Error(await errorMessage(res));
-    const data=await res.json();
-    $("#referenceText").value=data.text;
-    notify("Áudio transcrito automaticamente via Whisper local.");
-  }catch(err){notify(err.message,"error");}finally{setLoading(false);}
+  autoTranscribeBlob(file,$("#referenceText"));
 });
-$("#useFile").addEventListener("click",()=>{const file=$("#voiceFile").files[0];if(file)createVoice(file,$("#referenceText").value)});
+$("#useFile").addEventListener("click",()=>{
+  const file=$("#voiceFile").files[0];
+  if(file)createVoice(file,$("#referenceText").value.trim());
+});
 const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging")}));
 ;["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging")}));
 dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;$("#autoTranscribeBtn").hidden=false;});

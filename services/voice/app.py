@@ -266,7 +266,7 @@ def executar_via_worker(
         return None
 
 
-def transcrever_via_worker(audio_path: Path, language: str = "portuguese") -> str | None:
+def transcrever_via_worker(audio_path: Path, language: str = "portuguese") -> dict | None:
     socket_path = WORKSPACE / "var/run/voice_worker.sock"
     if not socket_path.is_socket():
         return None
@@ -280,8 +280,7 @@ def transcrever_via_worker(audio_path: Path, language: str = "portuguese") -> st
             }
             res = client.post("http://worker/transcribe", json=payload)
             if res.status_code == 200:
-                data = res.json()
-                return data.get("text", "").strip()
+                return res.json()
             logging.getLogger("uvicorn.error").warning("Worker transcribe retornou status %s: %s", res.status_code, res.text)
             return None
     except Exception as exc:
@@ -296,6 +295,13 @@ def qwen_disponivel() -> bool:
 def executar_qwen(
     items: list[tuple[str, Path]], reference: Path, reference_text: str, manifest: Path
 ) -> None:
+    ref_stem = reference.stem.split(".")[0]
+    qwen_wav = reference.with_name(f"{ref_stem}.qwen.wav")
+    qwen_txt = reference.with_name(f"{ref_stem}.qwen.txt")
+    if qwen_wav.is_file() and qwen_txt.is_file():
+        reference = qwen_wav
+        reference_text = qwen_txt.read_text(encoding="utf-8").strip()
+
     res = executar_via_worker(
         engine="qwen3-tts-1.7b-base",
         items=items,
@@ -899,14 +905,43 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     finally:
         raw_path.unlink(missing_ok=True)
 
+    transcription_data = None
     if not reference_text:
         # Auto-transcrição local via ASR Whisper caso o usuário não tenha digitado
         try:
-            transcrito = transcrever_via_worker(normalized_path, language=language)
-            if transcrito:
-                reference_text = transcrito
+            transcription_data = transcrever_via_worker(normalized_path, language=language)
+            if transcription_data and transcription_data.get("text"):
+                reference_text = transcription_data["text"]
         except Exception:
             pass
+    elif metadata.get("duration", 0) > 12.0:
+        try:
+            transcription_data = transcrever_via_worker(normalized_path, language=language)
+        except Exception:
+            pass
+
+    # Snippet otimizado para Qwen (3 a 10s) se a amostra for longa
+    if metadata.get("duration", 0) > 12.0 and transcription_data and transcription_data.get("chunks"):
+        chunks = transcription_data["chunks"]
+        if chunks:
+            c0 = chunks[0]
+            start_sec = c0["timestamp"][0] or 0.0
+            end_sec = c0["timestamp"][1] or min(8.0, metadata.get("duration", 8.0))
+            if end_sec - start_sec < 3.0 and len(chunks) > 1:
+                end_sec = chunks[1]["timestamp"][1] or (start_sec + 6.0)
+                snippet_text = (c0["text"] + " " + chunks[1]["text"]).strip()
+            else:
+                snippet_text = c0["text"].strip()
+            
+            qwen_wav = user_voice / f"{profile_id}.qwen.wav"
+            qwen_txt = user_voice / f"{profile_id}.qwen.txt"
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-ss", str(start_sec), "-to", str(end_sec),
+                "-i", str(normalized_path), "-c", "copy", str(qwen_wav)
+            ], check=False)
+            if qwen_wav.is_file():
+                qwen_txt.write_text(snippet_text, encoding="utf-8")
 
     try:
         authdb.add_voice(
@@ -952,13 +987,13 @@ def transcrever_audio(
             while chunk := audio_file.file.read(1024 * 1024):
                 destino.write(chunk)
         normalizar_amostra_voz(raw_path, normalized_path)
-        texto = transcrever_via_worker(normalized_path, language=language)
-        if not texto:
+        info = transcrever_via_worker(normalized_path, language=language)
+        if not info or not info.get("text"):
             raise HTTPException(
                 status_code=503,
                 detail="Serviço de transcrição automática ASR indisponível no momento.",
             )
-        return {"text": texto}
+        return {"text": info["text"], "chunks": info.get("chunks", [])}
     finally:
         raw_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)

@@ -312,7 +312,7 @@ class VoiceDecouplingTests(unittest.TestCase):
     @patch("app.normalizar_amostra_voz")
     def test_transcribe_endpoint_processes_audio(self, mock_norm, mock_transcribe):
         mock_norm.return_value = {}
-        mock_transcribe.return_value = "Transcrição automática de teste."
+        mock_transcribe.return_value = {"text": "Transcrição automática de teste.", "chunks": []}
 
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             tmp.write(b"RIFF" + b"\x00" * 100)

@@ -179,9 +179,9 @@
         <div class="lab-grid">
           <article class="lab-card">
             <span class="lab-icon"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
-            <div><span class="tag">RECOMENDADO</span><h3>Gravar minha voz</h3><p>Faça uma leitura clara, sem música ou ruído ao fundo, entre 20 e 30 segundos.</p></div>
+            <div><span class="tag">RECOMENDADO</span><h3>Gravar minha voz</h3><p>Faça uma leitura clara, sem música ou ruído ao fundo, entre 10 e 30 segundos.</p></div>
             <div class="sample-script">
-              <div><span>ROTEIRO ESTRUTURADO · 25–30 SEGUNDOS</span><button id="copySample" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>Copiar</button></div>
+              <div><span>ROTEIRO ESTRUTURADO · LEITURA NATURAL</span><button id="copySample" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>Copiar</button></div>
               <blockquote id="sampleText">
                 <p>O manejo do campo nativo exige decisões diárias baseadas na observação atenta do ambiente. Não trabalhamos com uma pastagem uniforme; existem muitas espécies convivendo no mesmo espaço.</p>
                 <div class="script-pause-marker"><span>⏸ Pausa de 1 s · respirar</span></div>
@@ -189,13 +189,23 @@
                 <div class="script-pause-marker"><span>⏸ Pausa de 1 s · respirar</span></div>
                 <p>Às oito horas e vinte e cinco minutos, registramos chuva recente e três áreas em recuperação. Manejar bem o campo não é controlar a natureza, mas trabalhar em harmonia com ela.</p>
               </blockquote>
-              <p>Faça uma breve pausa de 1 segundo para respirar entre os parágrafos. Leia no seu ritmo natural de conversa.</p>
+              <p>Dica: ler apenas o primeiro parágrafo (10 a 15 s) ou a leitura completa no seu ritmo natural.</p>
             </div>
             <div class="microphone-readiness" id="microphoneReadiness"><i></i><span>Verificando acesso seguro ao microfone...</span></div>
             <div class="recorder-state"><i id="recordingDot"></i><strong id="recordingTime">00:00</strong><span id="recordingLabel">Pronto para gravar</span></div>
             <audio id="recordingPreview" controls hidden></audio>
             <div class="split-actions"><button id="startRecording" class="outline-button" type="button">Iniciar gravação</button><button id="stopRecording" class="outline-button danger" type="button" disabled>Parar</button></div>
-            <button id="useRecording" class="link-button" type="button" disabled>Criar perfil com esta gravação →</button>
+            <div id="recordingTranscriptWrap" hidden>
+              <div class="transcript-header">
+                <label for="recordingReferenceText">Transcrição exata · gerada via ASR</label>
+                <div style="display: flex; gap: 6px;">
+                  <button id="autoTranscribeRecBtn" class="chip-button" type="button">Transcrever gravação (ASR)</button>
+                  <button id="pasteRecSample" class="chip-button" type="button">Usar roteiro</button>
+                </div>
+              </div>
+              <textarea id="recordingReferenceText" class="reference-transcript" maxlength="2000" rows="3" placeholder="A transcrição da sua gravação aparecerá aqui automaticamente..."></textarea>
+            </div>
+            <button id="useRecording" class="primary-button" type="button" disabled>Criar perfil com esta gravação</button>
           </article>
 
           <article class="lab-card">
@@ -210,8 +220,8 @@
                 <button id="pasteSample" class="chip-button" type="button">Usar roteiro sugerido</button>
               </div>
             </div>
-            <textarea id="referenceText" class="reference-transcript" maxlength="2000" rows="4" placeholder="Digite exatamente o que é falado na amostra, respeitando parágrafos e pausas."></textarea>
-            <button id="useFile" class="link-button" type="button" disabled>Criar perfil com este arquivo →</button>
+            <textarea id="referenceText" class="reference-transcript" maxlength="2000" rows="4" placeholder="Digite exatamente o que é falado na amostra ou use a transcrição automática (ASR)."></textarea>
+            <button id="useFile" class="primary-button" type="button" disabled>Criar perfil com este arquivo</button>
           </article>
         </div>
       </section>

@@ -97,20 +97,21 @@ def get_chatterbox_model():
 
 
 def get_whisper_pipeline():
-    if "whisper-base" not in _MODELS:
+    model_name = os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
+    if "whisper" not in _MODELS:
         started = time.monotonic()
         with contextlib.redirect_stdout(sys.stderr):
             import torch
             from transformers import pipeline
 
-            _MODELS["whisper-base"] = pipeline(
+            _MODELS["whisper"] = pipeline(
                 "automatic-speech-recognition",
-                model="openai/whisper-base",
+                model=model_name,
                 device="cuda:0" if torch.cuda.is_available() else "cpu",
                 torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
             )
-            _MODEL_LOAD_TIMES["whisper-base"] = time.monotonic() - started
-    return _MODELS["whisper-base"]
+            _MODEL_LOAD_TIMES["whisper"] = time.monotonic() - started
+    return _MODELS["whisper"]
 
 
 @app.get("/health")
@@ -151,14 +152,19 @@ def synthesize(req: SynthesisRequest):
     if req.engine == "qwen3-tts-1.7b-base":
         if not req.reference_text.strip():
             raise HTTPException(status_code=400, detail="Qwen exige transcrição da referência.")
+        ref_stem = ref_path.stem.split(".")[0]
+        qwen_wav = ref_path.with_name(f"{ref_stem}.qwen.wav")
+        qwen_txt = ref_path.with_name(f"{ref_stem}.qwen.txt")
+        actual_ref = str(qwen_wav.resolve()) if qwen_wav.is_file() else str(ref_path.resolve())
+        actual_txt = qwen_txt.read_text(encoding="utf-8").strip() if (qwen_wav.is_file() and qwen_txt.is_file()) else req.reference_text
         model = get_qwen_model()
         for item in req.items:
             with contextlib.redirect_stdout(sys.stderr):
                 wavs, sample_rate = model.generate_voice_clone(
                     text=item.text,
                     language="Portuguese",
-                    ref_audio=str(ref_path.resolve()),
-                    ref_text=req.reference_text,
+                    ref_audio=actual_ref,
+                    ref_text=actual_txt,
                 )
             out_path = Path(item.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
