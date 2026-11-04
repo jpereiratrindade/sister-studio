@@ -100,7 +100,7 @@ function updateEngineState(){
   if(chatterbox)chatterbox.disabled=chatterbox.dataset.available!=="true";
   if(engine.selectedOptions[0]?.disabled)engine.value="pocket-tts";
   const experimental=engine.value==="chatterbox-v3-pt-br";
-  $("#engineHint").textContent=experimental?"PT-BR experimental · maior fidelidade potencial, geração mais lenta em CPU.":"Motor padrão local, otimizado para CPU.";
+  $("#engineHint").textContent=experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
   $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
 }
 

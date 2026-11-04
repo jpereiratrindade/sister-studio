@@ -28,6 +28,8 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
   usuário a gravar uma referência PT-BR compatível, sem parecer indisponível.
 - locuções segmentadas do Chatterbox reutilizam uma única carga do modelo por
   requisição, eliminando a recarga custosa em cada parágrafo.
+- critério de aceitação agora reprova clonagem que altere sotaque, pronúncia ou
+  prosódia individual, mesmo quando o timbre parece semelhante.
 
 ## [0.3.0-alpha.10] - 2026-07-28
 
