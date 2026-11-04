@@ -26,6 +26,8 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
 - Chatterbox agora pode ser selecionado antes da criação do perfil e orienta o
   usuário a gravar uma referência PT-BR compatível, sem parecer indisponível.
+- locuções segmentadas do Chatterbox reutilizam uma única carga do modelo por
+  requisição, eliminando a recarga custosa em cada parágrafo.
 
 ## [0.3.0-alpha.10] - 2026-07-28
 

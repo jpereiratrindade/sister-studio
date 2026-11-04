@@ -15,6 +15,7 @@ MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser()
     result.add_argument("--describe", action="store_true")
+    result.add_argument("--request-json", type=Path)
     result.add_argument("--text")
     result.add_argument("--reference", type=Path)
     result.add_argument("--reference-text")
@@ -39,7 +40,12 @@ def main() -> int:
     if args.describe:
         print(json.dumps(describe(), ensure_ascii=False))
         return 0
-    if not all((args.text, args.reference, args.reference_text, args.output)):
+    request = None
+    if args.request_json:
+        request = json.loads(args.request_json.read_text(encoding="utf-8"))
+        args.reference = Path(request["reference"])
+        args.reference_text = request["reference_text"]
+    if request is None and not all((args.text, args.reference, args.reference_text, args.output)):
         parser().error(
             "--text, --reference, --reference-text e --output são obrigatórios"
         )
@@ -62,21 +68,24 @@ def main() -> int:
             attn_implementation="sdpa",
         )
     loaded = time.monotonic()
-    with contextlib.redirect_stdout(sys.stderr):
-        wavs, sample_rate = model.generate_voice_clone(
-            text=args.text,
-            language="Portuguese",
-            ref_audio=str(args.reference.resolve()),
-            ref_text=args.reference_text,
-        )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(args.output, wavs[0], sample_rate, subtype="PCM_16")
+    items = request["items"] if request else [{"text": args.text, "output": str(args.output)}]
+    durations = []
+    for item in items:
+        with contextlib.redirect_stdout(sys.stderr):
+            wavs, sample_rate = model.generate_voice_clone(
+                text=item["text"], language="Portuguese",
+                ref_audio=str(args.reference.resolve()), ref_text=args.reference_text,
+            )
+        output = Path(item["output"])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(output, wavs[0], sample_rate, subtype="PCM_16")
+        durations.append(sf.info(output).duration)
     finished = time.monotonic()
-    duration = sf.info(args.output).duration
+    duration = sum(durations)
     print(json.dumps({
         **describe(),
         "device": args.device,
-        "output": str(args.output.resolve()),
+        "outputs": len(items),
         "audio_seconds": round(duration, 3),
         "load_seconds": round(loaded - started, 3),
         "generation_seconds": round(finished - loaded, 3),

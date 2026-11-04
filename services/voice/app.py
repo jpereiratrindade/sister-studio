@@ -221,7 +221,7 @@ def chatterbox_disponivel() -> bool:
 
 
 def executar_chatterbox(
-    text: str, reference: Path, output: Path, temperature: float
+    items: list[tuple[str, Path]], reference: Path, manifest: Path, temperature: float
 ) -> None:
     if not chatterbox_disponivel():
         raise HTTPException(
@@ -231,12 +231,14 @@ def executar_chatterbox(
     environment = os.environ.copy()
     environment["CHATTERBOX_PT_BR_ROOT"] = str(CHATTERBOX_ROOT)
     environment.setdefault("HF_HOME", str(WORKSPACE / "var/models/huggingface"))
+    manifest.write_text(json.dumps({
+        "reference": str(reference),
+        "items": [{"text": text, "output": str(output)} for text, output in items],
+    }, ensure_ascii=False), encoding="utf-8")
     command = [
         str(CHATTERBOX_VENV / "bin/python"),
         str(CHATTERBOX_ADAPTER),
-        "--text", text,
-        "--reference", str(reference),
-        "--output", str(output),
+        "--request-json", str(manifest),
         "--temperature", str(temperature),
     ]
     try:
@@ -249,6 +251,8 @@ def executar_chatterbox(
         raise HTTPException(status_code=500, detail=detail[-1200:]) from exc
     except (FileNotFoundError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=503, detail="Chatterbox PT-BR indisponível.") from exc
+    finally:
+        manifest.unlink(missing_ok=True)
 
 
 def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
@@ -611,17 +615,25 @@ def gerar_audio(
     segmentos_srt: list[tuple[str, float, float]] = []
     sample_rate: int | None = None
     try:
+        partes = [
+            output_file if len(segmentos) == 1 else user_output / f"{arquivo_id}.part-{indice}.wav"
+            for indice in range(len(segmentos))
+        ]
+        if engine == "chatterbox-v3-pt-br":
+            if any(len(trecho) > 300 for trecho, _ in segmentos):
+                raise HTTPException(
+                    status_code=400,
+                    detail="No Chatterbox, cada trecho entre pausas aceita até 300 caracteres.",
+                )
+            executar_chatterbox(
+                [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
+                reference_path,
+                user_output / f"{arquivo_id}.request.json",
+                temperature,
+            )
         for indice, (trecho, pausa) in enumerate(segmentos):
-            parte = output_file if len(segmentos) == 1 else user_output / f"{arquivo_id}.part-{indice}.wav"
-            partes.append(parte)
-            if engine == "chatterbox-v3-pt-br":
-                if len(trecho) > 300:
-                    raise HTTPException(
-                        status_code=400,
-                        detail="No Chatterbox, cada trecho entre pausas aceita até 300 caracteres.",
-                    )
-                executar_chatterbox(trecho, reference_path, parte, temperature)
-            else:
+            parte = partes[indice]
+            if engine != "chatterbox-v3-pt-br":
                 executar_pocket_tts([
                     "generate", "--text", trecho, "--language", language,
                     "--voice", voice, "--temperature", str(temperature),

@@ -17,6 +17,7 @@ SPACE_REVISION = "9e515821e826e207cd617a0fdd0223899ed108ea"
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser()
     result.add_argument("--describe", action="store_true")
+    result.add_argument("--request-json", type=Path)
     result.add_argument("--text")
     result.add_argument("--reference", type=Path)
     result.add_argument("--output", type=Path)
@@ -45,9 +46,13 @@ def main() -> int:
     if args.describe:
         print(json.dumps(describe(), ensure_ascii=False))
         return 0
-    if not args.text or not args.reference or not args.output:
+    request = None
+    if args.request_json:
+        request = json.loads(args.request_json.read_text(encoding="utf-8"))
+        args.reference = Path(request["reference"])
+    if request is None and (not args.text or not args.reference or not args.output):
         parser().error("--text, --reference e --output são obrigatórios")
-    if len(args.text) > 300:
+    if request is None and len(args.text) > 300:
         parser().error("--text aceita no máximo 300 caracteres por segmento")
     if not args.reference.is_file():
         parser().error("arquivo de referência não encontrado")
@@ -79,25 +84,29 @@ def main() -> int:
     with contextlib.redirect_stdout(sys.stderr):
         model = ChatterboxTTS.from_pretrained(device)
     loaded = time.monotonic()
-    with contextlib.redirect_stdout(sys.stderr):
-        wav = model.generate(
-            args.text,
-            audio_prompt_path=str(args.reference.resolve()),
-            exaggeration=args.exaggeration,
-            temperature=args.temperature,
-            cfg_weight=args.cfg_weight,
-            language_id="pt",
-        )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(args.output, wav.squeeze(0).cpu().numpy(), model.sr, subtype="PCM_16")
+    items = request["items"] if request else [{"text": args.text, "output": str(args.output)}]
+    durations = []
+    for item in items:
+        if not item["text"] or len(item["text"]) > 300:
+            raise SystemExit("cada trecho deve conter entre 1 e 300 caracteres")
+        with contextlib.redirect_stdout(sys.stderr):
+            wav = model.generate(
+                item["text"], audio_prompt_path=str(args.reference.resolve()),
+                exaggeration=args.exaggeration, temperature=args.temperature,
+                cfg_weight=args.cfg_weight, language_id="pt",
+            )
+        output = Path(item["output"])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(output, wav.squeeze(0).cpu().numpy(), model.sr, subtype="PCM_16")
+        durations.append(sf.info(output).duration)
     finished = time.monotonic()
-    duration = sf.info(args.output).duration
+    duration = sum(durations)
     print(
         json.dumps(
             {
                 **describe(),
                 "device": device,
-                "output": str(args.output.resolve()),
+                "outputs": len(items),
                 "audio_seconds": round(duration, 3),
                 "load_seconds": round(loaded - started, 3),
                 "generation_seconds": round(finished - loaded, 3),
