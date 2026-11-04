@@ -7,7 +7,9 @@ cd "$ROOT_DIR"
 
 "$VENV_DIR/bin/python" -m py_compile app.py authdb.py cert_server.py
 "$VENV_DIR/bin/python" -m py_compile engines/chatterbox_pt_br.py
+"$VENV_DIR/bin/python" -m py_compile engines/qwen3_tts.py
 "$VENV_DIR/bin/python" engines/chatterbox_pt_br.py --describe | grep -q 'chatterbox-v3-pt-br'
+"$VENV_DIR/bin/python" engines/qwen3_tts.py --describe | grep -q 'qwen3-tts-1.7b-base'
 "$VENV_DIR/bin/python" -m unittest discover -s tests -v
 bash -n run.sh scripts/*.sh
 python3 -m json.tool ../../contracts/system_manifest.json >/dev/null

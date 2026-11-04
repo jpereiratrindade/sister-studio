@@ -10,6 +10,8 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
   bootstrap CPU reproduzível e benchmark A/B contra Pocket TTS;
 - seletor de motor na interface de Voz, habilitando Chatterbox para perfis PT-BR
   que possuam referência canônica preservada;
+- runtime experimental AMD ROCm 7.2.1 isolado e adapter local do
+  Qwen3-TTS 1.7B Base para avaliação na Radeon RX 7900 XTX;
 - preservação privada da referência WAV canônica para permitir perfis derivados
   por motor sem novo envio da voz;
 - métricas de volume, saturação, silêncio e duração para amostras vocais.

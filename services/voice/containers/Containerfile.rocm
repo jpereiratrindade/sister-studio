@@ -1,0 +1,12 @@
+FROM docker.io/rocm/pytorch:rocm7.2.1_ubuntu24.04_py3.12_pytorch_release_2.9.1
+
+RUN python -m pip install --no-cache-dir \
+    "setuptools<81" \
+    numpy==1.26.4 soundfile resampy==0.4.3 librosa==0.10.0 s3tokenizer \
+    transformers diffusers==0.29.0 omegaconf==2.3.0 resemble-perth==1.0.1 \
+    silero-vad==5.1.2 conformer==0.3.2 safetensors qwen-tts
+
+RUN apt-get update && apt-get install -y --no-install-recommends sox libsox-fmt-all \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace

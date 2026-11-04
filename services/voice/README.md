@@ -57,6 +57,24 @@ O candidato PT-BR usa ambiente e pesos isolados do Pocket TTS:
 Código, ambientes, pesos, referências e resultados ficam sob `var/`. O adapter
 fixa a revisão oficial do Space e sempre grava áudio com watermark PerTh. Ele
 ainda não substitui o Pocket TTS nem aparece como motor padrão do produto.
+
+## GPU AMD ROCm e Qwen3-TTS
+
+A Radeon RX 7900 XTX pode usar o runtime isolado ROCm 7.2.1:
+
+```bash
+../../scripts/bootstrap_voice_rocm.sh
+../../scripts/run_voice_rocm.sh python engines/qwen3_tts.py --describe
+```
+
+A imagem local inclui Chatterbox e `Qwen/Qwen3-TTS-12Hz-1.7B-Base`. Pesos e
+cache permanecem sob `var/models/`. Qwen exige áudio e transcrição exata da
+referência. O runtime GPU é experimental e não é iniciado automaticamente.
+
+Nos testes locais iniciais, Chatterbox ROCm não superou o caminho CPU por causa
+do decoder S3Gen/MIOpen. Qwen funcionou em BF16/SDPA, mas apresentou alta
+latência sem FlashAttention compatível. Nenhum deles deve virar padrão antes de
+um worker persistente e novo benchmark.
 - modelos de inferência: `../../var/models/huggingface/`;
 - proprietário técnico e metadados: PostgreSQL.
 
