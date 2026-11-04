@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
-## Não publicado
+## [0.3.0-alpha.11] - 2026-11-04
 
 ### Adicionado
 
