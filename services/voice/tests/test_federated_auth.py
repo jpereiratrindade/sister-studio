@@ -179,10 +179,11 @@ class VoiceSampleQualityTests(unittest.TestCase):
 
 
 class VoiceDecouplingTests(unittest.TestCase):
+    @patch("app.authdb.next_voice_name", return_value="Minha voz")
     @patch("app.authdb.add_voice")
     @patch("app.normalizar_amostra_voz")
     def test_voice_export_creates_pure_canonical_reference(
-        self, normalizar, add_voice
+        self, normalizar, add_voice, next_voice_name
     ):
         normalizar.return_value = {"warnings": [], "clipping_percent": 0.0, "rms_dbfs": -20.0}
 
