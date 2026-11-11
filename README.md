@@ -139,3 +139,9 @@ Sister-Studio é software livre distribuído sob a
 `GPL-3.0-only`.
 
 Copyright © 2026 Sister-Studio contributors.
+
+## Premissas de desenvolvimento
+
+**Simples, leve. Sempre pronto. Sempre incompleto!**
+
+[Significado e símbolos das premissas](docs/sister-principles/README.md).
