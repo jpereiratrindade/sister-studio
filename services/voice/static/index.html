@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
-  <link rel="stylesheet" href="/static/style.css?v=0.3.0">
+  <link rel="stylesheet" href="/static/style.css?v=0.3.0-rev2">
 </head>
 <body>
   <div class="app-shell">
@@ -31,6 +31,7 @@
           <span class="nav-section-title">Voz</span>
           <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
           <a class="context-link subitem" href="#voiceLab">Laboratório de voz</a>
+          <a class="context-link subitem" href="#transcription">Transcrição de áudio</a>
           <a class="context-link subitem" href="#tips">Boas práticas</a>
         </div>
       </nav>
@@ -73,7 +74,7 @@
         <aside class="panel settings">
           <div class="panel-heading compact"><div><span class="step">02</span><div><h2>Configuração</h2><p>Defina idioma e identidade vocal.</p></div></div></div>
           <label for="engine">Motor de voz</label>
-          <div class="select-wrap"><select id="engine"><option value="pocket-tts">Pocket TTS 2 · rápido</option></select></div>
+          <div class="select-wrap"><select id="engine"><option value="pocket-tts">Pocket TTS 2 · rápido</option><option value="f5-tts-base">F5-TTS Base · Rápido / CPU</option></select></div>
           <p class="paragraph-tip" id="engineHint">Motor padrão local, otimizado para CPU.</p>
           <label for="language">Idioma da locução</label>
           <div class="select-wrap"><select id="language"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="french">Francês</option><option value="german">Alemão</option><option value="italian">Italiano</option></select></div>
@@ -234,6 +235,63 @@
         </div>
       </section>
 
+      <section class="voice-lab" id="transcription">
+        <div class="section-heading">
+          <span class="eyebrow">TRANSCRIÇÃO DE ÁUDIO · ASR LOCAL</span>
+          <h2>Transcrever gravações em texto</h2>
+          <p>Converta áudios curtos ou longos (reuniões, podcasts, palestras, notas de voz) em texto e legendas sincronizadas (SRT).</p>
+        </div>
+        <article class="lab-card" style="grid-column: 1 / -1;">
+          <span class="lab-icon alt"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg></span>
+          <div>
+            <span class="tag">WHISPER LOCAL</span>
+            <h3>Arquivo de áudio para transcrição</h3>
+            <p>Selecione um arquivo de áudio (qualquer duração). Formatos suportados: WAV, MP3, WEBM, OGG, FLAC, M4A.</p>
+          </div>
+          <div style="grid-column: 1 / -1; display: grid; gap: 14px;">
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+              <label class="outline-button" for="transcribeFileInput" style="cursor: pointer; display: inline-flex; align-items: center; padding: 0 16px;">
+                <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; margin-right: 6px;"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>
+                <span id="transcribeFileLabel">Selecionar áudio</span>
+              </label>
+              <input id="transcribeFileInput" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,audio/*" hidden>
+              
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <label for="transcribeLangSelect" style="font-size: 0.75rem; font-weight: 700; color: var(--ink);">Idioma:</label>
+                <select id="transcribeLangSelect" style="padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); font-size: 0.75rem;">
+                  <option value="portuguese">Português</option>
+                  <option value="auto">Detectar automaticamente</option>
+                  <option value="english">Inglês</option>
+                  <option value="spanish">Espanhol</option>
+                  <option value="french">Francês</option>
+                  <option value="german">Alemão</option>
+                  <option value="italian">Italiano</option>
+                </select>
+              </div>
+
+              <button id="startTranscribeBtn" class="primary-button" type="button" disabled style="min-width: 160px; height: 38px;">
+                <span>Transcrever áudio</span>
+              </button>
+            </div>
+
+            <div id="transcribeStatusMeta" style="font-size: 0.72rem; color: var(--muted);" hidden></div>
+
+            <div id="transcribeResultArea" hidden style="display: grid; gap: 10px;">
+              <div class="transcript-header">
+                <strong>Texto transcrito:</strong>
+                <div style="display: flex; gap: 6px;">
+                  <button id="copyTranscriptBtn" class="chip-button" type="button">Copiar texto</button>
+                  <button id="downloadTranscriptTxtBtn" class="chip-button" type="button">Baixar TXT</button>
+                  <button id="downloadTranscriptSrtBtn" class="chip-button" type="button">Baixar SRT</button>
+                  <button id="sendToStudioBtn" class="chip-button" type="button" style="color: var(--blue); background: #eef6fd; border-color: #bcd9f2;">Usar no Estúdio de Voz</button>
+                </div>
+              </div>
+              <textarea id="transcribedFullText" class="reference-transcript" rows="8" placeholder="O texto transcrito aparecerá aqui..."></textarea>
+            </div>
+          </div>
+        </article>
+      </section>
+
       <section class="tips" id="tips">
         <h2>Para obter uma voz melhor</h2>
         <div><p><b>01</b><span><strong>Ambiente silencioso</strong>Evite eco, ventiladores e conversas ao fundo.</span></p><p><b>02</b><span><strong>Leitura natural</strong>Mantenha ritmo, volume e distância constantes.</span></p><p><b>03</b><span><strong>Amostra limpa</strong>Prefira uma única voz, sem trilha ou efeitos.</span></p></div>
@@ -243,6 +301,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span></div></div>
-  <script src="/static/app.js?v=0.3.0" defer></script>
+  <script src="/static/app.js?v=0.3.0-rev2" defer></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ mkdir -p "$ROOT_DIR/var/run" "$ROOT_DIR/.run"
 
 echo "Iniciando Sister-Studio Voice Inference Worker..."
 
-if command -v podman >/dev/null 2>&1 && [[ -e /dev/kfd ]]; then
+if command -v podman >/dev/null 2>&1 && [[ -e /dev/kfd ]] && podman image exists "$IMAGE" 2>/dev/null; then
   # Execução containerizada com aceleração GPU AMD ROCm (RX 7900 XTX)
   podman run -d \
     --name "$CONTAINER_NAME" \
@@ -32,11 +32,13 @@ if command -v podman >/dev/null 2>&1 && [[ -e /dev/kfd ]]; then
   # Grava identificador
   echo "$CONTAINER_NAME" > "$PID_FILE"
 else
-  # Execução local direta via venv do host
+  # Execução local direta via venv do host (CPU/APU fallback para laptops e servidores sem GPU dedicada)
   PYTHON="$ROOT_DIR/var/venvs/voice/bin/python3"
   if [[ ! -x "$PYTHON" ]]; then
     PYTHON="python3"
   fi
+  export PATH="$ROOT_DIR/var/venvs/voice/bin:$ROOT_DIR/var/bin:$PATH"
+  export LD_LIBRARY_PATH="$ROOT_DIR/var/lib64:${LD_LIBRARY_PATH:-}"
   setsid "$PYTHON" "$ROOT_DIR/services/voice/engines/inference_worker.py" --uds "$SOCK_FILE" \
     >.run/voice-worker.log 2>&1 &
   echo "$!" > "$PID_FILE"

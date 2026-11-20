@@ -246,7 +246,7 @@ def executar_via_worker(
     try:
         import httpx
         transport = httpx.HTTPTransport(uds=str(socket_path))
-        with httpx.Client(transport=transport, timeout=180.0) as client:
+        with httpx.Client(transport=transport, timeout=600.0) as client:
             payload = {
                 "engine": engine,
                 "reference": str(reference.resolve()),
@@ -268,28 +268,154 @@ def executar_via_worker(
 
 def transcrever_via_worker(audio_path: Path, language: str = "portuguese") -> dict | None:
     socket_path = WORKSPACE / "var/run/voice_worker.sock"
-    if not socket_path.is_socket():
-        return None
+    if socket_path.is_socket():
+        try:
+            import httpx
+            transport = httpx.HTTPTransport(uds=str(socket_path))
+            with httpx.Client(transport=transport, timeout=600.0) as client:
+                payload = {
+                    "audio_path": str(audio_path.resolve()),
+                    "language": language,
+                }
+                res = client.post("http://worker/transcribe", json=payload)
+                if res.status_code == 200:
+                    return res.json()
+                logging.getLogger("uvicorn.error").warning("Worker transcribe retornou status %s: %s", res.status_code, res.text)
+        except Exception as exc:
+            logging.getLogger("uvicorn.error").warning("Worker transcribe indisponível (%s)", exc)
+
+    # Fallback direto via Python/Transformers no host (CPU/GPU)
     try:
-        import httpx
-        transport = httpx.HTTPTransport(uds=str(socket_path))
-        with httpx.Client(transport=transport, timeout=120.0) as client:
-            payload = {
-                "audio_path": str(audio_path.resolve()),
-                "language": language,
-            }
-            res = client.post("http://worker/transcribe", json=payload)
-            if res.status_code == 200:
-                return res.json()
-            logging.getLogger("uvicorn.error").warning("Worker transcribe retornou status %s: %s", res.status_code, res.text)
-            return None
+        from transformers import pipeline
+        import soundfile as sf
+        import torch
+        device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        torch_dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+        model_name = os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
+        started = time.monotonic()
+        asr = pipeline(
+            "automatic-speech-recognition",
+            model=model_name,
+            device=device,
+            torch_dtype=torch_dtype,
+            chunk_length_s=30,
+        )
+        gen_kwargs = {"task": "transcribe"}
+        if language and language not in ("auto", "detect"):
+            gen_kwargs["language"] = language
+        res = asr(
+            str(audio_path),
+            generate_kwargs=gen_kwargs,
+            return_timestamps=True,
+            chunk_length_s=30,
+            batch_size=8 if torch.cuda.is_available() else 4,
+        )
+        elapsed = round(time.monotonic() - started, 3)
+        duration = round(sf.info(str(audio_path)).duration, 3)
+        return {
+            "text": res["text"].strip(),
+            "chunks": res.get("chunks", []),
+            "audio_seconds": duration,
+            "transcription_seconds": elapsed,
+            "realtime_factor": round(elapsed / max(0.001, duration), 3),
+        }
     except Exception as exc:
-        logging.getLogger("uvicorn.error").warning("Worker transcribe indisponível (%s)", exc)
+        logging.getLogger("uvicorn.error").warning("Fallback direto ASR falhou (%s)", exc)
         return None
+
+
+def rocm_disponivel() -> bool:
+    if not (ROCM_RUNNER.is_file() and Path("/dev/kfd").exists()):
+        return False
+    try:
+        res = subprocess.run(
+            ["podman", "image", "exists", "localhost/sister-studio-voice-rocm:7.2.1"],
+            check=False,
+            capture_output=True,
+        )
+        return res.returncode == 0
+    except FileNotFoundError:
+        return False
 
 
 def qwen_disponivel() -> bool:
-    return ROCM_RUNNER.is_file() and QWEN_ADAPTER.is_file() and Path("/dev/kfd").exists()
+    if not QWEN_ADAPTER.is_file():
+        return False
+    # 1. Se imagem ROCm de fato existe no Podman local (desktop GPU)
+    if rocm_disponivel():
+        return True
+    # 2. Checa se o worker daemon está ativo no socket UDS
+    worker_sock = WORKSPACE / "var/run/voice_worker.sock"
+    if worker_sock.is_socket():
+        return True
+    # 3. Checa se qwen_tts está disponível no ambiente Python local (laptop CPU)
+    try:
+        import qwen_tts
+        return True
+    except ImportError:
+        pass
+    # 4. Checa PyTorch com CUDA nativo
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def f5_disponivel() -> bool:
+    worker_sock = WORKSPACE / "var/run/voice_worker.sock"
+    if worker_sock.is_socket():
+        return True
+    try:
+        import f5_tts  # noqa: F401
+        return True
+    except ImportError:
+        pass
+    return False
+
+
+def executar_f5(
+    items: list[tuple[str, Path]], reference: Path, reference_text: str, manifest: Path
+) -> None:
+    ref_stem = reference.stem.split(".")[0]
+    qwen_wav = reference.with_name(f"{ref_stem}.qwen.wav")
+    qwen_txt = reference.with_name(f"{ref_stem}.qwen.txt")
+    if qwen_wav.is_file() and qwen_txt.is_file():
+        reference = qwen_wav
+        reference_text = qwen_txt.read_text(encoding="utf-8").strip()
+
+    res = executar_via_worker(
+        engine="f5-tts-base",
+        items=items,
+        reference=reference,
+        reference_text=reference_text,
+    )
+    if res is not None:
+        return
+
+    try:
+        import torch
+        from f5_tts.api import F5TTS
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        f5 = F5TTS(device=device)
+        nfe = 16 if not torch.cuda.is_available() else 32
+        for text, output in items:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            f5.infer(
+                ref_file=str(reference),
+                ref_text=reference_text,
+                gen_text=text,
+                file_wave=str(output),
+                nfe_step=nfe,
+                seed=42,
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falha na síntese F5-TTS: {exc}") from exc
+    finally:
+        manifest.unlink(missing_ok=True)
 
 
 def executar_qwen(
@@ -316,10 +442,27 @@ def executar_qwen(
         "items": [{"text": text, "output": str(output)} for text, output in items],
     }, ensure_ascii=False), encoding="utf-8")
     try:
-        result = subprocess.run([
-            str(ROCM_RUNNER), "python", str(QWEN_ADAPTER),
-            "--request-json", str(manifest), "--device", "cuda",
-        ], check=True, capture_output=True, text=True)
+        use_rocm = rocm_disponivel()
+        if use_rocm:
+            command = [
+                str(ROCM_RUNNER), "python", str(QWEN_ADAPTER),
+                "--request-json", str(manifest), "--device", "cuda",
+            ]
+            env = None
+        else:
+            python_bin = str(WORKSPACE / "var/venvs/voice/bin/python3")
+            if not Path(python_bin).is_file():
+                python_bin = "python3"
+            env = os.environ.copy()
+            env["PATH"] = f"{WORKSPACE / 'var/venvs/voice/bin'}:{WORKSPACE / 'var/bin'}:{env.get('PATH', '')}"
+            env["LD_LIBRARY_PATH"] = f"{WORKSPACE / 'var/lib64'}:{env.get('LD_LIBRARY_PATH', '')}"
+            command = [
+                python_bin, str(QWEN_ADAPTER),
+                "--request-json", str(manifest), "--device", "cpu",
+            ]
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True, env=env
+        )
         extrair_json_saida(result.stdout)
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or "Falha no Qwen3-TTS.").strip()
@@ -383,7 +526,7 @@ def executar_chatterbox(
         manifest.unlink(missing_ok=True)
 
 
-def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
+def normalizar_amostra_voz(source: Path, destination: Path, allow_long: bool = False) -> dict:
     """Valida o conteúdo e produz referência WAV neutra para motores locais."""
     try:
         probe = subprocess.run(
@@ -405,27 +548,28 @@ def normalizar_amostra_voz(source: Path, destination: Path) -> dict:
             declared_seconds = float(declared_duration)
         except (TypeError, ValueError):
             declared_seconds = None
-        if declared_seconds is not None and declared_seconds > MAX_VOICE_DURATION:
+        if not allow_long and declared_seconds is not None and declared_seconds > MAX_VOICE_DURATION:
             raise ValueError("A amostra deve ter no máximo 60 segundos.")
-        subprocess.run(
-            [
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(source), "-map", "0:a:0", "-vn",
-                "-t", str(MAX_VOICE_DURATION + 1),
-                "-ac", "1", "-ar", str(VOICE_SAMPLE_RATE),
-                "-c:a", "pcm_s16le", str(destination),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+
+        ffmpeg_cmd = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(source), "-map", "0:a:0", "-vn",
+        ]
+        if not allow_long:
+            ffmpeg_cmd.extend(["-t", str(MAX_VOICE_DURATION + 1)])
+        ffmpeg_cmd.extend([
+            "-ac", "1", "-ar", str(VOICE_SAMPLE_RATE),
+            "-c:a", "pcm_s16le", str(destination),
+        ])
+        subprocess.run(ffmpeg_cmd, check=True, capture_output=True, text=True)
+
         info = sf.info(str(destination))
         if info.channels != 1 or info.samplerate != VOICE_SAMPLE_RATE:
             raise ValueError("A normalização da amostra não produziu o formato esperado.")
         duration = float(info.duration)
-        if duration < MIN_VOICE_DURATION:
+        if not allow_long and duration < MIN_VOICE_DURATION:
             raise ValueError("A amostra precisa ter pelo menos 2 segundos.")
-        if duration > MAX_VOICE_DURATION:
+        if not allow_long and duration > MAX_VOICE_DURATION:
             raise ValueError("A amostra deve ter no máximo 60 segundos.")
         audio, _ = sf.read(str(destination), dtype="float32", always_2d=False)
         if audio.ndim > 1:
@@ -603,6 +747,13 @@ def engines(actor: dict = Depends(current_user)):
                 "custom_voice_required": False,
             },
             {
+                "id": "f5-tts-base",
+                "label": "F5-TTS Base · Rápido / CPU",
+                "available": f5_disponivel(),
+                "languages": ["portuguese", "english"],
+                "custom_voice_required": True,
+            },
+            {
                 "id": "chatterbox-v3-pt-br",
                 "label": "Chatterbox V3 · PT-BR",
                 "available": chatterbox_disponivel(),
@@ -628,6 +779,10 @@ def listar_vozes(actor: dict = Depends(current_user)):
             "label": item["name"],
             "language": item["language"],
             "engines": ["pocket-tts"] + (
+                ["f5-tts-base"]
+                if item.get("reference_path") and Path(item["reference_path"]).is_file()
+                else []
+            ) + (
                 ["chatterbox-v3-pt-br"]
                 if item.get("reference_path") and Path(item["reference_path"]).is_file()
                 else []
@@ -732,7 +887,7 @@ def gerar_audio(
         raise HTTPException(status_code=400, detail="A intensidade do condicionamento (CFG) deve ficar entre 0,2 e 1,0.")
     if not 0.25 <= exaggeration <= 2.0:
         raise HTTPException(status_code=400, detail="A entonação de prosódia (exagero) deve ficar entre 0,25 e 2,0.")
-    if engine not in {"pocket-tts", "chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"}:
+    if engine not in {"pocket-tts", "chatterbox-v3-pt-br", "qwen3-tts-1.7b-base", "f5-tts-base"}:
         raise HTTPException(status_code=400, detail="Motor de voz inválido.")
     if engine in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"} and language != "portuguese":
         raise HTTPException(status_code=400, detail="Motor experimental aceita somente português nesta versão.")
@@ -783,6 +938,10 @@ def gerar_audio(
         reference_path is None or not reference_path.is_file() or not reference_text
     ):
         raise HTTPException(status_code=400, detail="Qwen exige perfil novo com transcrição exata da amostra.")
+    if engine == "f5-tts-base" and (
+        reference_path is None or not reference_path.is_file()
+    ):
+        raise HTTPException(status_code=400, detail="F5-TTS exige uma amostra de referência de voz.")
 
     arquivo_id = str(uuid.uuid4())
     user_output = OUTPUTS / str(actor["user_id"])
@@ -820,9 +979,15 @@ def gerar_audio(
                 reference_path, reference_text,
                 user_output / f"{arquivo_id}.request.json",
             )
+        elif engine == "f5-tts-base":
+            executar_f5(
+                [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
+                reference_path, reference_text,
+                user_output / f"{arquivo_id}.request.json",
+            )
         for indice, (trecho, pausa) in enumerate(segmentos):
             parte = partes[indice]
-            if engine not in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base"}:
+            if engine not in {"chatterbox-v3-pt-br", "qwen3-tts-1.7b-base", "f5-tts-base"}:
                 executar_pocket_tts([
                     "generate", "--text", trecho, "--language", language,
                     "--voice", voice, "--temperature", str(temperature),
@@ -968,6 +1133,26 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     }
 
 
+def gerar_srt(chunks: list[dict]) -> str:
+    """Converte lista de chunks do Whisper com timestamps em formato SRT."""
+    if not chunks:
+        return ""
+    linhas = []
+    for idx, c in enumerate(chunks, 1):
+        ts = c.get("timestamp") or (0.0, 0.0)
+        start = ts[0] if ts[0] is not None else 0.0
+        end = ts[1] if ts[1] is not None else (start + 2.0)
+        def fmt(s: float) -> str:
+            hrs = int(s // 3600)
+            mins = int((s % 3600) // 60)
+            secs = int(s % 60)
+            millis = int(round((s - int(s)) * 1000))
+            return f"{hrs:02d}:{mins:02d}:{secs:02d},{millis:03d}"
+        texto = c.get("text", "").strip()
+        linhas.append(f"{idx}\n{fmt(start)} --> {fmt(end)}\n{texto}\n")
+    return "\n".join(linhas)
+
+
 @app.post("/api/transcribe")
 def transcrever_audio(
     audio_file: UploadFile = File(...),
@@ -986,14 +1171,22 @@ def transcrever_audio(
         with raw_path.open("wb") as destino:
             while chunk := audio_file.file.read(1024 * 1024):
                 destino.write(chunk)
-        normalizar_amostra_voz(raw_path, normalized_path)
+        normalizar_amostra_voz(raw_path, normalized_path, allow_long=True)
         info = transcrever_via_worker(normalized_path, language=language)
         if not info or not info.get("text"):
             raise HTTPException(
                 status_code=503,
                 detail="Serviço de transcrição automática ASR indisponível no momento.",
             )
-        return {"text": info["text"], "chunks": info.get("chunks", [])}
+        chunks = info.get("chunks", [])
+        return {
+            "text": info["text"],
+            "chunks": chunks,
+            "srt": gerar_srt(chunks),
+            "audio_seconds": info.get("audio_seconds"),
+            "transcription_seconds": info.get("transcription_seconds"),
+            "realtime_factor": info.get("realtime_factor"),
+        }
     finally:
         raw_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)

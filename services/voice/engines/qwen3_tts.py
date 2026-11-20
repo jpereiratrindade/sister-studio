@@ -55,6 +55,14 @@ def main() -> int:
     with contextlib.redirect_stdout(sys.stderr):
         import soundfile as sf
         import torch
+        import transformers.utils.generic as generic
+        if hasattr(generic, "check_model_inputs"):
+            _orig_cmi = generic.check_model_inputs
+            def _compat_check_model_inputs(*args_cmi, **kwargs_cmi):
+                if len(args_cmi) == 1 and callable(args_cmi[0]):
+                    return _orig_cmi(args_cmi[0])
+                return lambda fn: _orig_cmi(fn)
+            generic.check_model_inputs = _compat_check_model_inputs
         from qwen_tts import Qwen3TTSModel
 
     if args.device == "cuda" and not torch.cuda.is_available():

@@ -36,7 +36,7 @@ class SynthesisItem(BaseModel):
 
 
 class SynthesisRequest(BaseModel):
-    engine: str = Field(..., description="Engine ID: qwen3-tts-1.7b-base or chatterbox-v3-pt-br")
+    engine: str = Field(..., description="Engine ID: qwen3-tts-1.7b-base, f5-tts-base or chatterbox-v3-pt-br")
     reference: str = Field(..., description="Absolute path to canonical reference WAV")
     reference_text: str = Field("", description="Exact reference transcript (mandatory for Qwen)")
     temperature: float = Field(0.7, ge=0.05, le=5.0)
@@ -55,14 +55,23 @@ def get_qwen_model():
         started = time.monotonic()
         with contextlib.redirect_stdout(sys.stderr):
             import torch
+            import transformers.utils.generic as generic
+            if hasattr(generic, "check_model_inputs"):
+                _orig_cmi = generic.check_model_inputs
+                def _compat_check_model_inputs(*args_cmi, **kwargs_cmi):
+                    if len(args_cmi) == 1 and callable(args_cmi[0]):
+                        return _orig_cmi(args_cmi[0])
+                    return lambda fn: _orig_cmi(fn)
+                generic.check_model_inputs = _compat_check_model_inputs
             from qwen_tts import Qwen3TTSModel
 
-            if not torch.cuda.is_available():
-                raise HTTPException(status_code=503, detail="GPU ROCm/CUDA indisponível para Qwen3.")
+            has_cuda = torch.cuda.is_available()
+            device = "cuda:0" if has_cuda else "cpu"
+            dtype = torch.bfloat16 if has_cuda else torch.float32
             model = Qwen3TTSModel.from_pretrained(
                 "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-                device_map="cuda:0",
-                dtype=torch.bfloat16,
+                device_map=device,
+                dtype=dtype,
                 attn_implementation="sdpa",
             )
             _MODELS["qwen3-tts-1.7b-base"] = model
@@ -96,6 +105,20 @@ def get_chatterbox_model():
     return _MODELS["chatterbox-v3-pt-br"]
 
 
+def get_f5_model():
+    if "f5-tts-base" not in _MODELS:
+        started = time.monotonic()
+        with contextlib.redirect_stdout(sys.stderr):
+            import torch
+            from f5_tts.api import F5TTS
+
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            model = F5TTS(device=device)
+            _MODELS["f5-tts-base"] = model
+            _MODEL_LOAD_TIMES["f5-tts-base"] = time.monotonic() - started
+    return _MODELS["f5-tts-base"]
+
+
 def get_whisper_pipeline():
     model_name = os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
     if "whisper" not in _MODELS:
@@ -104,11 +127,14 @@ def get_whisper_pipeline():
             import torch
             from transformers import pipeline
 
+            device = "cuda:0" if torch.cuda.is_available() else "cpu"
+            torch_dtype = torch.float16 if torch.cuda.is_available() else torch.float32
             _MODELS["whisper"] = pipeline(
                 "automatic-speech-recognition",
                 model=model_name,
-                device="cuda:0" if torch.cuda.is_available() else "cpu",
-                torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+                device=device,
+                torch_dtype=torch_dtype,
+                chunk_length_s=30,
             )
             _MODEL_LOAD_TIMES["whisper"] = time.monotonic() - started
     return _MODELS["whisper"]
@@ -189,6 +215,33 @@ def synthesize(req: SynthesisRequest):
             out_path.parent.mkdir(parents=True, exist_ok=True)
             sf.write(out_path, wav.squeeze(0).cpu().numpy(), model.sr, subtype="PCM_16")
             durations.append(sf.info(out_path).duration)
+    elif req.engine == "f5-tts-base":
+        ref_stem = ref_path.stem.split(".")[0]
+        qwen_wav = ref_path.with_name(f"{ref_stem}.qwen.wav")
+        qwen_txt = ref_path.with_name(f"{ref_stem}.qwen.txt")
+        actual_ref = str(qwen_wav.resolve()) if qwen_wav.is_file() else str(ref_path.resolve())
+        actual_txt = (
+            qwen_txt.read_text(encoding="utf-8").strip()
+            if (qwen_wav.is_file() and qwen_txt.is_file())
+            else req.reference_text
+        )
+        model = get_f5_model()
+        import torch
+
+        nfe = 16 if not torch.cuda.is_available() else 32
+        for item in req.items:
+            out_path = Path(item.output)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with contextlib.redirect_stdout(sys.stderr):
+                model.infer(
+                    ref_file=actual_ref,
+                    ref_text=actual_txt,
+                    gen_text=item.text,
+                    file_wave=str(out_path),
+                    nfe_step=nfe,
+                    seed=42,
+                )
+            durations.append(sf.info(out_path).duration)
     else:
         raise HTTPException(status_code=400, detail=f"Motor {req.engine} não suportado pelo worker.")
 
@@ -215,13 +268,21 @@ def transcribe(req: TranscribeRequest):
         raise HTTPException(status_code=400, detail="Arquivo de áudio não encontrado.")
 
     started = time.monotonic()
-    audio, sr = sf.read(str(audio_path))
     asr = get_whisper_pipeline()
+    import torch
+
+    gen_kwargs = {"task": "transcribe"}
+    if req.language and req.language not in ("auto", "detect"):
+        gen_kwargs["language"] = req.language
+
+    batch_size = 8 if torch.cuda.is_available() else 4
     with contextlib.redirect_stdout(sys.stderr):
         res = asr(
-            {"sampling_rate": sr, "raw": audio},
-            generate_kwargs={"language": req.language, "task": "transcribe"},
+            str(audio_path),
+            generate_kwargs=gen_kwargs,
             return_timestamps=True,
+            chunk_length_s=30,
+            batch_size=batch_size,
         )
     elapsed = round(time.monotonic() - started, 3)
     duration = round(sf.info(str(audio_path)).duration, 3)
@@ -242,7 +303,7 @@ def cleanup_socket(socket_path: Path):
 def main():
     parser = argparse.ArgumentParser(description="Sister-Studio Voice Inference Worker")
     parser.add_argument("--uds", type=Path, default=DEFAULT_SOCKET, help="Path to UNIX Domain Socket")
-    parser.add_argument("--preload", choices=("none", "qwen", "chatterbox", "all"), default="none")
+    parser.add_argument("--preload", choices=("none", "qwen", "chatterbox", "f5", "all"), default="none")
     args = parser.parse_args()
 
     args.uds.parent.mkdir(parents=True, exist_ok=True)
@@ -261,6 +322,9 @@ def main():
     if args.preload in ("chatterbox", "all"):
         print("Pré-carregando Chatterbox PT-BR...", file=sys.stderr)
         get_chatterbox_model()
+    if args.preload in ("f5", "all"):
+        print("Pré-carregando F5-TTS Base...", file=sys.stderr)
+        get_f5_model()
 
     print(f"Inference Worker pronto no socket: {args.uds}", file=sys.stderr)
     try:

@@ -17,5 +17,6 @@ if [[ -f "$PID_FILE" ]]; then
   fi
   rm -f "$PID_FILE"
 fi
+pkill -f "services/voice/engines/inference_worker.py" 2>/dev/null || true
 
 rm -f "$SOCK_FILE"

@@ -103,11 +103,15 @@ function updateVoiceActions(){
 function updateEngineState(){
   const chatterbox=engine.querySelector('option[value="chatterbox-v3-pt-br"]');
   const qwen=engine.querySelector('option[value="qwen3-tts-1.7b-base"]');
+  const f5=engine.querySelector('option[value="f5-tts-base"]');
   if(chatterbox)chatterbox.disabled=chatterbox.dataset.available!=="true";
   if(qwen)qwen.disabled=qwen.dataset.available!=="true";
+  if(f5)f5.disabled=f5.dataset.available!=="true";
   if(engine.selectedOptions[0]?.disabled)engine.value="pocket-tts";
   const experimental=engine.value==="chatterbox-v3-pt-br";
-  $("#engineHint").textContent=engine.value==="qwen3-tts-1.7b-base"?"Qwen 1.7B na Radeon · exige transcrição e possui alta latência.":experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
+  const isQwen=engine.value==="qwen3-tts-1.7b-base";
+  const isF5=engine.value==="f5-tts-base";
+  $("#engineHint").textContent=isF5?"F5-TTS Base · Flow Matching leve e rápido, ideal para CPU com clonagem precisa.":isQwen?"Qwen 1.7B na Radeon · exige transcrição e possui alta latência.":experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
   $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
   const cbControls=$("#chatterboxControls");
   if(cbControls)cbControls.hidden=!experimental;
@@ -130,6 +134,7 @@ async function generateAudio(){
   if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
   if(engine.value==="chatterbox-v3-pt-br"&&!voice.value.startsWith("profile:")){notify("Crie um novo perfil PT-BR para usar Chatterbox.","error");location.hash="voiceLab";return;}
   if(engine.value==="qwen3-tts-1.7b-base"&&!voice.value.startsWith("profile:")){notify("Crie um perfil com transcrição exata para usar Qwen.","error");location.hash="voiceLab";return;}
+  if(engine.value==="f5-tts-base"&&!voice.value.startsWith("profile:")){notify("Selecione um perfil de voz criado no Laboratório para usar F5-TTS.","error");location.hash="voiceLab";return;}
   const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
   form.append("engine",engine.value);
   form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
@@ -150,7 +155,7 @@ async function generateAudio(){
       $("#compareBtn").hidden=true;
     }
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
-    const engineName=data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
+    const engineName=data.engine==="f5-tts-base"?"F5-TTS Base":data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
     $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
     $("#audioPlayer").play().catch(error=>{
@@ -355,5 +360,108 @@ const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.a
 dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;$("#autoTranscribeBtn").hidden=false;});
 document.querySelectorAll(".context-link").forEach(link=>link.addEventListener("click",()=>{document.querySelectorAll(".context-link").forEach(item=>item.classList.remove("active"));link.classList.add("active")}));
 const studioHost=location.hostname;$("#compositionHome").href=`http://${studioHost}:18013/`;$("#compositionLink").href=`http://${studioHost}:18013/`;$("#videoLink").href=`http://${studioHost}:18014/`;
+
+let currentTranscribedSrt = "";
+let currentTranscribeFileName = "transcricao";
+
+$("#transcribeFileInput")?.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  $("#transcribeFileLabel").textContent = file ? file.name : "Selecionar áudio";
+  $("#startTranscribeBtn").disabled = !file;
+  if (file) {
+    currentTranscribeFileName = file.name.replace(/\.[^/.]+$/, "");
+  }
+});
+
+$("#startTranscribeBtn")?.addEventListener("click", async () => {
+  const file = $("#transcribeFileInput")?.files[0];
+  if (!file) return;
+
+  const lang = $("#transcribeLangSelect")?.value || "portuguese";
+  const form = new FormData();
+  form.append("audio_file", file);
+  form.append("language", lang);
+
+  setLoading(true, "Transcrevendo áudio", "O Whisper local está processando sua gravação...");
+  const metaBox = $("#transcribeStatusMeta");
+  const resultArea = $("#transcribeResultArea");
+  if (metaBox) metaBox.hidden = true;
+
+  try {
+    const res = await fetch("/api/transcribe", { method: "POST", body: form });
+    if (!res.ok) throw new Error(await errorMessage(res));
+    const data = await res.json();
+
+    const fullTextArea = $("#transcribedFullText");
+    if (fullTextArea) {
+      fullTextArea.value = data.text || "";
+    }
+    currentTranscribedSrt = data.srt || "";
+
+    if (metaBox) {
+      const audioSec = data.audio_seconds ? `${data.audio_seconds}s de áudio` : "";
+      const transSec = data.transcription_seconds ? `processado em ${data.transcription_seconds}s` : "";
+      const rtf = data.realtime_factor ? `(fator RTF: ${data.realtime_factor}x)` : "";
+      metaBox.textContent = `Transcrição concluída: ${[audioSec, transSec, rtf].filter(Boolean).join(" · ")}`;
+      metaBox.hidden = false;
+    }
+
+    if (resultArea) resultArea.hidden = false;
+    notify("Transcrição concluída com sucesso.");
+  } catch (err) {
+    notify(`Falha ao transcrever áudio: ${err.message}`, "error");
+  } finally {
+    setLoading(false);
+  }
+});
+
+$("#copyTranscriptBtn")?.addEventListener("click", async () => {
+  const text = $("#transcribedFullText")?.value || "";
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    notify("Texto copiado para a área de transferência.");
+  } catch {
+    notify("Não foi possível copiar automaticamente.", "error");
+  }
+});
+
+$("#downloadTranscriptTxtBtn")?.addEventListener("click", () => {
+  const text = $("#transcribedFullText")?.value || "";
+  if (!text) return;
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${currentTranscribeFileName}.txt`;
+  a.click();
+  notify("Download do arquivo TXT iniciado.");
+});
+
+$("#downloadTranscriptSrtBtn")?.addEventListener("click", () => {
+  if (!currentTranscribedSrt) {
+    notify("Nenhuma legenda SRT disponível para este áudio.", "error");
+    return;
+  }
+  const blob = new Blob([currentTranscribedSrt], { type: "application/x-subrip;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${currentTranscribeFileName}.srt`;
+  a.click();
+  notify("Download da legenda SRT iniciado.");
+});
+
+$("#sendToStudioBtn")?.addEventListener("click", () => {
+  const transcript = $("#transcribedFullText")?.value || "";
+  if (!transcript) return;
+  const studioTextArea = $("#text");
+  if (studioTextArea) {
+    studioTextArea.value = transcript;
+    studioTextArea.dispatchEvent(new Event("input"));
+    updateTextStats();
+  }
+  window.location.hash = "studio";
+  notify("Texto transcrito enviado para o Estúdio de Voz.");
+});
+
 updateTextStats();updateTemperatureLabel();loadSystem();loadFiles();
 const micReady=window.isSecureContext&&Boolean(navigator.mediaDevices?.getUserMedia);$("#microphoneReadiness").classList.toggle("ready",micReady);$("#microphoneReadiness span").textContent=micReady?"Conexão segura: o navegador pode solicitar o microfone.":"Microfone bloqueado: acesse o estúdio por HTTPS.";
