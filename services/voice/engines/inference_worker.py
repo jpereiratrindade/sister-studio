@@ -25,10 +25,10 @@ from pydantic import BaseModel, Field
 
 try:
     from .inference_progress import QwenProgress
-    from .model_download import download_file
+    from .model_download import resolve_qwen_snapshot
 except ImportError:
     from inference_progress import QwenProgress
-    from model_download import download_file
+    from model_download import resolve_qwen_snapshot
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 DEFAULT_SOCKET = ROOT_DIR / "var/run/voice_worker.sock"
@@ -146,21 +146,7 @@ def get_qwen_model(engine="qwen3-tts-1.7b-base", progress=None):
             import torch
             from qwen_tts import Qwen3TTSModel
 
-            from huggingface_hub import HfApi
-            info = HfApi().model_info(QWEN_MODELS[engine])
-            if progress:
-                progress.update("downloading")
-            snapshot = None
-            for entry in info.siblings:
-                if not entry.rfilename.endswith((".json", ".safetensors", ".txt", ".model")):
-                    continue
-                if progress:
-                    progress.check()
-                path = download_file(QWEN_MODELS[engine], entry.rfilename, info.sha, progress)
-                if entry.rfilename == "config.json":
-                    snapshot = str(Path(path).parent)
-            if snapshot is None:
-                raise RuntimeError("Model configuration unavailable")
+            snapshot = resolve_qwen_snapshot(QWEN_MODELS[engine], progress)
             if progress:
                 progress.update("loading")
 
@@ -169,6 +155,7 @@ def get_qwen_model(engine="qwen3-tts-1.7b-base", progress=None):
             dtype = torch.bfloat16 if has_cuda else torch.float32
             model = Qwen3TTSModel.from_pretrained(
                 snapshot,
+                local_files_only=True,
                 device_map=device,
                 dtype=dtype,
                 attn_implementation="sdpa",

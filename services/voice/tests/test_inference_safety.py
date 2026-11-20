@@ -361,6 +361,58 @@ class ModelDownloadBridgeTests(unittest.TestCase):
             self.assertIs(file_download.http_get, saved)
         self.assertIs(file_download.http_get, original)
 
+class OfflineQwenSnapshotTests(unittest.TestCase):
+    def snapshot(self, directory):
+        from engines.model_download import _REQUIRED_QWEN_FILES
+        folder = Path(directory)
+        for name in _REQUIRED_QWEN_FILES:
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('{}', encoding='utf-8')
+        for name in ('model.safetensors', 'speech_tokenizer/model.safetensors'):
+            (folder / name).write_bytes(b'weights')
+        return folder
+
+    def test_complete_cache_works_without_any_metadata_request(self):
+        from engines.model_download import resolve_qwen_snapshot
+        with tempfile.TemporaryDirectory() as directory:
+            folder = self.snapshot(directory)
+            with patch('huggingface_hub.snapshot_download', return_value=str(folder)) as cache, \
+                 patch('huggingface_hub.HfApi.model_info', side_effect=AssertionError('Network must not be used')) as network:
+                self.assertEqual(resolve_qwen_snapshot('Qwen/test'), str(folder))
+                cache.assert_called_once_with('Qwen/test', local_files_only=True)
+                network.assert_not_called()
+
+    def test_partial_cache_is_not_treated_as_ready(self):
+        from engines.model_download import complete_qwen_snapshot
+        with tempfile.TemporaryDirectory() as directory:
+            folder = self.snapshot(directory)
+            self.assertTrue(complete_qwen_snapshot(folder))
+            (folder / 'speech_tokenizer/model.safetensors').unlink()
+            self.assertFalse(complete_qwen_snapshot(folder))
+
+    def test_sharded_checkpoint_requires_every_shard(self):
+        import json
+        from engines.model_download import complete_qwen_snapshot
+        with tempfile.TemporaryDirectory() as directory:
+            folder = self.snapshot(directory)
+            (folder / 'model.safetensors').unlink()
+            (folder / 'model.safetensors.index.json').write_text(json.dumps({'weight_map':{'a':'one.safetensors','b':'two.safetensors'}}))
+            (folder / 'one.safetensors').write_bytes(b'one')
+            self.assertFalse(complete_qwen_snapshot(folder))
+            (folder / 'two.safetensors').write_bytes(b'two')
+            self.assertTrue(complete_qwen_snapshot(folder))
+
+    def test_missing_cache_metadata_query_has_a_timeout(self):
+        from engines.model_download import resolve_qwen_snapshot
+        from requests import Timeout
+        with patch('engines.model_download.local_qwen_snapshot', return_value=None), \
+             patch('huggingface_hub.HfApi.model_info', side_effect=Timeout()) as metadata:
+            with self.assertRaises(HTTPException) as caught:
+                resolve_qwen_snapshot('Qwen/test')
+            self.assertEqual(caught.exception.status_code, 503)
+            metadata.assert_called_once_with('Qwen/test', timeout=10)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -100,6 +100,12 @@ do próprio pacote; o bootstrap verifica essa compatibilidade. A avaliação neu
 libera o modelo de síntese antes de carregar seus avaliadores, evitando acumular
 os modelos grandes na RAM. A próxima geração recarrega os pesos locais.
 
+Checkpoints locais completos são carregados sem consultar o Hugging Face. A
+verificação inclui o tokenizador de fala e os shards de pesos, quando presentes.
+Somente arquivos ausentes exigem rede, com timeout de 10 segundos na consulta
+de metadados. Durante uma geração com vários trechos, a interface também mostra
+os tokens já processados para indicar atividade dentro do trecho atual.
+
 O botão de comparação executa `sister_voice_quality` (C++20) sem dependências de
 Chatterbox: duração, pico/RMS dBFS, saturação e silêncio por RMS em janelas de 10ms.
 A avaliação neural opcional usa WavLM independente a 16kHz (máximo de 20s por

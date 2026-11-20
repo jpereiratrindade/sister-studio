@@ -1,6 +1,7 @@
 """Qwen inference telemetry and cancellation between generated audio tokens."""
 import json
 import threading
+import time
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -43,9 +44,9 @@ class QwenProgress:
         if not self.cancel:
             return
         # Qwen ends on EOS; the total number of audio tokens is unknown.
-        percent = int(100 * self.finished / self.items) if self.items > 1 else None
+        percent = int(100 * self.finished / self.items) if self.items > 1 and phase in ("synthesizing", "finalizing") else None
         payload = {"phase": phase, "percent": percent, "completed_tokens": self.completed,
-                   "item": self.item, "total_items": self.items}
+                   "item": self.item, "total_items": self.items, "updated_at": time.time()}
         target = self.cancel.with_name("progress.json")
         temporary = target.with_suffix(".tmp")
         temporary.write_text(json.dumps(payload), encoding="utf-8")
