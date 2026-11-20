@@ -179,6 +179,16 @@ class VoiceSampleQualityTests(unittest.TestCase):
 
 
 class VoiceDecouplingTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        for name in ("OUTPUTS", "VOICES"):
+            root = Path(directory.name) / name.lower()
+            root.mkdir()
+            patcher = patch(f"app.{name}", root)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     @patch("app.authdb.next_voice_name", return_value="Minha voz")
     @patch("app.authdb.add_voice")
     @patch("app.normalizar_amostra_voz")
@@ -271,7 +281,9 @@ class VoiceDecouplingTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 400)
         self.assertIn("exagero", ctx.exception.detail)
 
-    def test_worker_fallback_when_socket_missing(self):
+    @patch("app.WORKSPACE")
+    def test_worker_fallback_when_socket_missing(self, mock_workspace):
+        mock_workspace.__truediv__.return_value.is_socket.return_value = False
         result = executar_via_worker(
             engine="qwen3-tts-1.7b-base",
             items=[("Olá", Path("/tmp/out.wav"))],

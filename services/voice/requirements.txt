@@ -6,3 +6,5 @@ numpy>=2,<3
 pocket-tts>=2.1,<3
 psycopg[binary]>=3.2,<4
 argon2-cffi>=23,<26
+qwen-tts==0.1.1
+transformers==4.57.3

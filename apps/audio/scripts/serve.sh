@@ -10,7 +10,7 @@ export SISTER_STUDIO_LOCAL_USER_ID="${SISTER_STUDIO_LOCAL_USER_ID:-00000000-0000
 cd "$ROOT_DIR"
 
 cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build build --target sister_audio
+cmake --build build --target sister_audio sister_voice_jobs sister_voice_quality
 mkdir -p .run "$GENERATED_DIR"
 ./scripts/stop.sh >/dev/null 2>&1 || true
 

@@ -2,15 +2,18 @@
 """Persistent inference worker daemon for Sister-Studio neural voice engines.
 
 Eliminates cold-start model loading overhead across syntheses by keeping
-Qwen3-TTS 1.7B and Chatterbox PT-BR in GPU/VRAM memory. Communicates via
+one Qwen3-TTS variant and evaluation models in memory. Communicates via
 UNIX Domain Socket (default: var/run/voice_worker.sock).
 """
 
 import argparse
 import contextlib
 import os
+# HTTP chunk callbacks allow downloads to honor the current inference cancellation.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -20,6 +23,13 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+try:
+    from .inference_progress import QwenProgress
+    from .model_download import download_file
+except ImportError:
+    from inference_progress import QwenProgress
+    from model_download import download_file
+
 ROOT_DIR = Path(__file__).resolve().parents[3]
 DEFAULT_SOCKET = ROOT_DIR / "var/run/voice_worker.sock"
 
@@ -28,6 +38,7 @@ app = FastAPI(title="Sister-Studio Voice Inference Worker", version="1.0.0")
 # In-memory model registry
 _MODELS: dict[str, Any] = {}
 _MODEL_LOAD_TIMES: dict[str, float] = {}
+_SYNTHESIS_LOCK = threading.Lock()
 
 
 class SynthesisItem(BaseModel):
@@ -36,13 +47,14 @@ class SynthesisItem(BaseModel):
 
 
 class SynthesisRequest(BaseModel):
-    engine: str = Field(..., description="Engine ID: qwen3-tts-1.7b-base, f5-tts-base or chatterbox-v3-pt-br")
+    engine: str = Field(..., description="Engine ID: qwen3-tts-1.7b-base or chatterbox-v3-pt-br")
     reference: str = Field(..., description="Absolute path to canonical reference WAV")
     reference_text: str = Field("", description="Exact reference transcript (mandatory for Qwen)")
     temperature: float = Field(0.7, ge=0.05, le=5.0)
     cfg_weight: float = Field(0.5, ge=0.2, le=1.0)
     exaggeration: float = Field(0.5, ge=0.25, le=2.0)
     items: list[SynthesisItem]
+    cancel_file: str = ""
 
 
 class TranscribeRequest(BaseModel):
@@ -50,33 +62,120 @@ class TranscribeRequest(BaseModel):
     language: str = Field("portuguese", description="Spoken language ID")
 
 
-def get_qwen_model():
-    if "qwen3-tts-1.7b-base" not in _MODELS:
+class QualityRequest(BaseModel):
+    reference: str
+    candidate: str
+    transcribe: bool = False
+
+
+@app.post("/quality-features")
+def quality_features(req: QualityRequest):
+    if not _SYNTHESIS_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Motor ocupado; aguarde a síntese terminar.")
+    try:
+        import numpy as np
+        import torch
+        import gc
+        for engine in QWEN_MODELS:
+            _MODELS.pop(engine, None)
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        from scipy.signal import resample_poly
+        from math import gcd
+        result = {"speaker": {"available": False}, "transcription": {"available": False}}
+        try:
+            from transformers import Wav2Vec2FeatureExtractor, WavLMForXVector
+            model_id = "microsoft/wavlm-base-plus-sv"
+            if "speaker-wavlm" not in _MODELS:
+                _MODELS["speaker-wavlm"] = (
+                    Wav2Vec2FeatureExtractor.from_pretrained(model_id),
+                    WavLMForXVector.from_pretrained(model_id).eval(),
+                )
+            extractor, encoder = _MODELS["speaker-wavlm"]
+            embeddings = []
+            for path in (req.reference, req.candidate):
+                info = sf.info(path)
+                audio, rate = sf.read(path, frames=info.samplerate * 20, dtype="float32", always_2d=True)
+                audio = audio.mean(axis=1)
+                if len(audio) < rate or float(np.sqrt(np.mean(audio ** 2))) < 1e-5:
+                    raise ValueError("Insufficient speaker signal")
+                factor = gcd(rate, 16000)
+                audio = resample_poly(audio, 16000 // factor, rate // factor)
+                inputs = extractor(audio, sampling_rate=16000, return_tensors="pt")
+                with torch.inference_mode():
+                    embedding = encoder(**inputs).embeddings[0].cpu().tolist()
+                embeddings.append(embedding)
+            result["speaker"] = {
+                "available": True, "model": model_id,
+                "revision": getattr(encoder.config, "_commit_hash", None),
+                "reference_embedding": embeddings[0], "candidate_embedding": embeddings[1],
+            }
+        except Exception as exc:
+            print(f"Speaker evaluation unavailable: {type(exc).__name__}", file=sys.stderr)
+        if req.transcribe:
+            try:
+                transcript = _transcribe(TranscribeRequest(audio_path=req.candidate))
+                result["transcription"] = {"available": True, "text": transcript["text"],
+                    "model": os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo")}
+            except Exception as exc:
+                print(f"Transcription evaluation unavailable: {type(exc).__name__}", file=sys.stderr)
+        return result
+    finally:
+        _SYNTHESIS_LOCK.release()
+
+
+QWEN_MODELS = {
+    "qwen3-tts-1.7b-base": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "qwen3-tts-0.6b-base": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+}
+
+
+def get_qwen_model(engine="qwen3-tts-1.7b-base", progress=None):
+    if engine not in _MODELS:
+        # Keep only one synthesis variant resident on machines with limited RAM.
+        import gc
+        for other in QWEN_MODELS:
+            if other != engine:
+                _MODELS.pop(other, None)
+        _MODELS.pop("speaker-wavlm", None)
+        _MODELS.pop("whisper", None)
+        gc.collect()
         started = time.monotonic()
         with contextlib.redirect_stdout(sys.stderr):
             import torch
-            import transformers.utils.generic as generic
-            if hasattr(generic, "check_model_inputs"):
-                _orig_cmi = generic.check_model_inputs
-                def _compat_check_model_inputs(*args_cmi, **kwargs_cmi):
-                    if len(args_cmi) == 1 and callable(args_cmi[0]):
-                        return _orig_cmi(args_cmi[0])
-                    return lambda fn: _orig_cmi(fn)
-                generic.check_model_inputs = _compat_check_model_inputs
             from qwen_tts import Qwen3TTSModel
+
+            from huggingface_hub import HfApi
+            info = HfApi().model_info(QWEN_MODELS[engine])
+            if progress:
+                progress.update("downloading")
+            snapshot = None
+            for entry in info.siblings:
+                if not entry.rfilename.endswith((".json", ".safetensors", ".txt", ".model")):
+                    continue
+                if progress:
+                    progress.check()
+                path = download_file(QWEN_MODELS[engine], entry.rfilename, info.sha, progress)
+                if entry.rfilename == "config.json":
+                    snapshot = str(Path(path).parent)
+            if snapshot is None:
+                raise RuntimeError("Model configuration unavailable")
+            if progress:
+                progress.update("loading")
 
             has_cuda = torch.cuda.is_available()
             device = "cuda:0" if has_cuda else "cpu"
             dtype = torch.bfloat16 if has_cuda else torch.float32
             model = Qwen3TTSModel.from_pretrained(
-                "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+                snapshot,
                 device_map=device,
                 dtype=dtype,
                 attn_implementation="sdpa",
             )
-            _MODELS["qwen3-tts-1.7b-base"] = model
-            _MODEL_LOAD_TIMES["qwen3-tts-1.7b-base"] = time.monotonic() - started
-    return _MODELS["qwen3-tts-1.7b-base"]
+            _MODELS[engine] = model
+            _MODEL_LOAD_TIMES[engine] = time.monotonic() - started
+    return _MODELS[engine]
 
 
 def get_chatterbox_model():
@@ -105,23 +204,13 @@ def get_chatterbox_model():
     return _MODELS["chatterbox-v3-pt-br"]
 
 
-def get_f5_model():
-    if "f5-tts-base" not in _MODELS:
-        started = time.monotonic()
-        with contextlib.redirect_stdout(sys.stderr):
-            import torch
-            from f5_tts.api import F5TTS
-
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-            model = F5TTS(device=device)
-            _MODELS["f5-tts-base"] = model
-            _MODEL_LOAD_TIMES["f5-tts-base"] = time.monotonic() - started
-    return _MODELS["f5-tts-base"]
-
-
 def get_whisper_pipeline():
     model_name = os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
     if "whisper" not in _MODELS:
+        import gc
+        for engine in QWEN_MODELS:
+            _MODELS.pop(engine, None)
+        gc.collect()
         started = time.monotonic()
         with contextlib.redirect_stdout(sys.stderr):
             import torch
@@ -167,6 +256,16 @@ def health():
 
 @app.post("/synthesize")
 def synthesize(req: SynthesisRequest):
+    # Model initialization, RNG state and inference are shared within the worker.
+    if not _SYNTHESIS_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Motor ocupado com outra síntese. Aguarde a conclusão.")
+    try:
+        return _synthesize(req)
+    finally:
+        _SYNTHESIS_LOCK.release()
+
+
+def _synthesize(req: SynthesisRequest):
     ref_path = Path(req.reference)
     if not ref_path.is_file():
         raise HTTPException(status_code=400, detail="Arquivo de referência não encontrado.")
@@ -175,7 +274,7 @@ def synthesize(req: SynthesisRequest):
     durations = []
     started_gen = time.monotonic()
 
-    if req.engine == "qwen3-tts-1.7b-base":
+    if req.engine in QWEN_MODELS:
         if not req.reference_text.strip():
             raise HTTPException(status_code=400, detail="Qwen exige transcrição da referência.")
         ref_stem = ref_path.stem.split(".")[0]
@@ -183,19 +282,34 @@ def synthesize(req: SynthesisRequest):
         qwen_txt = ref_path.with_name(f"{ref_stem}.qwen.txt")
         actual_ref = str(qwen_wav.resolve()) if qwen_wav.is_file() else str(ref_path.resolve())
         actual_txt = qwen_txt.read_text(encoding="utf-8").strip() if (qwen_wav.is_file() and qwen_txt.is_file()) else req.reference_text
-        model = get_qwen_model()
-        for item in req.items:
-            with contextlib.redirect_stdout(sys.stderr):
-                wavs, sample_rate = model.generate_voice_clone(
-                    text=item.text,
-                    language="Portuguese",
-                    ref_audio=actual_ref,
-                    ref_text=actual_txt,
-                )
-            out_path = Path(item.output)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            sf.write(out_path, wavs[0], sample_rate, subtype="PCM_16")
-            durations.append(sf.info(out_path).duration)
+        progress = QwenProgress(req.cancel_file, ROOT_DIR / "var/run/voice_jobs", len(req.items))
+        model = get_qwen_model(req.engine, progress)
+        talker = model.model.talker
+        hooks = [talker.register_forward_pre_hook(progress.before_step),
+                 talker.register_forward_hook(progress.after_step)]
+        try:
+            for index, item in enumerate(req.items):
+                progress.begin(index)
+                import torch
+                torch.manual_seed(42)
+                with contextlib.redirect_stdout(sys.stderr):
+                    wavs, sample_rate = model.generate_voice_clone(
+                        text=item.text, language="Portuguese", ref_audio=actual_ref, ref_text=actual_txt,
+                        temperature=req.temperature,
+                    )
+                progress.check()
+                out_path = Path(item.output)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                sf.write(out_path, wavs[0], sample_rate, subtype="PCM_16")
+                durations.append(sf.info(out_path).duration)
+                progress.finish_item(index)
+        except HTTPException:
+            for item in req.items:
+                Path(item.output).unlink(missing_ok=True)
+            raise
+        finally:
+            for hook in hooks:
+                hook.remove()
 
     elif req.engine == "chatterbox-v3-pt-br":
         model = get_chatterbox_model()
@@ -214,33 +328,6 @@ def synthesize(req: SynthesisRequest):
             out_path = Path(item.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             sf.write(out_path, wav.squeeze(0).cpu().numpy(), model.sr, subtype="PCM_16")
-            durations.append(sf.info(out_path).duration)
-    elif req.engine == "f5-tts-base":
-        ref_stem = ref_path.stem.split(".")[0]
-        qwen_wav = ref_path.with_name(f"{ref_stem}.qwen.wav")
-        qwen_txt = ref_path.with_name(f"{ref_stem}.qwen.txt")
-        actual_ref = str(qwen_wav.resolve()) if qwen_wav.is_file() else str(ref_path.resolve())
-        actual_txt = (
-            qwen_txt.read_text(encoding="utf-8").strip()
-            if (qwen_wav.is_file() and qwen_txt.is_file())
-            else req.reference_text
-        )
-        model = get_f5_model()
-        import torch
-
-        nfe = 16 if not torch.cuda.is_available() else 32
-        for item in req.items:
-            out_path = Path(item.output)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            with contextlib.redirect_stdout(sys.stderr):
-                model.infer(
-                    ref_file=actual_ref,
-                    ref_text=actual_txt,
-                    gen_text=item.text,
-                    file_wave=str(out_path),
-                    nfe_step=nfe,
-                    seed=42,
-                )
             durations.append(sf.info(out_path).duration)
     else:
         raise HTTPException(status_code=400, detail=f"Motor {req.engine} não suportado pelo worker.")
@@ -263,6 +350,15 @@ def synthesize(req: SynthesisRequest):
 
 @app.post("/transcribe")
 def transcribe(req: TranscribeRequest):
+    if not _SYNTHESIS_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Motor ocupado; aguarde a inferência terminar.")
+    try:
+        return _transcribe(req)
+    finally:
+        _SYNTHESIS_LOCK.release()
+
+
+def _transcribe(req: TranscribeRequest):
     audio_path = Path(req.audio_path)
     if not audio_path.is_file():
         raise HTTPException(status_code=400, detail="Arquivo de áudio não encontrado.")
@@ -303,7 +399,7 @@ def cleanup_socket(socket_path: Path):
 def main():
     parser = argparse.ArgumentParser(description="Sister-Studio Voice Inference Worker")
     parser.add_argument("--uds", type=Path, default=DEFAULT_SOCKET, help="Path to UNIX Domain Socket")
-    parser.add_argument("--preload", choices=("none", "qwen", "chatterbox", "f5", "all"), default="none")
+    parser.add_argument("--preload", choices=("none", "qwen", "chatterbox", "all"), default="none")
     args = parser.parse_args()
 
     args.uds.parent.mkdir(parents=True, exist_ok=True)
@@ -322,10 +418,6 @@ def main():
     if args.preload in ("chatterbox", "all"):
         print("Pré-carregando Chatterbox PT-BR...", file=sys.stderr)
         get_chatterbox_model()
-    if args.preload in ("f5", "all"):
-        print("Pré-carregando F5-TTS Base...", file=sys.stderr)
-        get_f5_model()
-
     print(f"Inference Worker pronto no socket: {args.uds}", file=sys.stderr)
     try:
         uvicorn.run(app, uds=str(args.uds), log_level="warning")

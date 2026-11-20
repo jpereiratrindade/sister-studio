@@ -33,6 +33,7 @@ add_library(sister_audio_core
     src/music.cpp
     src/midi.cpp
     src/audio.cpp
+    src/voice_quality.cpp
 )
 target_include_directories(sister_audio_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 configure_project_target(sister_audio_core)
@@ -49,12 +50,23 @@ add_executable(sister_studio_gateway src/studio_gateway.cpp)
 target_link_libraries(sister_studio_gateway PRIVATE OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
 configure_project_target(sister_studio_gateway)
 
+add_executable(sister_voice_jobs src/voice_jobs.cpp)
+configure_project_target(sister_voice_jobs)
+
+add_executable(sister_voice_quality src/voice_quality_cli.cpp)
+target_link_libraries(sister_voice_quality PRIVATE sister_audio_core)
+configure_project_target(sister_voice_quality)
+
 add_executable(sister_audio_tests
     tests/SmokeTests.cpp
 )
 target_link_libraries(sister_audio_tests PRIVATE sister_audio_core)
 target_include_directories(sister_audio_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 configure_project_target(sister_audio_tests)
+
+add_executable(sister_voice_quality_tests tests/VoiceQualityTests.cpp)
+target_link_libraries(sister_voice_quality_tests PRIVATE sister_audio_core)
+configure_project_target(sister_voice_quality_tests)
 
 if(CLANG_FORMAT_EXE)
     file(GLOB_RECURSE FORMAT_SOURCES CONFIGURE_DEPENDS
@@ -72,4 +84,5 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
+    add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)
 endif()

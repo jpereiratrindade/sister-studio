@@ -40,3 +40,7 @@
 .close-chip{padding:5px 11px;color:var(--muted);background:#f2f6fa;border:1px solid #d4e0ea;border-radius:99px;cursor:pointer;font-size:.68rem;font-weight:800}
 .close-chip:hover{color:var(--danger);background:#fdf0f0;border-color:#f4c2c6}
 @media(max-width:930px){.comparison-players,.metrics-grid{grid-template-columns:1fr}}
+
+.loader{width:min(92vw,480px);text-align:center}.loader progress{width:100%;height:12px;margin-top:18px;accent-color:var(--teal)}#cancelGeneration{margin-top:18px;padding:10px 20px;border:0;border-radius:7px;background:#9c3f49;color:#fff;cursor:pointer;font-weight:800}#cancelGeneration:disabled{opacity:.55;cursor:wait}
+
+#evaluateNeural,#downloadQualityReport{margin-top:18px;padding:10px 16px;border:1px solid var(--teal);border-radius:7px;background:#eff9f4;color:var(--ink);cursor:pointer;font-weight:800}.comparison-note{color:var(--muted);font-size:.72rem;line-height:1.5}

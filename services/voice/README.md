@@ -91,6 +91,51 @@ Os arquivos anteriores são vinculados ao identificador técnico local quando po
 
 ## Configuração opcional
 
+Qwen3-TTS 0.6B Base é uma opção experimental de comparação com o 1.7B Base.
+Ambos reutilizam a mesma referência WAV e transcrição. Perfis/embeddings internos
+não são transferíveis entre arquiteturas; cada motor reconstrói sua representação.
+O worker mantém apenas uma variante Qwen residente por vez para limitar a RAM.
+O runtime fixa `qwen-tts==0.1.1` com `transformers==4.57.3`, conforme a dependência
+do próprio pacote; o bootstrap verifica essa compatibilidade. A avaliação neural
+libera o modelo de síntese antes de carregar seus avaliadores, evitando acumular
+os modelos grandes na RAM. A próxima geração recarrega os pesos locais.
+
+O botão de comparação executa `sister_voice_quality` (C++20) sem dependências de
+Chatterbox: duração, pico/RMS dBFS, saturação e silêncio por RMS em janelas de 10ms.
+A avaliação neural opcional usa WavLM independente a 16kHz (máximo de 20s por
+amostra) e Whisper local. O cosseno não representa porcentagem de fidelidade;
+WER/CER comparam o roteiro da locução à sua transcrição automática e podem superar
+100%. Não validam sotaque nem naturalidade. Não há limiares PT-BR calibrados,
+MCD entre frases diferentes, MOS automático nem nota geral. A escuta A/B continua
+necessária. Modelo/revisão do avaliador e disponibilidade de cada componente são
+retornados separadamente. Veja `../../contracts/voice_quality_v1.json`.
+
+Para comparar motores, use a mesma referência original, transcrição, roteiro,
+expressividade e seed; faça várias frases PT-BR e repetições, incluindo nomes,
+nasais e pontuação. Registre revisões dos checkpoints e do avaliador. Separe
+primeiro uso/download de geração com o modelo aquecido. Um único exemplo não
+determina um vencedor. Confira a transcrição usada para WER/CER e faça escuta
+A/B em volume equivalente para julgar sotaque e naturalidade.
+
+Qwen3-TTS usa o worker persistente (`../../scripts/run_voice_worker.sh`).
+Em CPU, uma frase pode levar vários minutos. O worker aceita uma síntese por
+vez e rejeita novas solicitações enquanto estiver ocupado. A conexão aguarda a
+resposta sem limite de leitura e falhas não iniciam outra inferência no servidor.
+
+O acompanhamento mostra a etapa atual, o tempo decorrido e os tokens de áudio
+gerados. Qwen encerra a geração por um token de término: o total é desconhecido,
+portanto uma frase usa barra indeterminada. Roteiros com vários trechos mostram
+o percentual real de trechos concluídos, sem estimativa de tempo restante.
+**Interromper** solicita cancelamento cooperativo antes do próximo token;
+carregamento de pesos ou decodificação podem terminar antes do reconhecimento.
+Recarregar a página recupera o acompanhamento da mesma execução.
+
+O controle do ciclo de vida pertence ao executável C++20 `sister_voice_jobs`,
+compilado pelo início do módulo. As rotas locais `GET /api/voice-jobs/active`,
+`GET /api/voice-jobs/{id}` e `POST /api/voice-jobs/{id}/cancel` usam a identidade
+e o isolamento existentes. Os estados ficam em `var/run/voice_jobs/` e expiram
+após 24 horas do término.
+
 ```bash
 PORT=9443 DB_PORT=55434 ./run.sh
 ```

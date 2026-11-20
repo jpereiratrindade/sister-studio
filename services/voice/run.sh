@@ -23,6 +23,9 @@ export HF_HOME="${HF_HOME:-$MODEL_DIR/huggingface}"
 
 cd "$PROJECT_DIR"
 
+cmake -S "$PROJECT_DIR/../../apps/audio" -B "$PROJECT_DIR/../../apps/audio/build" -G Ninja
+cmake --build "$PROJECT_DIR/../../apps/audio/build" --target sister_voice_jobs sister_voice_quality
+
 port_is_available() {
   "$PYTHON_BIN" - "$1" <<'PY'
 import socket, sys

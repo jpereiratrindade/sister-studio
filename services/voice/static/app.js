@@ -52,6 +52,7 @@ function notify(message,type=""){
 function setLoading(active,title="Processando locução",message="O modelo está preparando seu áudio..."){
   $("#loadingTitle").textContent=title;$("#loadingMessage").textContent=message;
   $("#loading").hidden=!active;$("#generate").disabled=active;
+  if(!active){$("#voiceProgress").hidden=true;$("#voiceProgressLabel").textContent="";$("#cancelGeneration").hidden=true;$("#cancelGeneration").disabled=false;}
 }
 
 async function errorMessage(response){
@@ -88,7 +89,7 @@ function refreshVoiceSelect(selected){
   else if(firstEnabled)voice.value=firstEnabled.value;
   else{const placeholder=new Option("Crie um novo perfil PT-BR abaixo","",true,true);placeholder.disabled=true;voice.add(placeholder,0)}
   $("#voiceHint").textContent=chatterbox
-    ?firstEnabled?"Perfil com referência WAV pronto para Chatterbox.":"Chatterbox precisa de um novo perfil. Grave ou envie uma amostra abaixo."
+    ?firstEnabled?"Perfil pronto para gerar sua locução.":"Crie um perfil com sua amostra e a transcrição abaixo."
     :`${voiceNames[builtin]} é a voz padrão para ${language.options[language.selectedIndex].text.toLowerCase()}.`;
   updateVoiceActions();
 }
@@ -103,15 +104,12 @@ function updateVoiceActions(){
 function updateEngineState(){
   const chatterbox=engine.querySelector('option[value="chatterbox-v3-pt-br"]');
   const qwen=engine.querySelector('option[value="qwen3-tts-1.7b-base"]');
-  const f5=engine.querySelector('option[value="f5-tts-base"]');
   if(chatterbox)chatterbox.disabled=chatterbox.dataset.available!=="true";
   if(qwen)qwen.disabled=qwen.dataset.available!=="true";
-  if(f5)f5.disabled=f5.dataset.available!=="true";
   if(engine.selectedOptions[0]?.disabled)engine.value="pocket-tts";
   const experimental=engine.value==="chatterbox-v3-pt-br";
-  const isQwen=engine.value==="qwen3-tts-1.7b-base";
-  const isF5=engine.value==="f5-tts-base";
-  $("#engineHint").textContent=isF5?"F5-TTS Base · Flow Matching leve e rápido, ideal para CPU com clonagem precisa.":isQwen?"Qwen 1.7B na Radeon · exige transcrição e possui alta latência.":experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
+  const isQwen=engine.value.startsWith("qwen3-tts-");
+  $("#engineHint").textContent=isQwen?"Qwen3-TTS · português com referência transcrita; pode levar minutos em CPU.":experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
   $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
   const cbControls=$("#chatterboxControls");
   if(cbControls)cbControls.hidden=!experimental;
@@ -123,30 +121,16 @@ async function loadSystem(){
     if(!statusResponse.ok||!voicesResponse.ok||!meResponse.ok||!enginesResponse.ok)throw new Error();
     const status=await statusResponse.json();const voicesData=await voicesResponse.json();const me=await meResponse.json();const enginesData=await enginesResponse.json();
     engine.replaceChildren(...enginesData.items.map(item=>{const option=new Option(`${item.label}${item.available?"":" · indisponível"}`,item.id);option.dataset.available=String(item.available);option.disabled=!item.available;return option}));
-    customVoices=voicesData.custom||[];refreshVoiceSelect();
+    const rememberedEngine=sessionStorage.getItem("sisterVoiceEngine");
+    if([...engine.options].some(option=>option.value===rememberedEngine&&!option.disabled))engine.value=rememberedEngine;
+    customVoices=voicesData.custom||[];refreshVoiceSelect(sessionStorage.getItem("sisterVoiceProfile"));updateEngineState();
     $("#voiceCount").textContent=status.voices;$("#engineStatus").classList.add("online");
     $("#engineStatus span").textContent=`${status.engine} online`;
     $("#currentUser").textContent="Rede local · sem login";
   }catch{$("#engineStatus").classList.add("offline");$("#engineStatus span").textContent="Sistema indisponível";}
 }
 
-async function generateAudio(){
-  if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
-  if(engine.value==="chatterbox-v3-pt-br"&&!voice.value.startsWith("profile:")){notify("Crie um novo perfil PT-BR para usar Chatterbox.","error");location.hash="voiceLab";return;}
-  if(engine.value==="qwen3-tts-1.7b-base"&&!voice.value.startsWith("profile:")){notify("Crie um perfil com transcrição exata para usar Qwen.","error");location.hash="voiceLab";return;}
-  if(engine.value==="f5-tts-base"&&!voice.value.startsWith("profile:")){notify("Selecione um perfil de voz criado no Laboratório para usar F5-TTS.","error");location.hash="voiceLab";return;}
-  const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
-  form.append("engine",engine.value);
-  form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
-  if(engine.value==="chatterbox-v3-pt-br"){
-    form.append("cfg_weight",$("#cfgWeight")?.value||"0.5");
-    form.append("exaggeration",$("#exaggeration")?.value||"0.5");
-  }
-  setLoading(true);
-  try{
-    const response=await fetch("/api/generate",{method:"POST",body:form});
-    if(!response.ok)throw new Error(await errorMessage(response));
-    const data=await response.json();
+function showGeneration(data){
     $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_download_url;$("#downloadAudio").dataset.url=data.audio_download_url;$("#downloadSrt").href=data.subtitle_url;$("#downloadSrt").dataset.url=data.subtitle_url;
     if(data.can_compare){
       $("#compareBtn").hidden=false;
@@ -155,13 +139,117 @@ async function generateAudio(){
       $("#compareBtn").hidden=true;
     }
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
-    const engineName=data.engine==="f5-tts-base"?"F5-TTS Base":data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
+    const engineName=data.engine==="qwen3-tts-0.6b-base"?"Qwen3-TTS 0.6B":data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
     $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
     $("#audioPlayer").play().catch(error=>{
       notify(`Locução pronta, mas o navegador bloqueou a reprodução automática: ${error.message}`,"error");
     });loadFiles();notify("Locução gerada com sucesso.");
-  }catch(error){notify(error.message,"error");}finally{setLoading(false);}
+}
+
+let currentVoiceJob=null;
+let voiceJobPoll=null;
+
+async function monitorVoiceJob(id,missing=0){
+  currentVoiceJob=id;
+  setLoading(true,"Gerando locução","Recuperando o estado da execução...");
+  $("#cancelGeneration").hidden=false;
+  try{
+    const response=await fetch(`/api/voice-jobs/${id}`,{cache:"no-store"});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const job=await response.json();
+    if(!job){
+      if(missing>=10)throw new Error("A execução não foi iniciada. Verifique a conexão antes de tentar novamente.");
+      voiceJobPoll=setTimeout(()=>monitorVoiceJob(id,missing+1),1000);return;
+    }
+    if(!["running","cancelling"].includes(job.status)){
+      currentVoiceJob=null;sessionStorage.removeItem("sisterVoiceJob");setLoading(false);
+      if(job.status==="completed"&&job.result)showGeneration(job.result);
+      else notify(job.status==="cancelled"?"Locução interrompida.":"A execução foi encerrada sem concluir o áudio.",job.status==="cancelled"?"info":"error");
+      loadFiles();return;
+    }
+    const progress=job.progress;
+    const elapsed=Math.max(0,Math.floor(Date.now()/1000-job.started_at));
+    const cancelling=job.status==="cancelling";
+    $("#loadingTitle").textContent=cancelling?"Interrompendo locução":"Gerando locução";
+    $("#cancelGeneration").disabled=cancelling;
+    $("#voiceProgress").hidden=false;
+    const percent=progress?.percent;
+    if(percent==null)$("#voiceProgress").removeAttribute("value");
+    else $("#voiceProgress").value=percent;
+    $("#voiceProgressLabel").textContent=percent==null?(progress?.phase==="synthesizing"?`${progress.completed_tokens||0} tokens de áudio gerados · trecho ${(progress.item||0)+1}/${progress.total_items||1}`:progress?.phase==="finalizing"?"Finalizando o áudio…":progress?.phase==="preparing"?"Preparando a referência…":progress?.phase==="downloading"?"Baixando os pesos do modelo…":"Carregando o modelo…"):`${percent}% dos trechos concluídos`;
+    const phase=cancelling?"Aguardando a etapa atual parar.":progress?.phase==="synthesizing"?"Gerando o áudio.":progress?.phase==="finalizing"?"Finalizando o áudio.":progress?.phase==="downloading"?"Baixando os pesos do primeiro uso.":"Preparando o modelo e a referência.";
+    $("#loadingMessage").textContent=`${phase} Tempo decorrido: ${Math.floor(elapsed/60)} min ${elapsed%60} s. Você pode atualizar a página; o acompanhamento será recuperado.`;
+    voiceJobPoll=setTimeout(()=>monitorVoiceJob(id),1500);
+  }catch(error){
+    $("#loadingMessage").textContent=`Não foi possível consultar a execução: ${error.message} Tentando reconectar…`;
+    voiceJobPoll=setTimeout(()=>monitorVoiceJob(id,missing),3000);
+  }
+}
+
+async function restoreVoiceJob(){
+  try{
+    const remembered=sessionStorage.getItem("sisterVoiceJob");
+    if(remembered){monitorVoiceJob(remembered);return;}
+    const response=await fetch("/api/voice-jobs/active",{cache:"no-store"});
+    if(!response.ok)return;
+    const job=await response.json();
+    if(job&&["running","cancelling"].includes(job.status)){
+      sessionStorage.setItem("sisterVoiceJob",job.id);monitorVoiceJob(job.id);
+    }
+  }catch(error){notify("Não foi possível recuperar o estado das locuções. Atualize a página para consultar novamente.","error");}
+}
+
+async function interruptVoiceJob(){
+  if(!currentVoiceJob)return;
+  $("#cancelGeneration").disabled=true;
+  try{
+    const response=await fetch(`/api/voice-jobs/${currentVoiceJob}/cancel`,{method:"POST"});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    clearTimeout(voiceJobPoll);monitorVoiceJob(currentVoiceJob);
+  }catch(error){notify(error.message,"error");$("#cancelGeneration").disabled=false;}
+}
+
+async function generateAudio(){
+  if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
+  if(engine.value==="chatterbox-v3-pt-br"&&!voice.value.startsWith("profile:")){notify("Crie um novo perfil PT-BR para usar Chatterbox.","error");location.hash="voiceLab";return;}
+  if(engine.value.startsWith("qwen3-tts-")&&!voice.value.startsWith("profile:")){notify("Crie um perfil com transcrição exata para usar Qwen.","error");location.hash="voiceLab";return;}
+  const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
+  form.append("engine",engine.value);
+  form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
+  if(engine.value==="chatterbox-v3-pt-br"){
+    form.append("cfg_weight",$("#cfgWeight")?.value||"0.5");
+    form.append("exaggeration",$("#exaggeration")?.value||"0.5");
+  }
+  if(engine.value.startsWith("qwen3-tts-")){
+    const id=crypto.randomUUID();form.append("job_id",id);
+    sessionStorage.setItem("sisterVoiceJob",id);
+    monitorVoiceJob(id);
+    fetch("/api/generate",{method:"POST",body:form}).then(async response=>{
+      if(!response.ok){
+        const message=await errorMessage(response);notify(message,"error");
+        const status=await fetch(`/api/voice-jobs/${id}`,{cache:"no-store"});
+        if(status.ok&&!(await status.json())){
+          clearTimeout(voiceJobPoll);currentVoiceJob=null;sessionStorage.removeItem("sisterVoiceJob");setLoading(false);
+          restoreVoiceJob();
+        }
+      }
+    }).catch(()=>notify("Conexão interrompida. O acompanhamento tentará recuperar a execução.","error"));
+    return;
+  }
+  const started=Date.now();
+  const waitingMessage=engine.value.startsWith("qwen3-tts-")?"O Qwen3-TTS pode levar vários minutos em CPU. Aguarde a conclusão.":"O modelo está preparando seu áudio...";
+  setLoading(true,"Gerando locução",waitingMessage);
+  const elapsedTimer=setInterval(()=>{
+    const elapsed=Math.floor((Date.now()-started)/1000);
+    $("#loadingMessage").textContent=`${waitingMessage} Tempo decorrido: ${Math.floor(elapsed/60)} min ${elapsed%60} s.`;
+  },1000);
+  try{
+    const response=await fetch("/api/generate",{method:"POST",body:form});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const data=await response.json();
+    showGeneration(data);
+  }catch(error){notify(error.message,"error");}finally{clearInterval(elapsedTimer);setLoading(false);}
 }
 
 async function autoTranscribeBlob(blob, targetInput){
@@ -244,7 +332,9 @@ function fileRow(item,kind){
   const copy=document.createElement("div");const title=document.createElement("strong");title.textContent=item.name||"Arquivo";
   const meta=document.createElement("span");
   const original=kind==="uploaded"&&item.source_name?` · arquivo original: ${item.source_name}`:"";
-  meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}`;
+  const modelNames={"qwen3-tts-0.6b-base":"Qwen3-TTS 0.6B","qwen3-tts-1.7b-base":"Qwen3-TTS 1.7B","pocket-tts":"Pocket TTS 2","chatterbox-v3-pt-br":"Chatterbox PT-BR"};
+  const generatedMeta=kind==="generated"?` · ${modelNames[item.engine]||item.engine} · ${Number(item.duration).toLocaleString("pt-BR")} s`:"";
+  meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}${generatedMeta}`;
   copy.append(title,meta);const actions=document.createElement("div");
   if(kind==="generated"){
     if(item.can_compare){
@@ -268,54 +358,60 @@ async function loadFiles(){
   }catch(error){generated.textContent=uploaded.textContent="Não foi possível carregar os arquivos.";}
 }
 
-async function showComparison(generationId){
-  setLoading(true);
+let currentComparisonId=null;
+let currentQualityReport=null;
+async function showComparison(generationId,neural=false){
+  currentComparisonId=generationId;
+  setLoading(true,"Comparando a locução",neural?"Calculando similaridade e transcrevendo localmente. O primeiro uso pode baixar os modelos de avaliação.":"Medindo duração, volume, saturação e silêncio...");
   try{
-    const res=await fetch(`/api/generations/${generationId}/comparison`);
+    const res=await fetch(`/api/generations/${generationId}/comparison${neural?"?neural=true&transcribe=true":""}`);
     if(!res.ok)throw new Error(await errorMessage(res));
     const comp=await res.json();
     if(!comp.available){notify(comp.message,"error");return;}
-    $("#refPlayer").src=comp.reference_audio_url;
-    $("#candPlayer").src=comp.cloned_audio_url;
+    const quality=comp.quality;currentQualityReport=comp;
+    $("#refPlayer").src=comp.reference_audio_url;$("#candPlayer").src=comp.cloned_audio_url;
     $("#refVoiceTitle").textContent=`${comp.voice_name} · Amostra original`;
     $("#candVoiceTitle").textContent=`Locução gerada · ${comp.engine}`;
-    $("#refMetaText").textContent=`Pitch médio: ${comp.reference.pitch.mean_hz} Hz · ${comp.reference.temporal.duration_seconds} s (${comp.reference.temporal.pause_ratio_percent}% silêncio)`;
-    $("#candMetaText").textContent=`Pitch médio: ${comp.candidate.pitch.mean_hz} Hz · ${comp.candidate.temporal.duration_seconds} s (${comp.candidate.temporal.pause_ratio_percent}% silêncio)`;
-
-    const sim=comp.metrics.speaker_similarity_percent;
-    $("#similarityValue").textContent=`${sim.toLocaleString("pt-BR")}%`;
-    $("#similarityMeterFill").style.width=`${Math.min(100, Math.max(0, sim))}%`;
-
-    const badge=$("#similarityBadge");
-    badge.textContent=comp.verdict.identity;
-    badge.className="verdict-badge"+(sim>=85?"":sim>=75?" warn":" danger");
-
-    const f0Diff=comp.metrics.f0_diff_mean_hz;
-    $("#pitchValue").textContent=`${comp.candidate.pitch.mean_hz} Hz`;
-    $("#pitchDiffText").textContent=`Desvio: ${f0Diff>0?"+":""}${f0Diff.toLocaleString("pt-BR")} Hz (${comp.verdict.pitch})`;
-
-    const pauseDiff=comp.metrics.pause_ratio_diff_percent;
-    $("#pauseValue").textContent=`${comp.candidate.temporal.pause_ratio_percent}%`;
-    $("#pauseDiffText").textContent=`Desvio de ${pauseDiff>0?"+":""}${pauseDiff.toLocaleString("pt-BR")}% em relação à referência`;
-
-    $("#comparisonSection").hidden=false;
-    $("#comparisonSection").scrollIntoView({behavior:"smooth",block:"start"});
-    notify("Análise comparativa carregada.");
+    const description=audio=>`${audio.duration_seconds.toFixed(2)} s · RMS ${audio.rms_dbfs.toFixed(1)} dBFS · ${audio.silence_percent.toFixed(1)}% de silêncio`;
+    $("#refMetaText").textContent=description(quality.reference);
+    $("#candMetaText").textContent=description(quality.candidate);
+    const speaker=quality.speaker;
+    $("#similarityValue").textContent=speaker.available?speaker.cosine_similarity.toFixed(3):"Não calculada";
+    $("#similarityMeterFill").style.width=speaker.available?`${100*Math.max(0,speaker.cosine_similarity)}%`:"0%";
+    $("#similarityBadge").textContent=speaker.available?"Exploratória · sem calibração PT-BR":"Use a avaliação neural abaixo";
+    $("#similarityBadge").className="verdict-badge warn";
+    $("#pitchValue").textContent=`${quality.candidate.clipping_percent.toFixed(3)}% saturado`;
+    $("#pitchDiffText").textContent=`Pico ${quality.candidate.peak_dbfs.toFixed(1)} dBFS · RMS ${quality.candidate.rms_dbfs.toFixed(1)} dBFS`;
+    const pronunciation=quality.pronunciation;
+    $("#pauseValue").textContent=pronunciation.available?`${(100*pronunciation.wer).toFixed(1)}% WER`:"Não calculado";
+    $("#pauseDiffText").textContent=pronunciation.available?`CER ${(100*pronunciation.cer).toFixed(1)}% · ${pronunciation.substitutions} substituições, ${pronunciation.deletions} omissões, ${pronunciation.insertions} inserções`:"Requer transcrição local do áudio gerado";
+    $("#evaluationTranscript").textContent=pronunciation.available?pronunciation.recognized_text||"(sem fala reconhecida)":"Transcrição ainda não calculada.";
+    $("#comparisonSection").hidden=false;$("#comparisonSection").scrollIntoView({behavior:"smooth",block:"start"});
+    notify("Relatório de comparação atualizado.");
   }catch(err){notify(err.message,"error");}finally{setLoading(false);}
 }
+
 
 text.addEventListener("input",updateTextStats);
 document.querySelectorAll("[data-pause]").forEach(button=>button.addEventListener("click",()=>insertPause(Number(button.dataset.pause))));
 $("#clearText").addEventListener("click",()=>{text.value="";updateTextStats();text.focus()});
 language.addEventListener("change",()=>{if(engine.value!=="pocket-tts")language.value="portuguese";refreshVoiceSelect()});
-voice.addEventListener("change",updateVoiceActions);
-engine.addEventListener("change",()=>{if(engine.value!=="pocket-tts")language.value="portuguese";refreshVoiceSelect();updateEngineState()});
+voice.addEventListener("change",()=>{sessionStorage.setItem("sisterVoiceProfile",voice.value);updateVoiceActions()});
+engine.addEventListener("change",()=>{sessionStorage.setItem("sisterVoiceEngine",engine.value);if(engine.value!=="pocket-tts")language.value="portuguese";refreshVoiceSelect();updateEngineState()});
 $("#suppressVoice").addEventListener("click",()=>{
   if(voice.value.startsWith("profile:"))deleteFile("uploaded",voice.value.slice("profile:".length));
 });
 $("#generate").addEventListener("click",generateAudio);
+$("#cancelGeneration").addEventListener("click",interruptVoiceJob);
 $("#downloadAudio").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-voz.wav")});
 $("#downloadSrt").addEventListener("click",event=>{event.preventDefault();const url=event.currentTarget.dataset.url;if(url)downloadFile(url,"sister-studio-legenda.srt")});
+$("#downloadQualityReport")?.addEventListener("click",()=>{
+  if(!currentQualityReport)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(currentQualityReport,null,2)],{type:"application/json"}));
+  const anchor=document.createElement("a");anchor.href=url;anchor.download="comparacao-de-voz.json";
+  document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("#evaluateNeural")?.addEventListener("click",()=>{if(currentComparisonId)showComparison(currentComparisonId,true);});
 $("#closeComparison")?.addEventListener("click",()=>{$("#comparisonSection").hidden=true;});
 $("#temperature").addEventListener("input",updateTemperatureLabel);
 $("#cfgWeight")?.addEventListener("input",e=>{$("#cfgWeightValue").textContent=e.target.value;});
@@ -463,5 +559,6 @@ $("#sendToStudioBtn")?.addEventListener("click", () => {
   notify("Texto transcrito enviado para o Estúdio de Voz.");
 });
 
-updateTextStats();updateTemperatureLabel();loadSystem();loadFiles();
+updateTextStats();updateTemperatureLabel();loadSystem();loadFiles();restoreVoiceJob();
+setInterval(()=>{if(!currentVoiceJob)restoreVoiceJob();},5000);
 const micReady=window.isSecureContext&&Boolean(navigator.mediaDevices?.getUserMedia);$("#microphoneReadiness").classList.toggle("ready",micReady);$("#microphoneReadiness span").textContent=micReady?"Conexão segura: o navegador pode solicitar o microfone.":"Microfone bloqueado: acesse o estúdio por HTTPS.";

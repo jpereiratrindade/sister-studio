@@ -1,0 +1,70 @@
+"""Qwen inference telemetry and cancellation between generated audio tokens."""
+import json
+import threading
+from pathlib import Path
+
+from fastapi import HTTPException
+
+
+class QwenProgress:
+    def __init__(self, cancel_file: str, root: Path, items: int):
+        self.cancel = Path(cancel_file).resolve() if cancel_file else None
+        if self.cancel and (
+            not self.cancel.is_relative_to(root.resolve()) or self.cancel.name != "cancel"
+            or not self.cancel.parent.is_dir()
+        ):
+            raise HTTPException(status_code=400, detail="Controle de execução inválido.")
+        self.items, self.item, self.completed = items, 0, 0
+        self.finished = 0
+        self.lock = threading.Lock()
+        self.update("loading")
+
+    def check(self):
+        if self.cancel and self.cancel.is_file():
+            raise HTTPException(status_code=409, detail="Síntese interrompida pelo usuário.")
+
+    def download_bar(self):
+        from tqdm.auto import tqdm
+        progress = self
+
+        class CancelableDownload(tqdm):
+            def __init__(self, *args, **kwargs):
+                kwargs["disable"] = True
+                super().__init__(*args, **kwargs)
+
+            def update(self, amount=1):
+                progress.check()
+                return super().update(amount)
+
+        return CancelableDownload
+
+    def update(self, phase):
+        self.check()
+        if not self.cancel:
+            return
+        # Qwen ends on EOS; the total number of audio tokens is unknown.
+        percent = int(100 * self.finished / self.items) if self.items > 1 else None
+        payload = {"phase": phase, "percent": percent, "completed_tokens": self.completed,
+                   "item": self.item, "total_items": self.items}
+        target = self.cancel.with_name("progress.json")
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(json.dumps(payload), encoding="utf-8")
+        temporary.replace(target)
+
+    def begin(self, index):
+        with self.lock:
+            self.item = index
+            self.update("preparing")
+
+    def before_step(self, module, args):
+        self.check()
+
+    def after_step(self, module, args, output):
+        with self.lock:
+            self.completed += 1
+            self.update("synthesizing")
+
+    def finish_item(self, index):
+        with self.lock:
+            self.finished = index + 1
+            self.update("finalizing")

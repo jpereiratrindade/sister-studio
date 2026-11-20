@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
-  <link rel="stylesheet" href="/static/style.css?v=0.3.0-rev2">
+  <link rel="stylesheet" href="/static/style.css?v=0.3.0-rev4">
 </head>
 <body>
   <div class="app-shell">
@@ -74,7 +74,7 @@
         <aside class="panel settings">
           <div class="panel-heading compact"><div><span class="step">02</span><div><h2>Configuração</h2><p>Defina idioma e identidade vocal.</p></div></div></div>
           <label for="engine">Motor de voz</label>
-          <div class="select-wrap"><select id="engine"><option value="pocket-tts">Pocket TTS 2 · rápido</option><option value="f5-tts-base">F5-TTS Base · Rápido / CPU</option></select></div>
+          <div class="select-wrap"><select id="engine"><option value="pocket-tts">Pocket TTS 2 · rápido</option><option value="qwen3-tts-1.7b-base">Qwen3-TTS 1.7B Base · PT-BR</option></select></div>
           <p class="paragraph-tip" id="engineHint">Motor padrão local, otimizado para CPU.</p>
           <label for="language">Idioma da locução</label>
           <div class="select-wrap"><select id="language"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="french">Francês</option><option value="german">Alemão</option><option value="italian">Italiano</option></select></div>
@@ -122,7 +122,7 @@
           <div>
             <span class="eyebrow">AFERIÇÃO PARAMÉTRICA REPRODUTÍVEL</span>
             <h2>Comparação com a voz original</h2>
-            <p id="comparisonSubtitle">Análise matemática e biométrica comparando a locução gerada com a sua referência gravada.</p>
+            <p id="comparisonSubtitle">Compare a referência original e a locução. As métricas avaliam aspectos separados; naturalidade e sotaque exigem escuta A/B.</p>
           </div>
           <button id="closeComparison" class="quiet-button" type="button">Fechar ×</button>
         </div>
@@ -132,47 +132,51 @@
             <span class="tag neutral">REFERÊNCIA ORIGINAL</span>
             <strong id="refVoiceTitle">Minha voz gravada</strong>
             <audio id="refPlayer" controls></audio>
-            <div class="audio-meta-row" id="refMetaText">Pitch médio: -- Hz · -- s</div>
+            <div class="audio-meta-row" id="refMetaText">Duração, volume e silêncio</div>
           </div>
           <div class="audio-compare-box">
             <span class="tag">LOCUÇÃO GERADA</span>
             <strong id="candVoiceTitle">Locução sintetizada</strong>
             <audio id="candPlayer" controls></audio>
-            <div class="audio-meta-row" id="candMetaText">Pitch médio: -- Hz · -- s</div>
+            <div class="audio-meta-row" id="candMetaText">Duração, volume e silêncio</div>
           </div>
         </div>
 
         <div class="metrics-grid">
           <div class="metric-card hero-card">
             <div class="metric-head">
-              <span class="metric-tag">SIMILARIDADE BIOMÉTRICA</span>
-              <strong id="similarityValue">--%</strong>
+              <span class="metric-tag">SEMELHANÇA DE LOCUTOR (COSSENO)</span>
+              <strong id="similarityValue">--</strong>
             </div>
             <div class="metric-meter"><div id="similarityMeterFill" style="width: 0%"></div></div>
             <div class="metric-verdict-row">
               <span id="similarityBadge" class="verdict-badge">Calculando...</span>
-              <small>Extraído via embeddings neurais de locutor (VoiceEncoder).</small>
+              <small>Coeficiente neural exploratório; não é porcentagem de identidade ou qualidade.</small>
             </div>
           </div>
 
           <div class="metric-card">
             <div class="metric-head">
-              <span class="metric-tag">PITCH MÉDIO (F0)</span>
-              <strong id="pitchValue">-- Hz</strong>
+              <span class="metric-tag">INTEGRIDADE DO ÁUDIO</span>
+              <strong id="pitchValue">--</strong>
             </div>
-            <div class="metric-sub" id="pitchDiffText">Desvio: -- Hz</div>
-            <p id="pitchExplainText">Tessitura e afinação vocal correspondente à laringe natural.</p>
+            <div class="metric-sub" id="pitchDiffText">Pico e volume RMS</div>
+            <p id="pitchExplainText">Saturação, pico e volume RMS. Ausência de saturação não garante naturalidade.</p>
           </div>
 
           <div class="metric-card">
             <div class="metric-head">
-              <span class="metric-tag">PAUSAS E DINÂMICA</span>
+              <span class="metric-tag">ACERTO DO TEXTO FALADO</span>
               <strong id="pauseValue">--%</strong>
             </div>
-            <div class="metric-sub" id="pauseDiffText">Desvio: --%</div>
-            <p id="pauseExplainText">Proporção de pausas e ritmo entre frases e parágrafos.</p>
+            <div class="metric-sub" id="pauseDiffText">Requer transcrição local</div>
+            <p id="pauseExplainText">WER/CER: menor é melhor. A transcrição automática também pode errar e não mede sotaque.</p>
           </div>
         </div>
+        <details><summary>Conferir a transcrição usada na avaliação</summary><p id="evaluationTranscript">Transcrição ainda não calculada.</p></details>
+        <button id="evaluateNeural" type="button">Calcular similaridade e pronúncia localmente</button>
+        <button id="downloadQualityReport" type="button">Baixar relatório JSON</button>
+        <p class="comparison-note">Usa WavLM para locutor e Whisper para transcrição. O primeiro uso baixa pesos públicos; seus áudios permanecem neste computador. Não há nota geral nem limiar de aprovação validado para PT-BR.</p>
       </section>
 
       <section class="voice-lab" id="voiceLab">
@@ -300,7 +304,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span></div></div>
-  <script src="/static/app.js?v=0.3.0-rev2" defer></script>
+  <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
+  <script src="/static/app.js?v=0.3.0-rev7" defer></script>
 </body>
 </html>

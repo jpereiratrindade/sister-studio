@@ -67,5 +67,5 @@ sys.exit(1)
   sleep 0.5
 done
 
-echo "Aviso: Inference Worker demorou para responder; sínteses utilizarão o fallback CLI." >&2
-exit 0
+echo "Erro: Inference Worker não respondeu; Qwen3-TTS permanece indisponível até o worker estar pronto." >&2
+exit 1

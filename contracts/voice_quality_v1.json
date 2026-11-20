@@ -1,0 +1,64 @@
+{
+  "contract_id": "sister.voice-quality",
+  "version": "1.0.0",
+  "scope": "private_local_owner_only",
+  "endpoint": "GET /api/generations/{generation_id}/comparison",
+  "parameters": {
+    "neural": false,
+    "transcribe": false
+  },
+  "report_schema": "sister.voice-quality/1.0",
+  "metrics": {
+    "audio": [
+      "duration_seconds",
+      "peak_dbfs",
+      "rms_dbfs",
+      "clipping_percent",
+      "silence_percent",
+      "sample_rate",
+      "channels"
+    ],
+    "speaker": {
+      "score": "cosine_similarity",
+      "range": [
+        -1,
+        1
+      ],
+      "model": "microsoft/wavlm-base-plus-sv",
+      "pt_br_calibration": false
+    },
+    "pronunciation": {
+      "scores": [
+        "wer",
+        "cer"
+      ],
+      "denominator": "expected_words_or_unicode_characters",
+      "minimum": 0,
+      "maximum": null,
+      "asr_is_fallible": true,
+      "normalization": "Portuguese case, punctuation/whitespace and common decomposed accents; preserve diacritics and numeric spelling"
+    },
+    "naturalness": {
+      "available": false,
+      "method": "listening_required"
+    },
+    "overall_score": null
+  },
+  "rules": [
+    "Cosine is not a fidelity percentage or a probability of identity",
+    "No validated speaker or quality thresholds are asserted for PT-BR",
+    "WER and CER evaluate candidate ASR against its requested script, not against the voice reference transcript",
+    "No spectral distortion is computed between different utterances",
+    "Speaker comparison uses at most the first 20 seconds of each recording, resampled to 16 kHz",
+    "Human A/B listening is required for accent, prosody, naturalness and preference",
+    "Optional neural failures do not prevent basic audio analysis"
+  ],
+  "privacy": {
+    "outbound_audio": false,
+    "public_model_downloads": true,
+    "embedding_export": false,
+    "temporary_features_retention": "deleted when request finishes",
+    "report_retention": "response only, including expected and recognized text for review; saved locally only on explicit export or benchmark",
+    "external_sharing": "denied"
+  }
+}

@@ -51,6 +51,7 @@ controlador–operador.
 | Identidade | nome, e-mail, papel, `user_id` | pessoal | negado |
 | Autenticação | cookie, token, hash, sessão | segredo/pessoal | sempre negado |
 | Voz | amostra, gravação, perfil clonado | pessoal de alto risco; potencialmente biométrico/sensível | sempre negado |
+| Avaliação vocal | embeddings, transcrição de avaliação e métricas associadas | derivados de voz, pessoais/restritos | sempre negado |
 | Conteúdo | roteiro, legenda, texto narrado | pode conter dados pessoais ou sensíveis | negado |
 | Mídia | WAV, OGG, MIDI, imagens, SRT, MP4 | pode conter dados pessoais e direitos de terceiros | negado |
 | Operação | estado agregado de módulo, formatos | técnico não pessoal quando sanitizado | permitido |
@@ -127,6 +128,29 @@ Pedidos devem alcançar cópias mantidas pelo SisTer e pelo Sister-Studio confor
 os papéis e responsabilidades registrados.
 
 ## Retenção e eliminação
+
+A avaliação solicitada pelo proprietário compara sua referência e sua locução
+local para verificar semelhança, integridade do sinal e correspondência com o
+roteiro. O contrato `contracts/voice_quality_v1.json` separa essas dimensões e não
+produz uma probabilidade de identidade nem uma nota geral de qualidade. Embeddings
+e transcrições auxiliares são temporários, acessíveis somente ao adapter e ao
+controle C++20, e eliminados ao concluir a requisição. O relatório, incluindo roteiro e transcrição reconhecida para conferência, não é
+persistido pelo endpoint; o titular pode exportá-lo localmente em JSON. Benchmarks locais explicitamente solicitados ficam em `var/benchmarks/`
+até sua exclusão pelo proprietário; não contêm embeddings e podem ser removidos
+sem afetar o perfil vocal. Downloads obtêm somente pesos públicos: voz, texto e
+relatórios nunca são enviados aos provedores. Autorização e segregação seguem o
+mesmo proprietário da locução; respostas não expõem caminhos ou vetores vocais.
+A inclusão decorre da solicitação local do titular para testar e comparar seus
+motores nesta sessão; qualquer uso externo permanece sujeito às aprovações de integração.
+
+O acompanhamento local do Qwen3-TTS usa identificadores opacos por proprietário,
+estado, horário, PID técnico e contagem de tokens e trechos em `var/run/voice_jobs/`.
+A finalidade é recuperar a execução após recarregar a página e permitir sua
+interrupção. Esse controle não guarda texto nem referência vocal e não compartilha
+dados externamente. O resultado contém apenas os metadados e as URLs locais já
+retornados pela geração. Estados terminados são eliminados após 24 horas na
+próxima consulta do proprietário; o áudio segue a retenção já definida para mídia.
+As rotas exigem a mesma identidade local e segregação dos demais arquivos.
 
 Cada classe deve ter prazo e evento de término documentados. Expiração de sessão,
 exclusão de perfil, encerramento da conta e término da finalidade devem disparar
