@@ -46,11 +46,20 @@ tratem dados também seguem a
 ## Requisitos
 
 - Linux com Bash;
-- compilador C++20, CMake e Ninja;
+- compilador C++20, CMake, Ninja, cabeçalhos OpenSSL e nlohmann-json;
 - Python 3 e suporte a ambientes virtuais;
 - FFmpeg e FFprobe;
-- Podman ou Docker;
-- OpenSSL.
+- Podman ou Docker.
+
+No Fedora:
+```bash
+sudo dnf install -y --allowerasing gcc-c++ cmake ninja-build python3-devel ffmpeg podman openssl-devel json-devel
+```
+
+No Ubuntu / Debian:
+```bash
+sudo apt update && sudo apt install -y build-essential cmake ninja-build python3-venv python3-dev ffmpeg podman libssl-dev nlohmann-json3-dev
+```
 
 O Pocket TTS e seus modelos podem exigir recursos consideráveis de CPU, memória
 e armazenamento.
