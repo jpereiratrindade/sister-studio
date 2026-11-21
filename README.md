@@ -76,6 +76,13 @@ O Sister-Studio conta com o CLI unificado `./sister` na raiz do projeto:
 # Atualizar o Sister-Studio para a versão mais recente do GitHub:
 ./sister update
 
+# Configurar para subir automaticamente com o boot do sistema / login:
+./sister autostart enable
+
+# Consultar ou desativar a inicialização automática:
+./sister autostart status
+./sister autostart disable
+
 # Parar ou reiniciar:
 ./sister stop
 ./sister restart

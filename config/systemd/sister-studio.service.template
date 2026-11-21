@@ -1,0 +1,17 @@
+[Unit]
+Description=Sister-Studio - Estúdio Audiovisual Local
+Documentation=https://github.com/jpereiratrindade/sister-studio
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=__SISTER_ROOT__
+ExecStart=__SISTER_ROOT__/scripts/run_all.sh --fast
+ExecStop=__SISTER_ROOT__/scripts/stop_all.sh
+TimeoutStartSec=180
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

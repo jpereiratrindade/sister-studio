@@ -110,26 +110,32 @@ cmd_logs() {
   esac
 }
 
+cmd_autostart() {
+  ./scripts/autostart.sh "${1:-status}"
+}
+
 cmd_help() {
   echo -e "${BOLD}Sister-Studio CLI (${GREEN}$(get_version)${RESET}${BOLD})${RESET}"
   echo "Uso: ./sister [comando] [opções]"
   echo
   echo "Comandos disponíveis:"
-  echo -e "  ${GREEN}start${RESET}          Inicia todos os serviços (rápido por padrão)"
-  echo -e "  ${GREEN}start --test${RESET}   Inicia todos os serviços executando antes todos os testes"
-  echo -e "  ${GREEN}stop${RESET}           Encerra todos os serviços do Sister-Studio"
-  echo -e "  ${GREEN}restart${RESET}        Reinicia os serviços"
-  echo -e "  ${GREEN}status${RESET}         Mostra o estado de cada serviço e links da rede"
-  echo -e "  ${GREEN}urls${RESET}           Exibe apenas as URLs de acesso local e na rede"
-  echo -e "  ${GREEN}check-updates${RESET}  Verifica no GitHub se há novas releases ou tags"
-  echo -e "  ${GREEN}update${RESET}         Atualiza com segurança para a versão mais recente do GitHub"
-  echo -e "  ${GREEN}release <vX.Y>${RESET} Cria tag anotada, testa e publica release no GitHub"
-  echo -e "  ${GREEN}test${RESET}           Executa a suíte de testes de qualidade e contratos"
-  echo -e "  ${GREEN}logs [modulo]${RESET}  Acompanha logs (voice, worker, video, audio)"
-  echo -e "  ${GREEN}help${RESET}           Exibe esta ajuda"
+  echo -e "  ${GREEN}start${RESET}                  Inicia todos os serviços (rápido por padrão)"
+  echo -e "  ${GREEN}start --test${RESET}           Inicia todos os serviços executando antes todos os testes"
+  echo -e "  ${GREEN}stop${RESET}                   Encerra todos os serviços do Sister-Studio"
+  echo -e "  ${GREEN}restart${RESET}                Reinicia os serviços"
+  echo -e "  ${GREEN}status${RESET}                 Mostra o estado de cada serviço e links da rede"
+  echo -e "  ${GREEN}urls${RESET}                   Exibe apenas as URLs de acesso local e na rede"
+  echo -e "  ${GREEN}autostart [enable|disable|status]${RESET} Configura inicialização automática com o sistema"
+  echo -e "  ${GREEN}check-updates${RESET}          Verifica no GitHub se há novas releases ou tags"
+  echo -e "  ${GREEN}update${RESET}                 Atualiza com segurança para a versão mais recente do GitHub"
+  echo -e "  ${GREEN}release <vX.Y>${RESET}         Cria tag anotada, testa e publica release no GitHub"
+  echo -e "  ${GREEN}test${RESET}                   Executa a suíte de testes de qualidade e contratos"
+  echo -e "  ${GREEN}logs [modulo]${RESET}          Acompanha logs (voice, worker, video, audio)"
+  echo -e "  ${GREEN}help${RESET}                   Exibe esta ajuda"
   echo
   echo "Exemplos:"
   echo "  ./sister               # Inicia o sistema ou mostra status"
+  echo "  ./sister autostart enable # Configura para subir no boot com o sistema"
   echo "  ./sister check-updates # Checa se há nova versão no GitHub"
   echo "  ./sister update        # Atualiza o código e reinicia os serviços"
 }
@@ -160,6 +166,10 @@ case "$COMMAND" in
     ;;
   update|upgrade)
     cmd_update
+    ;;
+  autostart)
+    shift
+    cmd_autostart "${1:-}"
     ;;
   release)
     cmd_release "$@"
