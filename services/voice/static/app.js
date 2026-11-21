@@ -127,6 +127,18 @@ async function loadSystem(){
     $("#voiceCount").textContent=status.voices;$("#engineStatus").classList.add("online");
     $("#engineStatus span").textContent=`${status.engine} online`;
     $("#currentUser").textContent="Rede local · sem login";
+    fetch("/api/system/update").then(r=>r.ok?r.json():null).then(data=>{
+      if(!data)return;
+      const vb=$("#versionBadge");
+      if(vb){
+        vb.textContent=data.current_version||"v0.3.0";
+        if(data.update_available){
+          vb.classList.add("has-update");
+          vb.title=`Atualização disponível: ${data.latest_release_tag||"Nova versão"}\nExecute ./sister update para atualizar.`;
+          vb.textContent=`${data.current_version} · Atualização disponível!`;
+        }
+      }
+    }).catch(()=>{});
   }catch{$("#engineStatus").classList.add("offline");$("#engineStatus span").textContent="Sistema indisponível";}
 }
 

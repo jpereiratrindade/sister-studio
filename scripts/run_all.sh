@@ -39,7 +39,9 @@ trap rollback ERR INT TERM
 "$ROOT_DIR/scripts/stop_gateway.sh"
 "$ROOT_DIR/services/voice/scripts/bootstrap.sh"
 "$ROOT_DIR/services/video/scripts/bootstrap.sh"
-"$ROOT_DIR/scripts/run_quality.sh"
+if [[ "${SKIP_QUALITY:-false}" != "true" && "${1:-}" != "--fast" && "${1:-}" != "--quick" ]]; then
+  "$ROOT_DIR/scripts/run_quality.sh"
+fi
 "$ROOT_DIR/scripts/run_voice_worker.sh" >/dev/null 2>&1 || true
 "$ROOT_DIR/services/voice/scripts/serve.sh"
 "$ROOT_DIR/services/video/scripts/serve.sh"

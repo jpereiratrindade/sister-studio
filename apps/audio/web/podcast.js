@@ -6,7 +6,21 @@ let assets = [], clips = [], jobId = sessionStorage.getItem('podcast.job'), time
 const uuid = () => ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 let tabId = sessionStorage.getItem('podcast.tab');
 if (!tabId) { tabId = uuid(); sessionStorage.setItem('podcast.tab', tabId); }
-$('voice-link').href = `https://${location.hostname}:18043/`;
+if ($('voice-link')) $('voice-link').href = `https://${location.hostname}:18043/`;
+if ($('voice-module-link')) $('voice-module-link').href = `https://${location.hostname}:18043/`;
+if ($('video-module-link')) $('video-module-link').href = `http://${location.hostname}:18014/`;
+fetch(`https://${location.hostname}:18043/api/system/update`).then(r=>r.ok?r.json():null).then(data=>{
+  if(!data)return;
+  const vb=$('versionBadge');
+  if(vb){
+    vb.textContent=data.current_version||'v0.3.0';
+    if(data.update_available){
+      vb.classList.add('has-update');
+      vb.title=`Atualização disponível: ${data.latest_release_tag||'Nova versão'}\nExecute ./sister update para atualizar.`;
+      vb.textContent=`${data.current_version} · Atualização!`;
+    }
+  }
+}).catch(()=>{});
 function notice(message = '') { $('notice').textContent = message; }
 async function api(path, options = {}) {
   const response = await fetch(apiRoot + path, {credentials:'same-origin', ...options});

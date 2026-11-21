@@ -2,10 +2,16 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
-## Não lançado
+## [0.3.0-alpha.12] - 2026-11-20
 
 ### Adicionado
 
+- redesign e harmonização completa da interface de Montagem de Podcasts com o design system do Sister-Studio (sidebar de navegação, topbar responsiva, badges numéricos, cards de clipes e controles de harmonização);
+- CLI unificado `./sister` na raiz do repositório (`start`, `stop`, `restart`, `status`, `urls`, `check-updates`, `update`, `release`, `test`, `logs`);
+- suporte completo ao modelo de clonagem vocal rápida F5-TTS com inferência condicionada e correção de limites de sementes aleatórias;
+- endpoint de verificação de releases e atualizações `/api/system/update` com cache inteligente de 10 minutos;
+- indicadores visuais e badges de versão pulsantes na UI avisando da disponibilidade de novas versões do Sister-Studio via GitHub Releases;
+- governança e prática de releases formalizada em `docs/governance/RELEASE_PRACTICE.md` e automação com `scripts/check_updates.sh`, `scripts/update.sh` e `scripts/create_release.sh`;
 - montagem sequencial de podcast com contribuições locais ou locuções concluídas
   do módulo Voz, identificação de participantes/blocos, ordenação e cortes;
 - harmonização de volume em duas passagens, pausas, fades e crossfades, com master

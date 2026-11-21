@@ -58,6 +58,8 @@ button, select, input[type="range"] { cursor: pointer; }
 .status-dot i { width: 7px; height: 7px; background: var(--orange); border-radius: 50%; box-shadow: 0 0 0 4px rgba(223,156,44,.13); }
 .status-dot.online i { background: #5bc48a; box-shadow: 0 0 0 4px rgba(91,196,138,.13); }
 .top-button { padding: 6px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; color: rgba(218,234,248,.84); background: transparent; font-size: .7rem; font-weight: 800; text-decoration: none; }
+.version-badge { font-family: ui-monospace, monospace; }
+.version-badge.has-update { background: #fdf3d8 !important; color: #8c5d14 !important; border-color: #f2c76a !important; }
 .account-name { max-width: 150px; overflow: hidden; color: #fff; font-size: .7rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 
 .sidebar {

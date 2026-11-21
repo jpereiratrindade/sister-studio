@@ -8,7 +8,12 @@ manifest = json.loads((root / "contracts/system_manifest.json").read_text())
 sister_api = json.loads((root / "contracts/sister_api_v1.json").read_text())
 
 assert manifest["system_id"] == resources["system_id"] == "sister_studio"
-assert manifest["system_version"] == "0.3.0-alpha.11"
+version_file = root / "VERSION"
+if version_file.exists():
+    expected_version = version_file.read_text().strip()
+    assert manifest["system_version"] == expected_version, f"Versão no manifesto ({manifest['system_version']}) difere de VERSION ({expected_version})"
+else:
+    assert manifest["system_version"] == "0.3.0-alpha.12"
 assert manifest["license"] == "GPL-3.0-only"
 assert manifest["sister_integration"]["status"] == "phase_1_implemented"
 assert sister_api["status"] == "phase_1_implemented"

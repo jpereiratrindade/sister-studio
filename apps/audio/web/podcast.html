@@ -1,41 +1,211 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Montar podcast · Sister-Studio</title>
-  <link rel="stylesheet" href="podcast.css"><script src="podcast.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071e38">
+  <title>Sister-Studio · Montar podcast</title>
+  <link rel="stylesheet" href="styles.css?v=0.3.0-alpha.10">
+  <link rel="stylesheet" href="podcast.css?v=0.3.0-alpha.10">
+  <script src="podcast.js" defer></script>
 </head>
 <body>
-<header><a href="./">Sister-Studio · Áudio</a><nav><a id="voice-link" href="https://127.0.0.1:18043/">Voz</a><a href="./">Estúdio musical</a></nav></header>
-<main>
-  <p class="eyebrow">Montagem de áudio</p><h1>Várias contribuições. Um podcast.</h1>
-  <p class="intro">Organize as falas por participante e bloco. Equilibre o volume e ajuste as junções preservando as vozes e os arquivos originais.</p>
-  <p id="notice" role="status" aria-live="polite"></p>
-  <div class="layout">
-    <section class="panel library" aria-labelledby="library-title">
-      <h2 id="library-title">Contribuições</h2><label class="upload">Enviar gravações<input id="upload" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.webm" multiple></label>
-      <p class="hint">Até 50 MB por arquivo. Adicione cada contribuição à sequência quantas vezes precisar.</p>
-      <button id="load-voice" type="button">Buscar locuções do módulo Voz</button><div id="voice-library"></div>
-      <div id="assets"></div>
-      <p class="hint">Esta biblioteca pertence à sessão deste navegador. Dados são mantidos por até 30 dias de inatividade; exclusão automática na próxima inicialização do módulo. Baixe os resultados para guardá-los.</p>
-    </section>
-    <section class="panel" aria-labelledby="sequence-title">
-      <div class="section-head"><h2 id="sequence-title">Sequência do episódio</h2><span id="duration">0 s</span></div>
-      <label>Título do episódio<input id="title" maxlength="160" value="Meu podcast"></label>
-      <p class="hint">Use as setas para ordenar. Os cortes usam segundos do arquivo original; a transição se aplica à contribuição seguinte.</p>
-      <div id="clips"><p class="empty">Adicione pelo menos duas contribuições da biblioteca.</p></div>
-      <details><summary>Harmonização e formato</summary><div class="settings">
-        <label>Volume desejado (LUFS)<input id="target_lufs" type="number" min="-24" max="-12" step="0.5" value="-16"></label>
-        <label>Teto de pico WAV (dBTP)<input id="true_peak" type="number" min="-6" max="-1" step="0.1" value="-1.5"></label>
-        <label>Canais<select id="channels"><option value="1">Mono · falas</option><option value="2">Estéreo</option></select></label>
-        <label>Suavizar bordas (ms)<input id="fade_ms" type="number" min="0" max="50" value="5"></label>
-      </div><p class="hint">A normalização equilibra a intensidade de cada fala e do programa completo. Ela não remove ruído nem altera o sotaque. Crossfade sobrepõe vozes; use pausas para manter as falas separadas. MP3/OGG recebem margem extra se a compressão aumentar os picos.</p></details>
-      <div class="actions"><button id="render" type="button" class="primary">Montar e ouvir</button><button id="save-recipe" type="button">Baixar receita</button></div>
-      <p class="hint">Até 20 trechos e 30 minutos. A montagem roda em segundo plano, com progresso e interrupção; recarregar a página recupera o acompanhamento desta aba.</p>
-      <section id="progress-area" hidden aria-label="Andamento da montagem"><strong id="phase"></strong><progress id="progress" max="100" value="0"></progress><div class="section-head"><span id="percent"></span><button id="cancel" class="danger" type="button">Interromper</button></div></section>
-      <section id="result" hidden><h2>Seu podcast</h2><audio id="player" controls preload="metadata"></audio><p id="metrics"></p><div id="downloads" class="actions"></div></section>
-    </section>
+  <div class="system-layout">
+    <header class="app-topbar">
+      <a class="mini-brand" href="./" aria-label="Início do Sister-Studio">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.8">
+            <path d="M32 5 55 18v28L32 59 9 46V18z"/>
+            <path d="M32 5v54M9 18l46 28M55 18 9 46"/>
+          </g>
+          <g fill="currentColor">
+            <circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/>
+            <circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/>
+            <circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/>
+            <circle cx="32" cy="32" r="5"/>
+          </g>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-super">PLATAFORMA</span>
+          <strong>Sister-Studio</strong>
+        </span>
+      </a>
+      <div class="top-center-label">Montagem e harmonização de podcast local</div>
+      <div class="top-actions">
+        <span class="status-dot online"><i></i><span id="service-status">Podcast Studio online</span></span>
+        <a id="versionBadge" class="top-button version-badge" href="https://github.com/jpereiratrindade/sister-studio/releases" target="_blank" rel="noreferrer" title="Verificar atualizações no GitHub">v0.3.0</a>
+        <a class="top-button" href="api/health">API</a>
+        <span class="account-name">Rede local · sem login</span>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <nav aria-label="Navegação do Sister-Studio">
+        <span class="nav-section-title">Funcionalidades</span>
+        <a class="nav-item app-item selected" href="./">
+          <svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/><circle cx="4" cy="8" r="2"/><circle cx="9" cy="4" r="2"/><circle cx="14" cy="11" r="2"/><circle cx="19" cy="6" r="2"/></svg>
+          Composição
+        </a>
+        <a class="nav-item app-item" id="voice-module-link" href="https://127.0.0.1:18043/">
+          <svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>
+          Voz
+        </a>
+        <a class="nav-item app-item" id="video-module-link" href="http://127.0.0.1:18014/">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2zM7 9h6M7 13h4"/></svg>
+          Vídeo
+        </a>
+        <div class="context-menu active" data-context="composition">
+          <span class="nav-section-title">Composição</span>
+          <a class="nav-item subitem selected" href="podcast.html">Montar podcast</a>
+          <a class="nav-item subitem" href="./">Estúdio musical</a>
+          <a class="nav-item subitem" href="./#presets">Presets</a>
+          <a class="nav-item subitem" href="./#history">Meus arquivos</a>
+          <a class="nav-item subitem" href="./#about">Sobre o motor</a>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <span>Modo local</span>
+        <strong>Sem gateway · sem login</strong>
+        <small>C++20 · voz · vídeo</small>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <!-- Ancora para compatibilidade reversa com o script e testes -->
+      <a id="voice-link" href="https://127.0.0.1:18043/" style="display:none;" aria-hidden="true"></a>
+
+      <header class="page-heading">
+        <div>
+          <span class="eyebrow">Montagem de áudio · C++20</span>
+          <h1>Várias contribuições. Um podcast.</h1>
+          <p class="intro">Organize as falas por participante e bloco. Equilibre o volume e ajuste as junções preservando as vozes e os arquivos originais.</p>
+        </div>
+      </header>
+
+      <div id="notice" role="status" aria-live="polite"></div>
+
+      <div class="podcast-layout">
+        <section class="panel library-panel" aria-labelledby="library-title">
+          <div class="panel-heading">
+            <div>
+              <span class="step">01</span>
+              <div>
+                <h2 id="library-title">Contribuições</h2>
+                <small class="panel-subtitle">Biblioteca de áudio da sessão</small>
+              </div>
+            </div>
+          </div>
+          <label class="upload upload-btn">
+            <svg viewBox="0 0 24 24" class="btn-icon"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>
+            <span>Enviar gravações</span>
+            <input id="upload" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.webm" multiple>
+          </label>
+          <p class="hint">Até 50 MB por arquivo. Adicione cada contribuição à sequência quantas vezes precisar.</p>
+          <button id="load-voice" type="button" class="quiet-button load-voice-btn">
+            <svg viewBox="0 0 24 24" class="btn-icon"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
+            <span>Buscar locuções do módulo Voz</span>
+          </button>
+          <div id="voice-library"></div>
+          <div id="assets"></div>
+          <p class="hint hint-retention">Esta biblioteca pertence à sessão deste navegador. Dados são mantidos por até 30 dias de inatividade; exclusão automática na próxima inicialização do módulo. Baixe os resultados para guardá-los.</p>
+        </section>
+
+        <section class="panel sequence-panel" aria-labelledby="sequence-title">
+          <div class="panel-heading">
+            <div>
+              <span class="step">02</span>
+              <div>
+                <h2 id="sequence-title">Sequência do episódio</h2>
+                <small class="panel-subtitle">Edição, ordem e junções</small>
+              </div>
+            </div>
+            <span id="duration" class="pill-badge">0 s</span>
+          </div>
+
+          <div class="field">
+            <label for="title">Título do episódio</label>
+            <input id="title" maxlength="160" value="Meu podcast">
+          </div>
+          <p class="hint">Use as setas para ordenar. Os cortes usam segundos do arquivo original; a transição se aplica à contribuição seguinte.</p>
+          
+          <div id="clips">
+            <p class="empty">Adicione pelo menos duas contribuições da biblioteca.</p>
+          </div>
+
+          <details class="harmonization-details">
+            <summary>Harmonização e formato</summary>
+            <div class="settings">
+              <div class="field">
+                <label for="target_lufs">Volume desejado (LUFS)</label>
+                <input id="target_lufs" type="number" min="-24" max="-12" step="0.5" value="-16">
+              </div>
+              <div class="field">
+                <label for="true_peak">Teto de pico WAV (dBTP)</label>
+                <input id="true_peak" type="number" min="-6" max="-1" step="0.1" value="-1.5">
+              </div>
+              <div class="field">
+                <label for="channels">Canais</label>
+                <select id="channels">
+                  <option value="1">Mono · falas</option>
+                  <option value="2">Estéreo</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fade_ms">Suavizar bordas (ms)</label>
+                <input id="fade_ms" type="number" min="0" max="50" value="5">
+              </div>
+            </div>
+            <p class="hint">A normalização equilibra a intensidade de cada fala e do programa completo. Ela não remove ruído nem altera o sotaque. Crossfade sobrepõe vozes; use pausas para manter as falas separadas. MP3/OGG recebem margem extra se a compressão aumentar os picos.</p>
+          </details>
+
+          <div class="actions">
+            <button id="render" type="button" class="primary">Montar e ouvir</button>
+            <button id="save-recipe" type="button" class="secondary">Baixar receita</button>
+          </div>
+          <p class="hint">Até 20 trechos e 30 minutos. A montagem roda em segundo plano, com progresso e interrupção; recarregar a página recupera o acompanhamento desta aba.</p>
+
+          <section id="progress-area" hidden aria-label="Andamento da montagem">
+            <div class="progress-header">
+              <strong id="phase"></strong>
+              <span id="percent"></span>
+            </div>
+            <progress id="progress" max="100" value="0"></progress>
+            <div class="progress-actions">
+              <button id="cancel" class="danger" type="button">Interromper</button>
+            </div>
+          </section>
+
+          <section id="result" hidden>
+            <div class="result-header">
+              <span class="step step-success">✓</span>
+              <div>
+                <h2>Seu podcast</h2>
+                <p id="metrics" class="result-metrics"></p>
+              </div>
+            </div>
+            <audio id="player" controls preload="metadata"></audio>
+            <div id="downloads" class="actions"></div>
+          </section>
+        </section>
+      </div>
+
+      <section class="panel history-panel" aria-labelledby="history-title">
+        <div class="panel-heading">
+          <div>
+            <span class="step">03</span>
+            <div>
+              <h2 id="history-title">Montagens desta sessão</h2>
+              <small class="panel-subtitle">Histórico e downloads anteriores</small>
+            </div>
+          </div>
+          <button id="refresh-jobs" type="button" class="quiet-button">
+            <svg viewBox="0 0 24 24" class="btn-icon"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.19"/></svg>
+            <span>Atualizar lista</span>
+          </button>
+        </div>
+        <div id="jobs"></div>
+      </section>
+    </main>
   </div>
-  <section class="panel history"><h2>Montagens desta sessão</h2><div id="jobs"></div><button id="refresh-jobs" type="button">Atualizar lista</button></section>
-</main>
-</body></html>
+</body>
+</html>

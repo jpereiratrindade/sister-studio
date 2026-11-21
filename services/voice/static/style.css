@@ -44,3 +44,6 @@
 .loader{width:min(92vw,480px);text-align:center}.loader progress{width:100%;height:12px;margin-top:18px;accent-color:var(--teal)}#cancelGeneration{margin-top:18px;padding:10px 20px;border:0;border-radius:7px;background:#9c3f49;color:#fff;cursor:pointer;font-weight:800}#cancelGeneration:disabled{opacity:.55;cursor:wait}
 
 #evaluateNeural,#downloadQualityReport{margin-top:18px;padding:10px 16px;border:1px solid var(--teal);border-radius:7px;background:#eff9f4;color:var(--ink);cursor:pointer;font-weight:800}.comparison-note{color:var(--muted);font-size:.72rem;line-height:1.5}
+.version-badge{display:inline-flex;align-items:center;padding:4px 10px;background:rgba(255,255,255,.1);color:#daeaf8;border:1px solid rgba(255,255,255,.18);border-radius:999px;font-size:.68rem;font-weight:750;text-decoration:none;transition:all .18s ease;font-family:ui-monospace,monospace}
+.version-badge:hover{background:rgba(255,255,255,.2);color:#fff}
+.version-badge.has-update{background:#fdf3d8;color:#8c5d14;border-color:#f2c76a}

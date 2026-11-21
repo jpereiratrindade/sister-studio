@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -602,6 +603,45 @@ def status(actor: dict = Depends(current_user)):
         "voices": counts["voices"],
         "outputs": counts["outputs"],
     }
+
+
+_UPDATE_CACHE: dict = {"timestamp": 0.0, "data": {}}
+
+
+@app.get("/api/system/update")
+def checar_atualizacao(force: bool = False):
+    now = time.monotonic()
+    if not force and _UPDATE_CACHE["data"] and (now - _UPDATE_CACHE["timestamp"] < 600.0):
+        return _UPDATE_CACHE["data"]
+    try:
+        script = WORKSPACE / "scripts/check_updates.sh"
+        if script.is_file():
+            res = subprocess.run([str(script), "--json"], capture_output=True, text=True, timeout=8)
+            if res.returncode == 0:
+                data = json.loads(res.stdout)
+                _UPDATE_CACHE["timestamp"] = now
+                _UPDATE_CACHE["data"] = data
+                return data
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").warning("Falha ao checar atualizações: %s", exc)
+
+    ver = "0.3.0"
+    v_file = WORKSPACE / "VERSION"
+    if v_file.is_file():
+        ver = v_file.read_text(encoding="utf-8").strip()
+    fallback = {
+        "current_version": f"v{ver}",
+        "current_commit": "unknown",
+        "latest_release_tag": f"v{ver}",
+        "latest_release_name": f"v{ver}",
+        "latest_release_date": "",
+        "latest_release_url": "https://github.com/jpereiratrindade/sister-studio/releases",
+        "commits_behind": 0,
+        "update_available": False,
+    }
+    _UPDATE_CACHE["timestamp"] = now
+    _UPDATE_CACHE["data"] = fallback
+    return fallback
 
 
 @app.get("/api/engines")

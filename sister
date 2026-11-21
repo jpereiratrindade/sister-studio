@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# Sister-Studio CLI unificado de inicialização, operação e governança
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+
+BOLD="\033[1m"
+GREEN="\033[32m"
+BLUE="\033[34m"
+CYAN="\033[36m"
+YELLOW="\033[33m"
+RED="\033[31m"
+RESET="\033[0m"
+
+get_lan_ip() {
+  local ip
+  ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  echo "${ip:-127.0.0.1}"
+}
+
+get_version() {
+  if [[ -f "$ROOT_DIR/VERSION" ]]; then
+    echo "v$(tr -d ' \r\n' < "$ROOT_DIR/VERSION")"
+  elif git describe --tags --always >/dev/null 2>&1; then
+    git describe --tags --always
+  else
+    echo "v0.3.0"
+  fi
+}
+
+cmd_urls() {
+  local ip
+  ip="$(get_lan_ip)"
+  echo -e "${BOLD}Links de acesso na sua rede local:${RESET}"
+  echo -e "  ${CYAN}🎵 Composição & Podcast:${RESET} http://${ip}:18013  ${YELLOW}(ou http://localhost:18013)${RESET}"
+  echo -e "  ${CYAN}🎙️  Estúdio de Voz:${RESET}       https://${ip}:18043 ${YELLOW}(ou https://localhost:18043)${RESET}"
+  echo -e "  ${CYAN}🎬 Produção de Vídeo:${RESET}     http://${ip}:18014  ${YELLOW}(ou http://localhost:18014)${RESET}"
+}
+
+cmd_status() {
+  echo -e "${BOLD}=== Sister-Studio Status ($(get_version)) ===${RESET}"
+  ./scripts/status.sh
+  echo
+  cmd_urls
+}
+
+cmd_start() {
+  local fast_flag=""
+  if [[ "${1:-}" == "--test" || "${1:-}" == "--quality" ]]; then
+    echo -e "${BLUE}Iniciando com validação completa de qualidade...${RESET}"
+  else
+    fast_flag="--fast"
+    echo -e "${BLUE}Iniciando o Sister-Studio em modo rápido...${RESET}"
+  fi
+
+  ./scripts/run_all.sh $fast_flag
+
+  echo
+  # Checagem não bloqueante em segundo plano se há atualização
+  if ./scripts/check_updates.sh --quiet 2>/dev/null; then
+    : # Atualizado
+  else
+    echo -e "${YELLOW}💡 Uma nova versão ou release está disponível no GitHub.${RESET}"
+    echo -e "   Execute ${BOLD}./sister check-updates${RESET} ou ${BOLD}./sister update${RESET} para ver e atualizar."
+  fi
+}
+
+cmd_stop() {
+  echo -e "${YELLOW}Parando serviços do Sister-Studio...${RESET}"
+  ./scripts/stop_all.sh
+}
+
+cmd_restart() {
+  cmd_stop
+  sleep 1
+  cmd_start "${1:-}"
+}
+
+cmd_check_updates() {
+  ./scripts/check_updates.sh "$@"
+}
+
+cmd_update() {
+  ./scripts/update.sh
+}
+
+cmd_release() {
+  shift || true
+  ./scripts/create_release.sh "$@"
+}
+
+cmd_test() {
+  echo -e "${BLUE}Executando todos os testes e contratos de governança...${RESET}"
+  ./scripts/run_quality.sh
+}
+
+cmd_logs() {
+  local target="${1:-all}"
+  case "$target" in
+    voice)
+      tail -f services/voice/.run/pocket-tts.log
+      ;;
+    worker)
+      tail -f .run/voice-worker.log
+      ;;
+    video)
+      tail -f services/video/.run/video.log 2>/dev/null || tail -f services/video/app.log
+      ;;
+    audio|composition)
+      tail -f apps/audio/.run/sister_audio.log
+      ;;
+    *)
+      echo "Acompanhando logs principais (Ctrl+C para sair)..."
+      tail -f services/voice/.run/pocket-tts.log .run/voice-worker.log 2>/dev/null
+      ;;
+  esac
+}
+
+cmd_help() {
+  echo -e "${BOLD}Sister-Studio CLI (${GREEN}$(get_version)${RESET}${BOLD})${RESET}"
+  echo "Uso: ./sister [comando] [opções]"
+  echo
+  echo "Comandos disponíveis:"
+  echo -e "  ${GREEN}start${RESET}          Inicia todos os serviços (rápido por padrão)"
+  echo -e "  ${GREEN}start --test${RESET}   Inicia todos os serviços executando antes todos os testes"
+  echo -e "  ${GREEN}stop${RESET}           Encerra todos os serviços do Sister-Studio"
+  echo -e "  ${GREEN}restart${RESET}        Reinicia os serviços"
+  echo -e "  ${GREEN}status${RESET}         Mostra o estado de cada serviço e links da rede"
+  echo -e "  ${GREEN}urls${RESET}           Exibe apenas as URLs de acesso local e na rede"
+  echo -e "  ${GREEN}check-updates${RESET}  Verifica no GitHub se há novas releases ou tags"
+  echo -e "  ${GREEN}update${RESET}         Atualiza com segurança para a versão mais recente do GitHub"
+  echo -e "  ${GREEN}release <vX.Y>${RESET} Cria tag anotada, testa e publica release no GitHub"
+  echo -e "  ${GREEN}test${RESET}           Executa a suíte de testes de qualidade e contratos"
+  echo -e "  ${GREEN}logs [modulo]${RESET}  Acompanha logs (voice, worker, video, audio)"
+  echo -e "  ${GREEN}help${RESET}           Exibe esta ajuda"
+  echo
+  echo "Exemplos:"
+  echo "  ./sister               # Inicia o sistema ou mostra status"
+  echo "  ./sister check-updates # Checa se há nova versão no GitHub"
+  echo "  ./sister update        # Atualiza o código e reinicia os serviços"
+}
+
+COMMAND="${1:-}"
+
+case "$COMMAND" in
+  start)
+    shift
+    cmd_start "$@"
+    ;;
+  stop)
+    cmd_stop
+    ;;
+  restart)
+    shift
+    cmd_restart "$@"
+    ;;
+  status)
+    cmd_status
+    ;;
+  urls|link|links)
+    cmd_urls
+    ;;
+  check-updates|check-update|check)
+    shift
+    cmd_check_updates "$@"
+    ;;
+  update|upgrade)
+    cmd_update
+    ;;
+  release)
+    cmd_release "$@"
+    ;;
+  test|quality)
+    cmd_test
+    ;;
+  logs|log)
+    shift
+    cmd_logs "$@"
+    ;;
+  help|-h|--help)
+    cmd_help
+    ;;
+  "")
+    # Sem argumentos: se já estiver rodando, exibe status; se não, inicia
+    if curl -fsS "http://127.0.0.1:18013/api/health" >/dev/null 2>&1; then
+      cmd_status
+    else
+      cmd_start
+    fi
+    ;;
+  *)
+    echo "Comando desconhecido: '$COMMAND'"
+    echo "Execute './sister help' para ver as opções."
+    exit 1
+    ;;
+esac

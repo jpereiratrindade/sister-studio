@@ -374,6 +374,18 @@ function formatTime(seconds) {
 async function init() {
   $("#voice-module-link").href = `https://${location.hostname}:18043/`;
   $("#video-module-link").href = `http://${location.hostname}:18014/`;
+  fetch(`https://${location.hostname}:18043/api/system/update`).then(r=>r.ok?r.json():null).then(data=>{
+    if(!data)return;
+    const vb=$("#versionBadge");
+    if(vb){
+      vb.textContent=data.current_version||"v0.3.0";
+      if(data.update_available){
+        vb.classList.add("has-update");
+        vb.title=`Atualização disponível: ${data.latest_release_tag||"Nova versão"}\nExecute ./sister update para atualizar.`;
+        vb.textContent=`${data.current_version} · Atualização!`;
+      }
+    }
+  }).catch(()=>{});
   $$('[data-context="composition"] [data-view]').forEach(
     (button) => button.addEventListener("click", () => showView(button.dataset.view)),
   );
