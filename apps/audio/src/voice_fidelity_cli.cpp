@@ -146,6 +146,20 @@ int main(int argc, char** argv) {
         }
         const Lock lock(owner / (id + ".fidelity.lock"));
         if (lock.fd < 0) { std::cerr << "Analysis busy\n"; return 73; }
+        if (action == "approve") {
+            auto report = json::parse(read(target));
+            if (sha256(wav) != report.at("audio_sha256").get<std::string>()) { throw std::runtime_error("Audio changed"); }
+            if (report.at("segments").empty()) { return 65; }
+            for (const auto& segment : report.at("segments")) {
+                const auto state = segment.at("human_review").value("status", "pending");
+                if (state != "no_issue_heard" && state != "asr_error") {
+                    std::cout << "{\"error\":\"listening_review_required\"}\n"; return 65;
+                }
+            }
+            report["human_approval"] = {{"status", "approved_by_operator"}, {"updated_at_unix", now()}};
+            save(target, report);
+            std::cout << "{\"status\":\"approved_by_operator\"}\n"; return 0;
+        }
         if (action == "review") {
             std::string input;
             char buffer[1024];
@@ -163,6 +177,7 @@ int main(int argc, char** argv) {
                 (status != "pending" && status != "speech_error" && status != "asr_error" &&
                  status != "no_issue_heard" && status != "uncertain")) { throw std::runtime_error("Invalid review"); }
             report["segments"][index]["human_review"] = {{"status", status}, {"notes", notes}, {"updated_at_unix", now()}};
+            report["human_approval"] = {{"status", "pending"}};
             save(target, report);
             std::cout << "{\"status\":\"saved\"}\n"; return 0;
         }
@@ -253,6 +268,7 @@ int main(int argc, char** argv) {
         }
         const std::string status = evaluated == sources.size() ? "complete" : evaluated ? "partial" : "unavailable";
         const json report = {{"schema", "sister.voice-fidelity/1.0"}, {"generation_id", id}, {"status", status},
+            {"human_approval", {{"status", "pending"}}},
             {"created_at_unix", now()}, {"audio_sha256", digest}, {"audio_duration_seconds", audio.duration},
             {"execution_sha256", execution_digest}, {"segments", segments},
             {"pronunciation", "unresolved_requires_listening"}, {"linguistic_approval", nullptr},

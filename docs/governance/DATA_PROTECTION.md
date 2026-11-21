@@ -287,3 +287,26 @@ subprocessos não registram conteúdo. Nenhuma voz, roteiro ou relatório é env
 a provedores ou SisTer. Somente pesos públicos podem ser baixados. O titular
 pode acessar/exportar o relatório, registrar sua observação e eliminar o conjunto.
 As mesmas restrições da implantação LAN e das exportações locais se aplicam.
+
+## Conferência explícita da referência e aprovação da fala
+
+O operador solicitou nesta sessão a adoção de texto completo no Qwen, referência
+conferida e aprovação separada da geração. O contrato
+`contracts/voice_reference_v1.json` acrescenta consulta privada da transcrição,
+duração e hash do áudio original ao proprietário do perfil. O C++20 confere o
+snapshot e a declaração humana antes da síntese. A transcrição corrigida no
+painel e a confirmação são registradas no relatório de execução existente,
+com a mesma finalidade diagnóstica, retenção e exclusão da locução. A consulta
+não cria nova cópia persistente nem sobrescreve a transcrição do perfil.
+A declaração é autorrelatada; não certifica correspondência fonética objetiva.
+
+A geração usa o áudio original completo. Novos uploads não criam recortes ASR;
+transcrições manuais são preservadas. Cópias históricas continuam locais no
+ciclo do perfil. Não há novo consumidor externo nem alteração de identidade LAN.
+
+A aprovação manual registra somente estado e horário no relatório de fidelidade
+já privado, após revisões auditivas favoráveis de todos os trechos e ação
+explícita. Editar uma revisão invalida a aprovação anterior. A identidade continua
+a do workspace técnico local, sem atribuir identidade pessoal ao revisor.
+Métricas ASR e artefatos de execução não são alterados pela aprovação. O titular
+pode consultar, exportar e excluir os mesmos relatórios pelos controles existentes.

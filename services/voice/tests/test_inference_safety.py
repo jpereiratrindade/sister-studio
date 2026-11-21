@@ -327,7 +327,7 @@ class QwenVariantRoutingTests(unittest.TestCase):
                 for _, output in items:
                     sf.write(output,np.full(24000,0.1,dtype=np.float32),24000)
             infer.side_effect = generate
-            with patch("app.OUTPUTS",root):
+            with patch("app.OUTPUTS",root), patch("app.inspecionar_referencia"):
                 result=app.gerar_audio(text="Teste",language="portuguese",
                     voice="profile:00000000-0000-4000-8000-000000000009",engine="qwen3-tts-0.6b-base",
                     actor={"user_id":"00000000-0000-4000-8000-000000000001"})

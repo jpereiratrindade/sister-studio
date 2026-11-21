@@ -103,8 +103,34 @@ class FidelityTests(unittest.TestCase):
                     review = app.obter_fidelidade(GENERATION, actor={'user_id': OWNER})
                     self.assertEqual(review['segments'][0]['human_review']['status'], 'speech_error')
                     self.assertEqual(review['segments'][0]['recognized_text'], 'Passione')
+                    with self.assertRaises(HTTPException) as error:
+                        app.aprovar_fidelidade(GENERATION, actor={'user_id': OWNER})
+                    self.assertEqual(error.exception.status_code, 400)
+                    for index in (0, 1):
+                        app.revisar_fidelidade(GENERATION, app.FidelityReview(segment_index=index,
+                            status='no_issue_heard', notes='Escuta de teste.'), actor={'user_id': OWNER})
+                    approved = app.aprovar_fidelidade(GENERATION, actor={'user_id': OWNER})
+                    self.assertEqual(approved['human_approval']['status'], 'approved_by_operator')
+                    self.assertIsNone(approved['linguistic_approval'])
+                    # Editing a review invalidates manual approval, without changing the ASR.
+                    changed = app.revisar_fidelidade(GENERATION, app.FidelityReview(segment_index=0,
+                        status='uncertain'), actor={'user_id': OWNER})
+                    self.assertEqual(changed['human_approval']['status'], 'pending')
+                    self.assertEqual(changed['segments'][0]['recognized_text'], 'Passione')
                     response = app.obter_fidelidade(GENERATION, download=True, actor={'user_id': OWNER})
                     self.assertIn('attachment', response.headers['content-disposition'])
+                    with self.assertRaises(HTTPException) as error:
+                        app.aprovar_fidelidade(GENERATION,actor={'user_id':OWNER})
+                    self.assertEqual(error.exception.status_code,400)
+                    for index in (0,1):
+                        app.revisar_fidelidade(GENERATION,app.FidelityReview(segment_index=index,
+                            status='no_issue_heard',notes='Escuta realizada.'),actor={'user_id':OWNER})
+                    approved=app.aprovar_fidelidade(GENERATION,actor={'user_id':OWNER})
+                    self.assertEqual(approved['human_approval']['status'],'approved_by_operator')
+                    self.assertIsNone(approved['linguistic_approval'])
+                    changed=app.revisar_fidelidade(GENERATION,app.FidelityReview(segment_index=0,
+                        status='uncertain'),actor={'user_id':OWNER})
+                    self.assertEqual(changed['human_approval']['status'],'pending')
                 subprocess.run(command, capture_output=True, text=True, check=True)
                 self.assertEqual(len(calls), 2, 'Completed evidence must not be silently regenerated')
                 with patch('app.authdb.generation_for', return_value=None):

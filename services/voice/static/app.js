@@ -101,6 +101,31 @@ function updateVoiceActions(){
   updateEngineState();
 }
 
+let qwenReference=null;
+let qwenReferenceRequest=0;
+let qwenReferenceProfile="";
+async function refreshQwenReference(){
+  const selected=voice.value;
+  const active=engine.value.startsWith("qwen3-tts-")&&selected.startsWith("profile:");
+  $("#qwenReferencePanel").hidden=!active;
+  if(!active){qwenReference=null;qwenReferenceProfile="";++qwenReferenceRequest;$("#qwenReferenceConfirmed").checked=false;$("#qwenReferenceAudio").pause();return;}
+  if(qwenReferenceProfile===selected)return;
+  qwenReferenceProfile=selected;qwenReference=null;
+  const request=++qwenReferenceRequest;
+  $("#qwenReferenceConfirmed").checked=false;$("#qwenReferenceConfirmed").disabled=true;
+  $("#qwenReferenceText").value="";$("#qwenReferenceAudio").pause();$("#qwenReferenceAudio").removeAttribute("src");
+  $("#qwenReferenceStatus").textContent="Carregando referência original…";
+  try{
+    const response=await fetch(`/api/voices/${selected.slice(8)}/reference-details`,{cache:"no-store"});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const data=await response.json();if(request!==qwenReferenceRequest)return;
+    qwenReference={...data,profile:selected};
+    $("#qwenReferenceAudio").src=data.audio_url;$("#qwenReferenceText").value=data.transcript;
+    $("#qwenReferenceConfirmed").disabled=false;
+    $("#qwenReferenceStatus").textContent=`Referência original completa · ${data.duration_seconds.toLocaleString("pt-BR",{maximumFractionDigits:2})} s. Este áudio será enviado integralmente, com a transcrição abaixo. Confira e corrija antes de confirmar.`;
+  }catch(error){if(request===qwenReferenceRequest){$("#qwenReferenceStatus").textContent=error.message;qwenReferenceProfile="";}}
+}
+
 function updateEngineState(){
   const chatterbox=engine.querySelector('option[value="chatterbox-v3-pt-br"]');
   const qwen=engine.querySelector('option[value="qwen3-tts-1.7b-base"]');
@@ -113,6 +138,7 @@ function updateEngineState(){
   $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
   const cbControls=$("#chatterboxControls");
   if(cbControls)cbControls.hidden=!experimental;
+  refreshQwenReference();
 }
 
 async function loadSystem(){
@@ -160,7 +186,7 @@ function showGeneration(data){
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
     $("#audioPlayer").play().catch(error=>{
       notify(`Locução pronta, mas o navegador bloqueou a reprodução automática: ${error.message}`,"error");
-    });loadFiles();notify("Locução gerada com sucesso.");
+    });loadFiles();notify("Áudio gerado. Confira a fala antes de aprovar.");
 }
 
 let currentVoiceJob=null;
@@ -230,6 +256,9 @@ async function generateAudio(){
   if(!text.value.trim()){notify("Digite um texto antes de gerar a locução.","error");text.focus();return;}
   if(engine.value==="chatterbox-v3-pt-br"&&!voice.value.startsWith("profile:")){notify("Crie um novo perfil PT-BR para usar Chatterbox.","error");location.hash="voiceLab";return;}
   if(engine.value.startsWith("qwen3-tts-")&&!voice.value.startsWith("profile:")){notify("Crie um perfil com transcrição exata para usar Qwen.","error");location.hash="voiceLab";return;}
+  if(engine.value.startsWith("qwen3-tts-")&&(!qwenReference||qwenReference.profile!==voice.value||!$("#qwenReferenceConfirmed").checked||!$("#qwenReferenceText").value.trim())){
+    notify("Confira a referência original e sua transcrição e confirme a correspondência antes de gerar.","error");$("#qwenReferencePanel").scrollIntoView({behavior:"smooth",block:"center"});return;
+  }
   const form=new FormData();form.append("text",text.value);form.append("language",language.value);form.append("voice",voice.value);
   form.append("engine",engine.value);
   form.append("paragraph_pause_ms",$("#paragraphPause").value);form.append("temperature",$("#temperature").value);
@@ -238,6 +267,10 @@ async function generateAudio(){
     form.append("exaggeration",$("#exaggeration")?.value||"0.5");
   }
   if(engine.value.startsWith("qwen3-tts-")){
+    form.append("non_streaming_mode",$("#qwenTextMode").value);
+    form.append("reference_transcript",$("#qwenReferenceText").value);
+    form.append("reference_confirmed",String($("#qwenReferenceConfirmed").checked));
+    form.append("reference_audio_sha256",qwenReference.audio_sha256);
     const id=crypto.randomUUID();form.append("job_id",id);
     sessionStorage.setItem("sisterVoiceJob",id);
     monitorVoiceJob(id);
@@ -576,6 +609,8 @@ $("#sendToStudioBtn")?.addEventListener("click", () => {
   notify("Texto transcrito enviado para o Estúdio de Voz.");
 });
 
+$("#qwenReferenceText").addEventListener("input",()=>{$("#qwenReferenceConfirmed").checked=false;});
+$("#reloadQwenReference").onclick=()=>{qwenReferenceProfile="";refreshQwenReference();};
 updateTextStats();updateTemperatureLabel();loadSystem();loadFiles();restoreVoiceJob();
 setInterval(()=>{if(!currentVoiceJob)restoreVoiceJob();},5000);
 const micReady=window.isSecureContext&&Boolean(navigator.mediaDevices?.getUserMedia);$("#microphoneReadiness").classList.toggle("ready",micReady);$("#microphoneReadiness span").textContent=micReady?"Conexão segura: o navegador pode solicitar o microfone.":"Microfone bloqueado: acesse o estúdio por HTTPS.";

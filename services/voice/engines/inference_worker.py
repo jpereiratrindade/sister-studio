@@ -56,7 +56,8 @@ class SynthesisRequest(BaseModel):
     reference: str = Field(..., description="Absolute path to canonical reference WAV")
     reference_text: str = Field("", description="Exact reference transcript (mandatory for Qwen)")
     temperature: float = Field(0.7, ge=0.05, le=5.0)
-    non_streaming_mode: bool = Field(False, description="Present the complete text before decoding instead of simulated streaming")
+    non_streaming_mode: bool = Field(True, description="Present the complete text before decoding instead of simulated streaming")
+    reference_confirmed: bool = False
     cfg_weight: float = Field(0.5, ge=0.2, le=1.0)
     exaggeration: float = Field(0.5, ge=0.25, le=2.0)
     items: list[SynthesisItem]
@@ -277,12 +278,8 @@ def _synthesize(req: SynthesisRequest):
     if req.engine in QWEN_MODELS:
         if not req.reference_text.strip():
             raise HTTPException(status_code=400, detail="Qwen exige transcrição da referência.")
-        ref_stem = ref_path.stem.split(".")[0]
-        qwen_wav = ref_path.with_name(f"{ref_stem}.qwen.wav")
-        qwen_txt = ref_path.with_name(f"{ref_stem}.qwen.txt")
-        use_crop = qwen_wav.is_file() and qwen_txt.is_file() and bool(qwen_txt.read_text(encoding="utf-8").strip())
-        actual_ref = qwen_wav if use_crop else ref_path
-        actual_txt = qwen_txt.read_text(encoding="utf-8").strip() if use_crop else req.reference_text
+        # The product reviews this exact pair; never replace it with a legacy ASR crop.
+        actual_ref, actual_txt = ref_path, req.reference_text
         progress = QwenProgress(req.cancel_file, ROOT_DIR / "var/run/voice_jobs", len(req.items))
         model = get_qwen_model(req.engine, progress)
         # Resolve the installed runtime's defaults, rather than guessing them.
@@ -309,8 +306,9 @@ def _synthesize(req: SynthesisRequest):
                                          **({"non_streaming_mode": req.non_streaming_mode}
                                             if "non_streaming_mode" in req.model_fields_set else {})}},
             "effective": {"reference": {**reference_metadata(actual_ref, actual_txt),
-                                        "selection": "automatic_asr_crop" if use_crop else "full_reference",
-                                        "transcript_source": "automatic_asr_crop" if use_crop else "profile_transcript_provenance_unknown"},
+                                        "selection": "full_reference",
+                                        "confirmation": "user_reported_audio_text_match" if req.reference_confirmed else "not_confirmed",
+                                        "transcript_source": "user_confirmed_for_generation" if req.reference_confirmed else "profile_transcript_provenance_unknown"},
                           "parameters": {**generation_parameters, "language": "Portuguese",
                                          "seed_per_segment": 42, "x_vector_only_mode": False,
                                          "non_streaming_mode": req.non_streaming_mode},

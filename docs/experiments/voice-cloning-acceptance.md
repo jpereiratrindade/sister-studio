@@ -93,7 +93,11 @@ São evidências de uma execução, não uma estimativa geral de qualidade. O AS
 continua falível; não há conclusão sobre abertura de vogais em “Projetos”,
 semelhança vocal ou pronúncia correta. O candidato está disponível para revisão
 humana. Os artefatos locais ficam em `var/benchmarks/qwen-fulltext-first-paragraph/`.
-O padrão de geração permanece no modo anterior até avaliar a escuta do candidato.
+Naquele experimento, o padrão foi mantido no modo anterior para revisão.
+Após solicitação do operador, o produto passou a usar texto completo e a
+referência original conferida. A troca da referência constitui uma variável
+adicional à comparação acima; exige nova escuta e não demonstra por si só
+melhora de pronúncia.
 
 O preparo da referência também exige investigação separada: o recorte automático
 existente não impõe o limite de 3–10 s indicado em seu comentário, e pode usar

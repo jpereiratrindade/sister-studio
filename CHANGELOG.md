@@ -19,6 +19,16 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 - distinção entre execução correta e resultado correto; reconhecimento ASR
   sem divergências não certifica pronúncia ou aprova a locução.
 
+## [Não lançado — condicionamento Qwen]
+
+- texto completo passa a ser o padrão da interface, API e worker Qwen;
+- referência original com áudio/transcrição editável e confirmação explícita,
+  validada em C++20 com SHA-256 antes de gerar;
+- desativada a substituição silenciosa por recortes ASR e a criação automática
+  desses recortes em novos perfis; referências e relatórios históricos preservados;
+- aprovação manual distinta da conclusão técnica, com revisão por trecho e
+  invalidação ao editar uma revisão; nenhuma aprovação automática por WER.
+
 ## [0.3.0-alpha.13] - 2026-11-21
 
 ### Adicionado

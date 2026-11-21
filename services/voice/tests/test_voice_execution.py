@@ -43,7 +43,8 @@ class ExecutionEvidenceTests(unittest.TestCase):
 
             with patch('app.OUTPUTS', root), patch('app.authdb.voice_for', return_value=voice), \
                  patch('app.executar_qwen', side_effect=generate), patch('app.authdb.add_generation') as add, \
-                 patch('app.analisar_fidelidade', return_value={'status': 'complete'}):
+                 patch('app.analisar_fidelidade', return_value={'status': 'complete'}), \
+                 patch('app.inspecionar_referencia'):
                 result = synthesize()
                 self.assertEqual(result['execution_url'], f'/outputs/{result["id"]}.json')
                 report = root / OWNER / f'{result["id"]}.execution.json'
@@ -83,7 +84,7 @@ class ExecutionEvidenceTests(unittest.TestCase):
             with patch.object(worker, 'get_qwen_model', return_value=model):
                 # An audio-only crop must not silently inherit the full transcript.
                 for content, selection in [(None, 'full_reference'), ('', 'full_reference'),
-                                           ('Trecho reconhecido.', 'automatic_asr_crop')]:
+                                           ('Trecho reconhecido.', 'full_reference')]:
                     if content is not None:
                         transcript.write_text(content)
                     result = worker.synthesize(req)
@@ -97,11 +98,15 @@ class ExecutionEvidenceTests(unittest.TestCase):
                     self.assertEqual(evidence['observed_forward_calls'], 1)
                     self.assertNotIn(str(root), json.dumps(evidence))
                     self.assertFalse(talker._forward_hooks)
-                req.non_streaming_mode = True
-                changed = worker.synthesize(req)['execution']
                 self.assertIs(calls[-1]['non_streaming_mode'], True)
-                self.assertIs(changed['effective']['parameters']['non_streaming_mode'], True)
-                self.assertIs(changed['requested']['parameters']['non_streaming_mode'], True)
+                self.assertEqual(evidence['effective']['reference']['selection'], 'full_reference')
+                req.non_streaming_mode = False
+                req.reference_confirmed = True
+                changed = worker.synthesize(req)['execution']
+                self.assertIs(calls[-1]['non_streaming_mode'], False)
+                self.assertEqual(changed['effective']['reference']['confirmation'], 'user_reported_audio_text_match')
+                self.assertIs(changed['effective']['parameters']['non_streaming_mode'], False)
+                self.assertIs(changed['requested']['parameters']['non_streaming_mode'], False)
 
     def test_cpp_report_retention_owner_access_and_deletion(self):
         with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:

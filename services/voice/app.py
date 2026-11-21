@@ -36,6 +36,7 @@ WORKSPACE = BASE.parents[1]
 VOICE_JOBS = WORKSPACE / "var/run/voice_jobs"
 VOICE_JOBS_TOOL = WORKSPACE / "apps/audio/build/sister_voice_jobs"
 VOICE_EXECUTION_TOOL = WORKSPACE / "apps/audio/build/sister_voice_execution"
+VOICE_REFERENCE_TOOL = WORKSPACE / "apps/audio/build/sister_voice_reference"
 VOICE_FIDELITY_TOOL = WORKSPACE / "apps/audio/build/sister_voice_fidelity"
 _CANCEL_FILE = contextvars.ContextVar("voice_cancel_file", default="")
 CHATTERBOX_VENV = Path(
@@ -94,10 +95,30 @@ class FidelityReview(BaseModel):
     notes: str = Field("", max_length=2000)
 
 
-def analisar_fidelidade(generation_id: str, owner: str, review: dict | None = None) -> dict:
+def inspecionar_referencia(owner: str, audio: Path, transcript: str, confirmed: bool | None = None, audio_sha256: str = "") -> dict:
+    try:
+        response = subprocess.run(
+            [str(VOICE_REFERENCE_TOOL), str(VOICES), str(owner), str(audio),
+             "inspect" if confirmed is None else "validate", str(BASE / "var/voices")],
+            input=json.dumps({"transcript": transcript, "confirmed": confirmed, "audio_sha256": audio_sha256}),
+            capture_output=True, text=True, timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(status_code=503, detail="Conferência da referência indisponível. Compile o módulo de áudio.") from exc
+    if response.returncode == 65:
+        code = json.loads(response.stdout)["error"]
+        if code == "reference_changed":
+            raise HTTPException(status_code=409, detail="A referência mudou. Confira novamente áudio e transcrição.")
+        raise HTTPException(status_code=400, detail="Confira o áudio e sua transcrição (até 2.000 caracteres) e confirme a correspondência antes de gerar.")
+    if response.returncode != 0:
+        raise HTTPException(status_code=502, detail="Não foi possível conferir a referência original.")
+    return json.loads(response.stdout)
+
+
+def analisar_fidelidade(generation_id: str, owner: str, review: dict | None = None, approve: bool = False) -> dict:
     """Bridge to C++ output analysis; neither ASR orchestration nor scoring lives here."""
     command = [str(VOICE_FIDELITY_TOOL), str(OUTPUTS), owner, generation_id,
-               "review" if review is not None else "analyze", str(WORKSPACE / "var/run/voice_worker.sock")]
+               "approve" if approve else "review" if review is not None else "analyze", str(WORKSPACE / "var/run/voice_worker.sock")]
     if review is None:
         command.append(_CANCEL_FILE.get())
     try:
@@ -107,6 +128,8 @@ def analisar_fidelidade(generation_id: str, owner: str, review: dict | None = No
         raise HTTPException(status_code=503, detail="Análise do áudio indisponível. Compile o módulo de áudio.") from exc
     if result.returncode == 73:
         raise HTTPException(status_code=409, detail="A análise desta locução está em andamento.")
+    if result.returncode == 65:
+        raise HTTPException(status_code=400, detail="Revise todos os trechos por escuta antes de aprovar a fala.")
     if result.returncode != 0:
         raise HTTPException(status_code=502, detail="Não foi possível analisar o áudio. O WAV original foi preservado.")
     return json.loads(result.stdout)
@@ -273,6 +296,8 @@ def executar_via_worker(
     temperature: float = 0.7,
     exaggeration: float = 0.5,
     cfg_weight: float = 0.5,
+    non_streaming_mode: bool = True,
+    reference_confirmed: bool = False,
 ) -> dict | None:
     socket_path = WORKSPACE / "var/run/voice_worker.sock"
     if not socket_path.is_socket():
@@ -294,6 +319,8 @@ def executar_via_worker(
                 "items": [{"text": text, "output": str(output.resolve())} for text, output in items],
                 "cancel_file": _CANCEL_FILE.get(),
             }
+            if engine in QWEN_ENGINES:
+                payload.update(non_streaming_mode=non_streaming_mode, reference_confirmed=reference_confirmed)
             res = client.post("http://worker/synthesize", json=payload)
             if res.status_code == 200:
                 return res.json()
@@ -351,13 +378,15 @@ def executar_qwen(
     items: list[tuple[str, Path]], reference: Path, reference_text: str, manifest: Path,
     engine: str = "qwen3-tts-1.7b-base",
     temperature: float = 0.7,
+    non_streaming_mode: bool = True,
+    reference_confirmed: bool = False,
 ) -> dict:
     res = executar_via_worker(
         engine=engine,
         items=items,
         reference=reference,
         reference_text=reference_text,
-        temperature=temperature,
+        temperature=temperature, non_streaming_mode=non_streaming_mode, reference_confirmed=reference_confirmed,
     )
     if res is not None:
         return res
@@ -812,7 +841,15 @@ def gerar_audio(
     exaggeration: float = Form(0.5),
     cfg_weight: float = Form(0.5),
     actor: dict = Depends(current_user),
+    non_streaming_mode: bool = Form(True),
+    reference_transcript: str | None = Form(None),
+    reference_confirmed: bool = Form(False),
+    reference_audio_sha256: str = Form(""),
 ):
+    non_streaming_mode = bool(non_streaming_mode.default if hasattr(non_streaming_mode, "default") else non_streaming_mode)
+    reference_confirmed = bool(reference_confirmed.default if hasattr(reference_confirmed, "default") else reference_confirmed)
+    reference_transcript = reference_transcript.default if hasattr(reference_transcript, "default") else reference_transcript
+    reference_audio_sha256 = reference_audio_sha256.default if hasattr(reference_audio_sha256, "default") else reference_audio_sha256
     text = text.strip()
     paragraph_pause_ms = int(paragraph_pause_ms.default if hasattr(paragraph_pause_ms, "default") else paragraph_pause_ms)
     temperature = float(temperature.default if hasattr(temperature, "default") else temperature)
@@ -880,10 +917,15 @@ def gerar_audio(
             status_code=400,
             detail="Chatterbox exige um perfil novo com referência WAV preservada.",
         )
+    if engine in QWEN_ENGINES and reference_transcript is not None:
+        reference_text = reference_transcript.strip()
     if engine in QWEN_ENGINES and (
         reference_path is None or not reference_path.is_file() or not reference_text
     ):
         raise HTTPException(status_code=400, detail="Qwen exige perfil novo com transcrição exata da amostra.")
+    if engine in QWEN_ENGINES:
+        inspecionar_referencia(str(actor["user_id"]), reference_path, reference_text,
+                              confirmed=reference_confirmed, audio_sha256=reference_audio_sha256)
     arquivo_id = str(uuid.uuid4())
     user_output = OUTPUTS / str(actor["user_id"])
     user_output.mkdir(exist_ok=True)
@@ -920,6 +962,7 @@ def gerar_audio(
                 [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
                 reference_path, reference_text,
                 user_output / f"{arquivo_id}.request.json", engine=engine, temperature=temperature,
+                non_streaming_mode=non_streaming_mode, reference_confirmed=reference_confirmed,
             )
         for indice, (trecho, pausa) in enumerate(segmentos):
             parte = partes[indice]
@@ -1001,6 +1044,7 @@ def gerar_audio(
         "execution_url": execution_url,
         "fidelity_available": execution_url is not None,
         "fidelity_status": fidelity_status,
+        "human_approval": "pending",
         "can_compare": voice_reference.startswith("profile:") and reference_path is not None and reference_path.is_file(),
     }
 
@@ -1047,6 +1091,8 @@ def gerar_audio_monitorado(
     paragraph_pause_ms: int = Form(650), temperature: float = Form(0.7),
     engine: str = Form("pocket-tts"), exaggeration: float = Form(0.5), cfg_weight: float = Form(0.5),
     job_id: str = Form(""), actor: dict = Depends(current_user),
+    non_streaming_mode: bool = Form(True), reference_transcript: str | None = Form(None),
+    reference_confirmed: bool = Form(False), reference_audio_sha256: str = Form(""),
 ):
     # The C++ control owns lifecycle state; this adapter only executes inference.
     tracked = engine in QWEN_ENGINES
@@ -1056,7 +1102,9 @@ def gerar_audio_monitorado(
         voice_job("start", owner, job_id)
     token = _CANCEL_FILE.set(str(VOICE_JOBS / owner / job_id / "cancel") if tracked else "")
     try:
-        result = gerar_audio(text, language, voice, paragraph_pause_ms, temperature, engine, exaggeration, cfg_weight, actor)
+        result = gerar_audio(text, language, voice, paragraph_pause_ms, temperature, engine, exaggeration, cfg_weight, actor,
+            non_streaming_mode=non_streaming_mode, reference_transcript=reference_transcript,
+            reference_confirmed=reference_confirmed, reference_audio_sha256=reference_audio_sha256)
         if tracked:
             voice_job("complete", owner, job_id, result)
         return result
@@ -1110,35 +1158,6 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
                 reference_text = transcription_data["text"]
         except Exception:
             pass
-    elif metadata.get("duration", 0) > 12.0:
-        try:
-            transcription_data = transcrever_via_worker(normalized_path, language=language)
-        except Exception:
-            pass
-
-    # Snippet otimizado para Qwen (3 a 10s) se a amostra for longa
-    if metadata.get("duration", 0) > 12.0 and transcription_data and transcription_data.get("chunks"):
-        chunks = transcription_data["chunks"]
-        if chunks:
-            c0 = chunks[0]
-            start_sec = c0["timestamp"][0] or 0.0
-            end_sec = c0["timestamp"][1] or min(8.0, metadata.get("duration", 8.0))
-            if end_sec - start_sec < 3.0 and len(chunks) > 1:
-                end_sec = chunks[1]["timestamp"][1] or (start_sec + 6.0)
-                snippet_text = (c0["text"] + " " + chunks[1]["text"]).strip()
-            else:
-                snippet_text = c0["text"].strip()
-            
-            qwen_wav = user_voice / f"{profile_id}.qwen.wav"
-            qwen_txt = user_voice / f"{profile_id}.qwen.txt"
-            subprocess.run([
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                "-ss", str(start_sec), "-to", str(end_sec),
-                "-i", str(normalized_path), "-c", "copy", str(qwen_wav)
-            ], check=False)
-            if qwen_wav.is_file():
-                qwen_txt.write_text(snippet_text, encoding="utf-8")
-
     try:
         authdb.add_voice(
             profile_id,
@@ -1274,6 +1293,17 @@ def baixar_referencia_voz(
     )
 
 
+@app.get("/api/voices/{profile_id}/reference-details")
+def detalhes_referencia(profile_id: str, actor: dict = Depends(current_user)):
+    profile_uuid = validar_id(profile_id)
+    profile = authdb.voice_for(actor["user_id"], profile_uuid)
+    if not profile or not profile.get("reference_path"):
+        raise HTTPException(status_code=404, detail="Referência de áudio não encontrada.")
+    details = inspecionar_referencia(str(actor["user_id"]), Path(profile["reference_path"]),
+                                     str(profile.get("reference_text") or ""))
+    return {**details, "profile_id": profile_uuid, "audio_url": f"/api/voices/{profile_uuid}/reference"}
+
+
 def fidelity_paths(generation_id: str, actor: dict) -> tuple[str, Path, Path]:
     gen_uuid = validar_id(generation_id)
     record = authdb.generation_for(actor["user_id"], gen_uuid)
@@ -1308,6 +1338,15 @@ def revisar_fidelidade(generation_id: str, payload: FidelityReview, actor: dict 
     if not report.is_file():
         raise HTTPException(status_code=404, detail="Analise o áudio antes de registrar a revisão.")
     analisar_fidelidade(gen_uuid, str(actor["user_id"]), review=payload.model_dump())
+    return obter_fidelidade(gen_uuid, actor=actor)
+
+
+@app.post("/api/generations/{generation_id}/fidelity/approve")
+def aprovar_fidelidade(generation_id: str, actor: dict = Depends(current_user)):
+    gen_uuid, report, _ = fidelity_paths(generation_id, actor)
+    if not report.is_file():
+        raise HTTPException(status_code=404, detail="Confira a fala antes de aprovar.")
+    analisar_fidelidade(gen_uuid, str(actor["user_id"]), approve=True)
     return obter_fidelidade(gen_uuid, actor=actor)
 
 

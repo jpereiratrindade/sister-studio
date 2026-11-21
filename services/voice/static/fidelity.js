@@ -14,9 +14,33 @@ function fidelityListen(player,url,start,end){
 
 function fidelityNode(tag,text){const node=document.createElement(tag);node.textContent=text;return node;}
 
+function updateFidelityApproval(report){
+  const approved=report.human_approval?.status==="approved_by_operator";
+  $("#fidelityApprovalStatus").textContent=approved?"Fala aprovada pelo operador após revisão auditiva. Não é certificação automática.":"Áudio gerado. Aprovação por escuta pendente.";
+  const button=$("#approveFidelity");
+  button.disabled=approved||!report.segments.length||!report.segments.every(segment=>["no_issue_heard","asr_error"].includes(segment.human_review?.status));
+  button.onclick=async()=>{
+    button.disabled=true;
+    try{
+      const response=await fetch(`/api/generations/${report.generation_id}/fidelity/approve`,{method:"POST"});
+      if(!response.ok)throw new Error(await errorMessage(response));
+      renderFidelity(await response.json());
+    }catch(error){updateFidelityApproval(report);$("#fidelityApprovalStatus").textContent=error.message;}
+  };
+  button.onclick=async()=>{
+    button.disabled=true;
+    try{
+      const response=await fetch(`/api/generations/${report.generation_id}/fidelity/approve`,{method:"POST"});
+      if(!response.ok)throw new Error(await errorMessage(response));
+      renderFidelity(await response.json());
+    }catch(error){notify(error.message,"error");button.disabled=false;}
+  };
+}
+
 function renderFidelity(report){
   const id=report.generation_id;
   const url=`/outputs/${id}.wav`;
+  updateFidelityApproval(report);
   const player=$("#fidelityPlayer");
   player.pause();
   if(player.fidelityStop)player.removeEventListener("timeupdate",player.fidelityStop);
@@ -69,6 +93,10 @@ function renderFidelity(report){
       try{
         const response=await fetch(`/api/generations/${id}/fidelity/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({segment_index:segment.segment_index,status:select.value,notes:notes.value})});
         if(!response.ok)throw new Error(await errorMessage(response));
+        const updated=await response.json();
+        report.human_approval=updated.human_approval;
+        report.segments=updated.segments;
+        updateFidelityApproval(report);
         saved.textContent="Revisão salva. Evidência ASR preservada.";
       }catch(error){saved.textContent=error.message;}finally{save.disabled=false;}
     };
@@ -78,6 +106,8 @@ function renderFidelity(report){
 
 async function showFidelity(id){
   $("#fidelityPlayer").pause();
+  $("#approveFidelity").disabled=true;
+  $("#fidelityApprovalStatus").textContent="Aprovação por escuta pendente.";
   $("#fidelitySection").hidden=false;$("#fidelitySection").scrollIntoView({behavior:"smooth",block:"start"});
   $("#fidelityStatus").textContent="Consultando análise do WAV…";
   $("#fidelitySegments").replaceChildren();$("#downloadFidelity").hidden=true;

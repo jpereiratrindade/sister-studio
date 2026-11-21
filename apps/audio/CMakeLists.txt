@@ -71,6 +71,10 @@ add_executable(sister_voice_fidelity src/voice_fidelity_cli.cpp)
 target_link_libraries(sister_voice_fidelity PRIVATE sister_voice_fidelity_core OpenSSL::Crypto)
 configure_project_target(sister_voice_fidelity)
 
+add_executable(sister_voice_reference src/voice_reference.cpp)
+target_link_libraries(sister_voice_reference PRIVATE sister_audio_core nlohmann_json::nlohmann_json OpenSSL::Crypto)
+configure_project_target(sister_voice_reference)
+
 add_executable(sister_voice_fidelity_tests tests/VoiceFidelityTests.cpp)
 target_link_libraries(sister_voice_fidelity_tests PRIVATE sister_voice_fidelity_core)
 configure_project_target(sister_voice_fidelity_tests)

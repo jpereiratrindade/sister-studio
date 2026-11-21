@@ -86,6 +86,17 @@
             <button id="suppressVoice" type="button">Suprimir padrão</button>
           </div>
           <div class="voice-note"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2"/></svg><p><strong>Voz compatível</strong><br><span id="voiceHint">Rafael é a voz padrão para português.</span></p></div>
+          <div id="qwenReferencePanel" class="qwen-reference" hidden>
+            <h3>Referência que o Qwen vai usar</h3>
+            <p id="qwenReferenceStatus" role="status">Carregando referência original…</p>
+            <audio id="qwenReferenceAudio" controls preload="metadata"></audio>
+            <label for="qwenReferenceText">Transcrição desta referência</label>
+            <textarea id="qwenReferenceText" maxlength="2000" rows="5" aria-describedby="qwenReferenceStatus"></textarea>
+            <label class="reference-check"><input id="qwenReferenceConfirmed" type="checkbox">Conferi o áudio e a transcrição acima; eles correspondem.</label>
+            <button id="reloadQwenReference" class="quiet-button" type="button">Recarregar referência</button>
+            <label for="qwenTextMode">Texto apresentado ao Qwen</label>
+            <select id="qwenTextMode"><option value="true" selected>Trecho completo · padrão</option><option value="false">Modo anterior · comparação</option></select>
+          </div>
           <div class="direction-controls">
             <div class="direction-heading"><span>Direção da locução</span><small>Ajustes de naturalidade</small></div>
             <label for="paragraphPause">Pausa entre parágrafos</label>
@@ -109,7 +120,7 @@
       </section>
 
       <section class="result-panel" id="resultPanel" hidden aria-live="polite">
-        <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO PRONTO</span><h2>Sua locução foi gerada</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
+        <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO GERADO · CONFERIR FALA</span><h2>Sua locução foi gerada</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
         <audio id="audioPlayer" controls></audio>
         <div class="download-actions">
           <button id="fidelityBtn" class="download-button outline" type="button" hidden>Conferir fala produzida</button>
@@ -125,6 +136,8 @@
         <div class="fidelity-body">
           <p>O ASR pode errar ou ocultar pronúncias inadequadas. Divergências são indícios para revisão. WER zero não aprova a fala.</p>
           <p id="fidelityStatus" role="status"></p>
+          <p id="fidelityApprovalStatus" role="status">Aprovação por escuta pendente.</p>
+          <button id="approveFidelity" class="download-button" type="button" disabled>Aprovar fala após escuta</button>
           <audio id="fidelityPlayer" controls></audio>
           <div class="download-actions"><button id="analyzeFidelity" class="download-button secondary" type="button">Analisar WAV existente</button><a id="downloadFidelity" class="download-button secondary" hidden download>Baixar relatório de fidelidade</a></div>
           <div id="fidelitySegments"></div>
@@ -319,7 +332,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=voice-fidelity-1" defer></script>
-  <script src="/static/fidelity.js?v=1" defer></script>
+  <script src="/static/app.js?v=qwen-reviewed-reference-1" defer></script>
+  <script src="/static/fidelity.js?v=approval-1" defer></script>
 </body>
 </html>

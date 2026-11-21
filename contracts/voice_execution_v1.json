@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "report_schema": "sister.voice-execution/1.0",
   "scope": "private_local_owner_only",
-  "engine_scope": ["qwen3-tts-1.7b-base", "qwen3-tts-0.6b-base"],
+  "engine_scope": [
+    "qwen3-tts-1.7b-base",
+    "qwen3-tts-0.6b-base"
+  ],
   "endpoint": "GET /outputs/{generation_id}.json",
   "availability": "new Qwen syntheses from an updated worker; no retroactive reconstruction",
   "producer": "apps/audio C++20 sister_voice_execution; inference facts collected by services/voice",
@@ -11,29 +14,63 @@
     "generation_id": "same opaque UUID as generated WAV",
     "recorded_at_unix": "report creation time in UTC epoch seconds",
     "engine": "requested and dispatched Qwen engine ID",
-    "inference.model": ["repository", "revision", "device", "dtype", "attention"],
-    "inference.runtime_versions": ["torch", "transformers", "qwen-tts", "soundfile"],
+    "inference.model": [
+      "repository",
+      "revision",
+      "device",
+      "dtype",
+      "attention"
+    ],
+    "inference.runtime_versions": [
+      "torch",
+      "transformers",
+      "qwen-tts",
+      "soundfile"
+    ],
     "inference.python_version": "worker Python version",
     "inference.adapter_sha256": "SHA-256 of the worker adapter source",
-    "inference.requested": ["reference", "parameters"],
-    "inference.effective": ["reference", "parameters", "defaults_resolved"],
-    "reference": ["audio_sha256", "duration_seconds", "transcript"],
-    "effective_reference_selection": ["full_reference", "automatic_asr_crop"],
-    "full_reference_transcript_source": "profile_transcript_provenance_unknown",
+    "inference.requested": [
+      "reference",
+      "parameters"
+    ],
+    "inference.effective": [
+      "reference",
+      "parameters",
+      "defaults_resolved"
+    ],
+    "reference": [
+      "audio_sha256",
+      "duration_seconds",
+      "transcript"
+    ],
+    "effective_reference_selection": [
+      "full_reference",
+      "automatic_asr_crop"
+    ],
+    "full_reference_transcript_source": "profile_transcript_provenance_unknown or user_confirmed_for_generation",
     "inference.observed_forward_calls": "talker forward-hook calls, not text or audio token count",
-    "segments": ["text", "duration_seconds", "pause_after_seconds"],
+    "segments": [
+      "text",
+      "duration_seconds",
+      "pause_after_seconds"
+    ],
     "segmentation": "independent_generation_per_paragraph_or_pause_marker",
-    "subtitle": {"source": "requested_script", "timing": "proportional_to_text_length"},
+    "subtitle": {
+      "source": "requested_script",
+      "timing": "proportional_to_text_length"
+    },
     "evaluation": {
       "textual_fidelity": "not_evaluated",
       "pronunciation": "not_evaluated",
       "human_listening_required": true
-    }
+    },
+    "historical_selection": "automatic_asr_crop is retained for historical reports only"
   },
   "rules": [
-    "Worker synthesis requests may explicitly set non_streaming_mode; omitted requests preserve the previous false default during controlled evaluation",
-    "Reference audio and transcript are selected as a pair; missing or empty crop transcripts fall back to the full pair",
-    "Requested reference is recorded before automatic crop selection",
+    "Qwen defaults to non_streaming_mode=true; explicit false remains available for comparison",
+    "New synthesis always uses the supplied original reference and transcript; legacy ASR crops are not substituted",
+    "Product generation requires operator confirmation of the displayed audio/transcript and a matching SHA-256 snapshot",
+    "Reference confirmation is operator-reported, not machine verification of the spoken content",
     "Checkpoint revision is that of the loaded snapshot, not a current remote main revision",
     "Unidentifiable revisions are null; unknown provenance is explicit",
     "Resolved generation parameters use the installed Qwen runtime merger; no invented defaults",
@@ -50,7 +87,13 @@
     "authorization": "existing generation owner lookup; LAN technical identity remains unchanged",
     "export": "explicit local download by owner",
     "operational_state": "URL only; report content is not copied to voice_jobs",
-    "excluded": ["audio", "embeddings", "credentials", "session tokens", "local filesystem paths"],
+    "excluded": [
+      "audio",
+      "embeddings",
+      "credentials",
+      "session tokens",
+      "local filesystem paths"
+    ],
     "external_sharing": "denied"
   }
 }

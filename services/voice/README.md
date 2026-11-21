@@ -153,9 +153,8 @@ compõe o relatório ao lado do WAV em `var/pocket-tts/outputs/<owner>/`.
 O relatório identifica repositório/revisão do checkpoint carregado (sem atualizar
 pesos), dispositivo, dtype, atenção, versões das bibliotecas, hash do adapter,
 referências solicitada/efetiva por SHA-256 e duração, suas transcrições,
-parâmetros solicitados/resolvidos e os trechos com duração e pausa. A seleção
-`automatic_asr_crop` indica uso do recorte gerado com transcrição ASR; o par só
-é utilizado se ambos os arquivos existirem e a transcrição não estiver vazia.
+parâmetros solicitados/resolvidos e os trechos com duração e pausa. Em relatórios históricos, `automatic_asr_crop` identifica o recorte ASR então
+utilizado. Novas gerações usam a referência original completa.
 A transcrição completa de perfis antigos tem origem desconhecida, explicitada
 no relatório. Revisões locais não identificáveis são `null`, sem adivinhar.
 
@@ -180,12 +179,27 @@ Também podem ser definidos `HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_CON
 
 ## Fidelidade do WAV produzido
 
-O worker aceita o parâmetro opcional `non_streaming_mode` para comparar o texto
-completo (`true`) à entrada incremental simulada (`false`). A omissão do campo
-preserva o padrão anterior (`false`); o Studio não mudou esse padrão durante a
-avaliação controlada. O relatório registra o valor solicitado quando explícito
-e o valor efetivamente usado. Isso não altera idioma, modelo, referência, roteiro
-ou amostragem. Veja o experimento de contexto nos critérios de aceitação.
+Qwen recebe o texto completo por padrão (`non_streaming_mode=true`) na interface,
+API e worker. A interface mantém o modo anterior como comparação explícita.
+Antes de gerar, o painel mostra o áudio original completo, duração e transcrição
+editável. O operador deve ouvir/conferir e confirmar a correspondência. Alterar
+perfil ou transcrição remove a confirmação; respostas atrasadas de outro perfil
+não substituem o painel atual. O C++20 `sister_voice_reference` valida confirmação,
+tamanho e SHA-256 do áudio antes da síntese, recusando referências alteradas.
+
+O worker não substitui mais a referência por arquivos `.qwen.wav/.qwen.txt`.
+Uploads novos não criam recortes ASR automáticos, e uma transcrição manual não
+dispara ASR para substituí-la. Se não houver texto no upload, o ASR pode sugerir
+uma transcrição completa, que ainda precisa de conferência antes da geração.
+A transcrição corrigida no painel vale para aquela geração e não altera o perfil.
+Arquivos históricos e relatórios anteriores são preservados.
+
+`GET /api/voices/{profile_id}/reference-details` retorna os detalhes ao mesmo
+proprietário, sem caminhos locais. `POST /api/generate` aceita
+`non_streaming_mode` (padrão true), `reference_transcript`, `reference_confirmed`
+e `reference_audio_sha256`; o cliente deve conferir a referência antes de enviar.
+O contrato é `contracts/voice_reference_v1.json`. São condições de geração;
+nenhuma delas garante automaticamente a pronúncia correta.
 
 Novas locuções Qwen com evidência de execução são analisadas automaticamente
 após a gravação do áudio. O C++20 `sister_voice_fidelity` lê os segmentos
@@ -213,7 +227,10 @@ com `?download=true` e `POST /api/generations/{id}/fidelity/review`. A consulta
 não dispara inferência. A ação na interface analisa WAVs existentes com relatório
 de execução, incluindo os da alpha.13, sem gerar voz novamente. Tentativas
 posteriores reutilizam evidências concluídas e retomam somente trechos antes
-indisponíveis. Revisões humanas são separadas e persistidas sem mudar o ASR.
+indisponíveis. Revisões humanas são separadas e persistidas sem mudar o ASR. Após revisar todos
+os trechos favoravelmente por escuta, **Aprovar fala após escuta** registra a
+aprovação do operador (`POST /api/generations/{id}/fidelity/approve`). Qualquer
+edição posterior deixa essa aprovação pendente. WER zero nunca aprova a fala.
 Relatório e observações são excluídos com a locução; nada é enviado externamente.
 Detalhes e limitações estão em `contracts/voice_fidelity_v1.json`.
 

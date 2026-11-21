@@ -50,3 +50,17 @@ test('switching intervals cancels pending seeks from previous selections',()=>{
   player.listeners.get('loadedmetadata')();
   assert.equal(player.currentTime,4);
 });
+
+test('zero WER does not enable approval before saved human listening reviews',()=>{
+  const screen=page();
+  const report={generation_id:'g',status:'complete',segments:[{human_review:{status:'pending'}}]};
+  screen.context.updateFidelityApproval(report);
+  assert.equal(screen.get('#approveFidelity').disabled,true);
+  report.segments[0].human_review.status='no_issue_heard';
+  screen.context.updateFidelityApproval(report);
+  assert.equal(screen.get('#approveFidelity').disabled,false);
+  report.human_approval={status:'approved_by_operator'};
+  screen.context.updateFidelityApproval(report);
+  assert.equal(screen.get('#approveFidelity').disabled,true);
+  assert.match(screen.get('#fidelityApprovalStatus').textContent,/pelo operador/);
+});

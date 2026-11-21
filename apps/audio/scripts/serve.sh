@@ -11,7 +11,7 @@ export SISTER_STUDIO_ROOT="$(cd "$ROOT_DIR/../.." && pwd)"
 cd "$ROOT_DIR"
 
 cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build build --target sister_audio sister_voice_jobs sister_voice_quality sister_voice_execution sister_voice_fidelity
+cmake --build build --target sister_audio sister_voice_jobs sister_voice_quality sister_voice_execution sister_voice_fidelity sister_voice_reference
 mkdir -p .run "$GENERATED_DIR"
 ./scripts/stop.sh >/dev/null 2>&1 || true
 

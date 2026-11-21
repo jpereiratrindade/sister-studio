@@ -1,0 +1,34 @@
+{
+  "contract_id": "sister.voice-reference",
+  "version": "1.0.0",
+  "scope": "private_local_owner_only",
+  "endpoint": "GET /api/voices/{profile_id}/reference-details",
+  "fields": ["profile_id", "audio_url", "selection", "audio_sha256", "duration_seconds", "transcript", "confirmation"],
+  "generation_fields": {
+    "non_streaming_mode": "boolean; default true; explicit false permits comparison",
+    "reference_transcript": "optional corrected transcript, max 2000 characters; if omitted uses profile transcript",
+    "reference_confirmed": "operator-reported correspondence of displayed audio and transcript; required true for product Qwen generation",
+    "reference_audio_sha256": "required SHA-256 of the reference inspected by the operator"
+  },
+  "producer": "C++20 sister_voice_reference validates scope, transcript size, confirmation and audio snapshot; Python bridges inference",
+  "rules": [
+    "New Qwen synthesis uses original full reference audio and its supplied transcript",
+    "Legacy ASR crops are never selected automatically and are preserved for historical evidence",
+    "No automatic crops are created during new voice uploads",
+    "Manual upload transcripts are preserved; absent transcripts may receive a full-ASR suggestion",
+    "Reference details are not a declaration that audio and transcript actually match",
+    "Confirmation is a human self-report; pronunciation and identity still require output listening",
+    "Profile or transcript edits clear browser confirmation",
+    "A changed reference hash requires renewed review",
+    "Corrected generation transcript is recorded in execution evidence without overwriting the stored profile"
+  ],
+  "privacy": {
+    "purpose": "operator-requested explicit control of Qwen conditioning and listening approval",
+    "classification": "restricted voice-derived data and content",
+    "authorization": "same profile owner and existing LAN technical identity",
+    "persistence": "inspection response only; generation confirmation and transcript retained with existing execution report",
+    "retention": "same lifecycle as profile or generated media; deleted by their existing owner actions",
+    "excluded": ["credentials", "embeddings", "local filesystem paths"],
+    "external_sharing": "denied"
+  }
+}

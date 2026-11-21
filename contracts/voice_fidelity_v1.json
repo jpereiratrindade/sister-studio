@@ -6,7 +6,8 @@
   "endpoints": {
     "GET /api/generations/{id}/fidelity": "read report; download=true exports JSON",
     "POST /api/generations/{id}/fidelity": "analyze existing WAV; retry only unavailable or empty-ASR segments",
-    "POST /api/generations/{id}/fidelity/review": "save human segment review without changing ASR evidence"
+    "POST /api/generations/{id}/fidelity/review": "save human segment review without changing ASR evidence",
+    "POST /api/generations/{id}/fidelity/approve": "explicit operator approval after favorable saved listening reviews for all segments"
   },
   "producer": "C++20 sister_voice_fidelity; Whisper inference isolated in services/voice",
   "automatic_trigger": "after a new Qwen generation with execution evidence is persisted",
@@ -16,17 +17,70 @@
     "generation_id": "same opaque UUID as WAV and execution report",
     "audio_sha256": "hash of original WAV checked before and after analysis",
     "execution_sha256": "hash of unchanged execution report",
-    "status": ["complete", "partial", "unavailable"],
-    "segments": ["segment_index", "start_seconds", "end_seconds", "expected_text", "recognized_text", "metrics", "asr", "alignment", "differences", "human_review"],
-    "metrics": ["wer", "cer", "reference_words", "substitutions", "deletions", "insertions"],
-    "asr": ["model", "revision", "timestamp_granularity", "chunks"],
-    "difference_operations": ["substitution", "deletion", "insertion"],
-    "localization_basis": ["asr_word_estimate", "asr_neighbor_window", "segment_only"],
-    "segment_status": ["asr_divergences_detected", "no_asr_divergence_detected", "asr_empty", "unavailable"],
-    "human_review_status": ["pending", "speech_error", "asr_error", "no_issue_heard", "uncertain"],
+    "status": [
+      "complete",
+      "partial",
+      "unavailable"
+    ],
+    "segments": [
+      "segment_index",
+      "start_seconds",
+      "end_seconds",
+      "expected_text",
+      "recognized_text",
+      "metrics",
+      "asr",
+      "alignment",
+      "differences",
+      "human_review"
+    ],
+    "metrics": [
+      "wer",
+      "cer",
+      "reference_words",
+      "substitutions",
+      "deletions",
+      "insertions"
+    ],
+    "asr": [
+      "model",
+      "revision",
+      "timestamp_granularity",
+      "chunks"
+    ],
+    "difference_operations": [
+      "substitution",
+      "deletion",
+      "insertion"
+    ],
+    "localization_basis": [
+      "asr_word_estimate",
+      "asr_neighbor_window",
+      "segment_only"
+    ],
+    "segment_status": [
+      "asr_divergences_detected",
+      "no_asr_divergence_detected",
+      "asr_empty",
+      "unavailable"
+    ],
+    "human_review_status": [
+      "pending",
+      "speech_error",
+      "asr_error",
+      "no_issue_heard",
+      "uncertain"
+    ],
     "human_review": "self-reported status, optional notes up to 2000 characters, update timestamp",
     "pronunciation": "unresolved_requires_listening",
-    "linguistic_approval": null
+    "linguistic_approval": null,
+    "human_approval": {
+      "status": [
+        "pending",
+        "approved_by_operator"
+      ],
+      "updated_at_unix": "explicit approval time; editing any segment review resets approval to pending"
+    }
   },
   "rules": [
     "Execution correctness does not imply output correctness",
@@ -40,7 +94,10 @@
     "ASR failure or cancellation leaves unavailable/partial evidence and preserves media",
     "Retries reuse successful nonempty evidence and preserve reviews; no silent reruns of completed segments",
     "Concurrent analysis, review and deletion are rejected while analysis holds the generation lock",
-    "Cancellation is checked between segments; an ASR call may finish before cancellation is recognized"
+    "Cancellation is checked between segments; an ASR call may finish before cancellation is recognized",
+    "Completed ASR comparison never grants manual approval",
+    "Approval requires every saved segment review to be no_issue_heard or asr_error, and a separate approve action",
+    "Editing a segment review invalidates previous approval; ASR evidence is preserved"
   ],
   "privacy": {
     "purpose": "operator-requested ongoing local investigation of generated speech fidelity",
@@ -50,7 +107,13 @@
     "retention": "same lifecycle as generated media; deleted with generation",
     "authorization": "existing generation owner lookup and LAN technical identity",
     "export": "explicit owner download",
-    "excluded": ["embeddings", "audio samples in JSON", "credentials", "local filesystem paths", "session tokens"],
+    "excluded": [
+      "embeddings",
+      "audio samples in JSON",
+      "credentials",
+      "local filesystem paths",
+      "session tokens"
+    ],
     "external_sharing": "denied",
     "public_model_downloads": "permitted; audio and text never sent to providers"
   }
