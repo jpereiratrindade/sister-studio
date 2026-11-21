@@ -4,11 +4,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JSON_MODE=false
 QUIET_MODE=false
+STARTUP_MODE=false
 
 for arg in "$@"; do
   case "$arg" in
     --json) JSON_MODE=true ;;
     --quiet|-q) QUIET_MODE=true ;;
+    --startup) STARTUP_MODE=true ;;
   esac
 done
 
@@ -28,9 +30,9 @@ LATEST_RELEASE_DATE=""
 LATEST_RELEASE_URL=""
 COMMITS_BEHIND=0
 
-# Tentativa 1: gh CLI
+# Tentativa 1: gh CLI com timeout defensivo
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  RELEASE_JSON="$(gh release list --repo jpereiratrindade/sister-studio --limit 1 --json tagName,name,publishedAt,url 2>/dev/null || true)"
+  RELEASE_JSON="$(timeout 4 gh release list --repo jpereiratrindade/sister-studio --limit 1 --json tagName,name,publishedAt,url 2>/dev/null || true)"
   if [[ -n "$RELEASE_JSON" && "$RELEASE_JSON" != "[]" ]]; then
     LATEST_RELEASE_TAG="$(python3 -c "import sys, json; data=json.loads(sys.argv[1]); print(data[0]['tagName'] if data else '')" "$RELEASE_JSON" 2>/dev/null || true)"
     LATEST_RELEASE_NAME="$(python3 -c "import sys, json; data=json.loads(sys.argv[1]); print(data[0].get('name') or data[0]['tagName'] if data else '')" "$RELEASE_JSON" 2>/dev/null || true)"
@@ -41,7 +43,7 @@ fi
 
 # Tentativa 2: fallback via git ls-remote se gh não encontrou release
 if [[ -z "$LATEST_RELEASE_TAG" ]]; then
-  REMOTE_TAGS="$(git -C "$ROOT_DIR" ls-remote --tags origin 2>/dev/null || true)"
+  REMOTE_TAGS="$(timeout 4 git -C "$ROOT_DIR" ls-remote --tags origin 2>/dev/null || true)"
   if [[ -n "$REMOTE_TAGS" ]]; then
     LATEST_RELEASE_TAG="$(echo "$REMOTE_TAGS" | grep -v '\^{}' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -n 1)"
     LATEST_RELEASE_NAME="Tag $LATEST_RELEASE_TAG"
@@ -94,6 +96,27 @@ fi
 
 if [[ "$QUIET_MODE" == "true" ]]; then
   [[ "$UPDATE_AVAILABLE" == "true" ]] && exit 1 || exit 0
+fi
+
+if [[ "$STARTUP_MODE" == "true" ]]; then
+  echo "----------------------------------------------------------"
+  echo "📦 Sister-Studio $CURRENT_VERSION ($CURRENT_COMMIT) · Verificação GitHub"
+  if [[ -n "$LATEST_RELEASE_TAG" ]]; then
+    if [[ "$UPDATE_AVAILABLE" == "true" ]]; then
+      echo "⚠️  NOVA VERSÃO DISPONÍVEL NO GITHUB!"
+      echo "   Versão no GitHub: $LATEST_RELEASE_TAG ($LATEST_RELEASE_NAME)"
+      if [[ "$COMMITS_BEHIND" -gt 0 ]]; then
+        echo "   Seu repositório está $COMMITS_BEHIND commit(s) atrás de origin/main."
+      fi
+      echo "   Execute './sister update' para atualizar automaticamente."
+    else
+      echo "✅ Sistema atualizado com a versão mais recente ($LATEST_RELEASE_TAG)."
+    fi
+  else
+    echo "ℹ️  Não foi possível verificar atualizações no GitHub (offline ou timeout)."
+  fi
+  echo "----------------------------------------------------------"
+  exit 0
 fi
 
 echo "=========================================================="

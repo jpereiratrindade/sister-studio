@@ -57,3 +57,7 @@ echo "Sister-Studio pronto para a rede local (sem login e sem gateway):"
 echo "Composição: http://${LAN_IP}:${SISTER_AUDIO_PORT}"
 echo "Voz: https://${LAN_IP}:${PORT}"
 echo "Vídeo: http://${LAN_IP}:${SISTER_VIDEO_PORT}"
+echo
+if [[ -x "$ROOT_DIR/scripts/check_updates.sh" ]]; then
+  "$ROOT_DIR/scripts/check_updates.sh" --startup || true
+fi

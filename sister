@@ -43,6 +43,8 @@ cmd_status() {
   ./scripts/status.sh
   echo
   cmd_urls
+  echo
+  ./scripts/check_updates.sh --startup 2>/dev/null || true
 }
 
 cmd_start() {
@@ -55,15 +57,6 @@ cmd_start() {
   fi
 
   ./scripts/run_all.sh $fast_flag
-
-  echo
-  # Checagem não bloqueante em segundo plano se há atualização
-  if ./scripts/check_updates.sh --quiet 2>/dev/null; then
-    : # Atualizado
-  else
-    echo -e "${YELLOW}💡 Uma nova versão ou release está disponível no GitHub.${RESET}"
-    echo -e "   Execute ${BOLD}./sister check-updates${RESET} ou ${BOLD}./sister update${RESET} para ver e atualizar."
-  fi
 }
 
 cmd_stop() {
