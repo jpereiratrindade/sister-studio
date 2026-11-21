@@ -74,6 +74,36 @@ Algumas plantas crescem rápido na primavera, enquanto outras resistem melhor à
 
 ## Próximo experimento
 
+### Contexto integral no Qwen — 2026-11-21
+
+Uma comparação local do primeiro parágrafo do roteiro acadêmico manteve Qwen3-TTS
+1.7B, checkpoint, versões do runtime, CPU/float32, referência e transcrição
+efetivas, temperatura, parâmetros de amostragem e semente 42. A única mudança
+nos parâmetros efetivos foi `non_streaming_mode: false -> true`. A implementação
+do Qwen distingue texto integral de entrada incremental simulada; isso não
+representa troca de motor nem uso de outro sintetizador.
+
+O baseline teve quatro omissões e uma substituição na comparação com Whisper
+(WER 16,7%). O candidato teve zero omissões e uma substituição (WER 3,3%);
+ambos reconheceram “Passone” como “Passoni”. O candidato recuperou no ASR o
+trecho “escolares, como professores, gestores”. Duração do parágrafo:
+11,60 s no baseline e 14,32 s no candidato.
+
+São evidências de uma execução, não uma estimativa geral de qualidade. O ASR
+continua falível; não há conclusão sobre abertura de vogais em “Projetos”,
+semelhança vocal ou pronúncia correta. O candidato está disponível para revisão
+humana. Os artefatos locais ficam em `var/benchmarks/qwen-fulltext-first-paragraph/`.
+O padrão de geração permanece no modo anterior até avaliar a escuta do candidato.
+
+O preparo da referência também exige investigação separada: o recorte automático
+existente não impõe o limite de 3–10 s indicado em seu comentário, e pode usar
+ASR no lugar da transcrição manual do áudio completo. Essas variáveis foram
+mantidas nesta comparação para não confundir seus efeitos com os do contexto.
+
+Referência: [API oficial de clonagem do Qwen](https://github.com/QwenLM/Qwen3-TTS/blob/main/qwen_tts/inference/qwen3_tts_model.py).
+
+### Comparação entre motores
+
 Executar A/B cego Pocket, Chatterbox e Qwen com referência, transcrição e texto
 idênticos. No Chatterbox, testar combinações controladas de `cfg_weight` e
 `exaggeration`. Nenhum motor substitui o baseline sem aprovação auditiva da

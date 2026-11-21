@@ -31,6 +31,7 @@
     }
   },
   "rules": [
+    "Worker synthesis requests may explicitly set non_streaming_mode; omitted requests preserve the previous false default during controlled evaluation",
     "Reference audio and transcript are selected as a pair; missing or empty crop transcripts fall back to the full pair",
     "Requested reference is recorded before automatic crop selection",
     "Checkpoint revision is that of the loaded snapshot, not a current remote main revision",

@@ -97,6 +97,11 @@ class ExecutionEvidenceTests(unittest.TestCase):
                     self.assertEqual(evidence['observed_forward_calls'], 1)
                     self.assertNotIn(str(root), json.dumps(evidence))
                     self.assertFalse(talker._forward_hooks)
+                req.non_streaming_mode = True
+                changed = worker.synthesize(req)['execution']
+                self.assertIs(calls[-1]['non_streaming_mode'], True)
+                self.assertIs(changed['effective']['parameters']['non_streaming_mode'], True)
+                self.assertIs(changed['requested']['parameters']['non_streaming_mode'], True)
 
     def test_cpp_report_retention_owner_access_and_deletion(self):
         with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:

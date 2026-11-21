@@ -56,6 +56,7 @@ class SynthesisRequest(BaseModel):
     reference: str = Field(..., description="Absolute path to canonical reference WAV")
     reference_text: str = Field("", description="Exact reference transcript (mandatory for Qwen)")
     temperature: float = Field(0.7, ge=0.05, le=5.0)
+    non_streaming_mode: bool = Field(False, description="Present the complete text before decoding instead of simulated streaming")
     cfg_weight: float = Field(0.5, ge=0.2, le=1.0)
     exaggeration: float = Field(0.5, ge=0.25, le=2.0)
     items: list[SynthesisItem]
@@ -304,13 +305,15 @@ def _synthesize(req: SynthesisRequest):
             "python_version": platform.python_version(),
             "adapter_sha256": _ADAPTER_SHA256,
             "requested": {"reference": reference_metadata(ref_path, req.reference_text),
-                          "parameters": {"temperature": req.temperature}},
+                          "parameters": {"temperature": req.temperature,
+                                         **({"non_streaming_mode": req.non_streaming_mode}
+                                            if "non_streaming_mode" in req.model_fields_set else {})}},
             "effective": {"reference": {**reference_metadata(actual_ref, actual_txt),
                                         "selection": "automatic_asr_crop" if use_crop else "full_reference",
                                         "transcript_source": "automatic_asr_crop" if use_crop else "profile_transcript_provenance_unknown"},
                           "parameters": {**generation_parameters, "language": "Portuguese",
                                          "seed_per_segment": 42, "x_vector_only_mode": False,
-                                         "non_streaming_mode": False},
+                                         "non_streaming_mode": req.non_streaming_mode},
                           "defaults_resolved": callable(merge)},
         }
         talker = model.model.talker
@@ -324,7 +327,7 @@ def _synthesize(req: SynthesisRequest):
                 with contextlib.redirect_stdout(sys.stderr):
                     wavs, sample_rate = model.generate_voice_clone(
                         text=item.text, language="Portuguese", ref_audio=str(actual_ref.resolve()), ref_text=actual_txt,
-                        x_vector_only_mode=False, non_streaming_mode=False,
+                        x_vector_only_mode=False, non_streaming_mode=req.non_streaming_mode,
                         **generation_parameters,
                     )
                 progress.check()

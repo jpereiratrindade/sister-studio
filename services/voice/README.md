@@ -180,6 +180,13 @@ Também podem ser definidos `HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_CON
 
 ## Fidelidade do WAV produzido
 
+O worker aceita o parâmetro opcional `non_streaming_mode` para comparar o texto
+completo (`true`) à entrada incremental simulada (`false`). A omissão do campo
+preserva o padrão anterior (`false`); o Studio não mudou esse padrão durante a
+avaliação controlada. O relatório registra o valor solicitado quando explícito
+e o valor efetivamente usado. Isso não altera idioma, modelo, referência, roteiro
+ou amostragem. Veja o experimento de contexto nos critérios de aceitação.
+
 Novas locuções Qwen com evidência de execução são analisadas automaticamente
 após a gravação do áudio. O C++20 `sister_voice_fidelity` lê os segmentos
 registrados, extrai cópias temporárias do WAV e solicita Whisper local com tempos
