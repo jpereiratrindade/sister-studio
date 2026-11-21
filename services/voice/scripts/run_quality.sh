@@ -10,16 +10,19 @@ cd "$ROOT_DIR"
 "$VENV_DIR/bin/python" -m py_compile engines/qwen3_tts.py
 "$VENV_DIR/bin/python" -m py_compile engines/inference_worker.py engines/inference_progress.py engines/model_download.py
 cmake -S ../../apps/audio -B ../../apps/audio/build -G Ninja
-cmake --build ../../apps/audio/build --target sister_voice_jobs sister_voice_quality sister_voice_execution
+cmake --build ../../apps/audio/build --target sister_voice_jobs sister_voice_quality sister_voice_execution sister_voice_fidelity
 "$VENV_DIR/bin/python" engines/chatterbox_pt_br.py --describe | grep -q 'chatterbox-v3-pt-br'
 "$VENV_DIR/bin/python" engines/qwen3_tts.py --describe | grep -q 'qwen3-tts-1.7b-base'
 "$VENV_DIR/bin/python" -m unittest discover -s tests -v
 bash -n run.sh scripts/*.sh
 if command -v node >/dev/null 2>&1; then
   node --check static/app.js
-  node --test tests/voice_jobs_ui.test.cjs
+  node --check static/fidelity.js
+  node --check static/fidelity.js
+  node --test tests/*.test.cjs
 fi
 python3 -m json.tool ../../contracts/system_manifest.json >/dev/null
+python3 -m json.tool ../../contracts/voice_fidelity_v1.json >/dev/null
 
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT

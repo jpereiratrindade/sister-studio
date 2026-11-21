@@ -1,5 +1,6 @@
 import json
 import contextvars
+import fcntl
 import logging
 import os
 import re
@@ -35,6 +36,7 @@ WORKSPACE = BASE.parents[1]
 VOICE_JOBS = WORKSPACE / "var/run/voice_jobs"
 VOICE_JOBS_TOOL = WORKSPACE / "apps/audio/build/sister_voice_jobs"
 VOICE_EXECUTION_TOOL = WORKSPACE / "apps/audio/build/sister_voice_execution"
+VOICE_FIDELITY_TOOL = WORKSPACE / "apps/audio/build/sister_voice_fidelity"
 _CANCEL_FILE = contextvars.ContextVar("voice_cancel_file", default="")
 CHATTERBOX_VENV = Path(
     os.getenv("CHATTERBOX_VENV_DIR", WORKSPACE / "var/venvs/chatterbox-pt-br")
@@ -84,6 +86,30 @@ class UserPayload(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=12, max_length=256)
     role: str = "user"
+
+
+class FidelityReview(BaseModel):
+    segment_index: int = Field(ge=0)
+    status: str = Field(pattern="^(pending|speech_error|asr_error|no_issue_heard|uncertain)$")
+    notes: str = Field("", max_length=2000)
+
+
+def analisar_fidelidade(generation_id: str, owner: str, review: dict | None = None) -> dict:
+    """Bridge to C++ output analysis; neither ASR orchestration nor scoring lives here."""
+    command = [str(VOICE_FIDELITY_TOOL), str(OUTPUTS), owner, generation_id,
+               "review" if review is not None else "analyze", str(WORKSPACE / "var/run/voice_worker.sock")]
+    if review is None:
+        command.append(_CANCEL_FILE.get())
+    try:
+        result = subprocess.run(command, input=json.dumps(review) if review is not None else None,
+                                capture_output=True, text=True)
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Análise do áudio indisponível. Compile o módulo de áudio.") from exc
+    if result.returncode == 73:
+        raise HTTPException(status_code=409, detail="A análise desta locução está em andamento.")
+    if result.returncode != 0:
+        raise HTTPException(status_code=502, detail="Não foi possível analisar o áudio. O WAV original foi preservado.")
+    return json.loads(result.stdout)
 
 
 def session_token(request: Request) -> str | None:
@@ -713,6 +739,7 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "subtitle_url": f"/outputs/{item['generation_id']}.srt",
             "execution_url": f"/outputs/{item['generation_id']}.json"
             if Path(item["audio_path"]).with_suffix(".execution.json").is_file() else None,
+            "fidelity_available": Path(item["audio_path"]).with_suffix(".execution.json").is_file(),
             "can_compare": str(item.get("voice_reference") or "").startswith("profile:"),
         }
         for item in authdb.generations_for(actor["user_id"])
@@ -737,12 +764,28 @@ def listar_arquivos(actor: dict = Depends(current_user)):
 @app.delete("/api/files/generated/{arquivo_id}", status_code=204)
 def excluir_saida(arquivo_id: str, actor: dict = Depends(current_user)):
     arquivo_id = validar_id(arquivo_id)
-    registro = authdb.delete_generation(actor["user_id"], arquivo_id)
-    if not registro:
-        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
-    remover_arquivo_do_usuario(registro["audio_path"], OUTPUTS, actor["user_id"])
-    remover_arquivo_do_usuario(registro["subtitle_path"], OUTPUTS, actor["user_id"])
-    remover_arquivo_do_usuario(str(Path(registro["audio_path"]).with_suffix(".execution.json")), OUTPUTS, actor["user_id"])
+    lock_path = OUTPUTS / str(actor["user_id"]) / f"{arquivo_id}.fidelity.lock"
+    descriptor = None
+    try:
+        if lock_path.is_file():
+            descriptor = os.open(lock_path, os.O_RDWR | os.O_NOFOLLOW)
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise HTTPException(status_code=409, detail="Aguarde a análise do áudio antes de excluir.")
+        registro = authdb.delete_generation(actor["user_id"], arquivo_id)
+        if not registro:
+            raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+        remover_arquivo_do_usuario(registro["audio_path"], OUTPUTS, actor["user_id"])
+        remover_arquivo_do_usuario(registro["subtitle_path"], OUTPUTS, actor["user_id"])
+        for stale in lock_path.parent.glob(f".{arquivo_id}.fidelity-*"):
+            if stale.is_dir() and not stale.is_symlink():
+                shutil.rmtree(stale)
+        for suffix in (".execution.json", ".fidelity.json", ".fidelity.lock"):
+            remover_arquivo_do_usuario(str(Path(registro["audio_path"]).with_suffix(suffix)), OUTPUTS, actor["user_id"])
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
 
 
 @app.delete("/api/files/uploaded/{perfil_id}", status_code=204)
@@ -939,6 +982,12 @@ def gerar_audio(
         srt_file.unlink(missing_ok=True)
         output_file.with_suffix(".execution.json").unlink(missing_ok=True)
         raise
+    fidelity_status = "unavailable"
+    if execution_url:
+        try:
+            fidelity_status = analisar_fidelidade(arquivo_id, str(actor["user_id"]))["status"]
+        except HTTPException:
+            logging.getLogger("uvicorn.error").warning("Análise de saída indisponível; WAV preservado.")
     return {
         "id": arquivo_id,
         "audio_url": f"/outputs/{arquivo_id}.wav",
@@ -950,6 +999,8 @@ def gerar_audio(
         "directed_pauses": sum(1 for _, pausa in segmentos[:-1] if pausa > 0),
         "engine": engine,
         "execution_url": execution_url,
+        "fidelity_available": execution_url is not None,
+        "fidelity_status": fidelity_status,
         "can_compare": voice_reference.startswith("profile:") and reference_path is not None and reference_path.is_file(),
     }
 
@@ -1221,6 +1272,43 @@ def baixar_referencia_voz(
         filename=f"referencia-{profile_id}.wav",
         content_disposition_type="attachment" if download else "inline",
     )
+
+
+def fidelity_paths(generation_id: str, actor: dict) -> tuple[str, Path, Path]:
+    gen_uuid = validar_id(generation_id)
+    record = authdb.generation_for(actor["user_id"], gen_uuid)
+    if not record or not Path(record["audio_path"]).is_file():
+        raise HTTPException(status_code=404, detail="Locução não encontrada.")
+    audio = Path(record["audio_path"])
+    return gen_uuid, audio.with_suffix(".fidelity.json"), audio.with_suffix(".execution.json")
+
+
+@app.get("/api/generations/{generation_id}/fidelity")
+def obter_fidelidade(generation_id: str, download: bool = False, actor: dict = Depends(current_user)):
+    gen_uuid, report, _ = fidelity_paths(generation_id, actor)
+    if not report.is_file():
+        raise HTTPException(status_code=404, detail="O áudio ainda não possui análise de fidelidade.")
+    if download:
+        return FileResponse(report, media_type="application/json", filename=f"fidelidade-{gen_uuid}.json")
+    return json.loads(report.read_text(encoding="utf-8"))
+
+
+@app.post("/api/generations/{generation_id}/fidelity")
+def avaliar_fidelidade(generation_id: str, actor: dict = Depends(current_user)):
+    gen_uuid, _, execution = fidelity_paths(generation_id, actor)
+    if not execution.is_file():
+        raise HTTPException(status_code=409, detail="Esta locução não possui os segmentos registrados para análise.")
+    analisar_fidelidade(gen_uuid, str(actor["user_id"]))
+    return obter_fidelidade(gen_uuid, actor=actor)
+
+
+@app.post("/api/generations/{generation_id}/fidelity/review")
+def revisar_fidelidade(generation_id: str, payload: FidelityReview, actor: dict = Depends(current_user)):
+    gen_uuid, report, _ = fidelity_paths(generation_id, actor)
+    if not report.is_file():
+        raise HTTPException(status_code=404, detail="Analise o áudio antes de registrar a revisão.")
+    analisar_fidelidade(gen_uuid, str(actor["user_id"]), review=payload.model_dump())
+    return obter_fidelidade(gen_uuid, actor=actor)
 
 
 @app.get("/api/generations/{generation_id}/comparison")

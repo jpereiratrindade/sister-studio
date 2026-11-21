@@ -151,6 +151,31 @@ VoiceTextMetrics measure_voice_text(const std::string& expected, const std::stri
             static_cast<double>(w.cost()) / ref.size(), static_cast<double>(c.cost()) / ref_chars.size()};
 }
 
+std::vector<std::string> normalize_voice_words(const std::string& text) {
+    std::vector<std::string> result;
+    for (const auto& word : words(text)) {
+        std::string encoded;
+        for (const auto cp : word) {
+            if (cp < 0x80) { encoded += static_cast<char>(cp); }
+            else if (cp < 0x800) {
+                encoded += static_cast<char>(0xC0 | (cp >> 6));
+                encoded += static_cast<char>(0x80 | (cp & 63));
+            } else if (cp < 0x10000) {
+                encoded += static_cast<char>(0xE0 | (cp >> 12));
+                encoded += static_cast<char>(0x80 | ((cp >> 6) & 63));
+                encoded += static_cast<char>(0x80 | (cp & 63));
+            } else {
+                encoded += static_cast<char>(0xF0 | (cp >> 18));
+                encoded += static_cast<char>(0x80 | ((cp >> 12) & 63));
+                encoded += static_cast<char>(0x80 | ((cp >> 6) & 63));
+                encoded += static_cast<char>(0x80 | (cp & 63));
+            }
+        }
+        result.push_back(encoded);
+    }
+    return result;
+}
+
 double voice_cosine_similarity(const std::vector<double>& reference, const std::vector<double>& candidate) {
     if (reference.empty() || reference.size() != candidate.size()) { throw std::runtime_error("Invalid embeddings"); }
     double dot = 0, a = 0, b = 0;

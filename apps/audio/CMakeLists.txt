@@ -63,6 +63,18 @@ add_executable(sister_voice_execution src/voice_execution.cpp)
 target_link_libraries(sister_voice_execution PRIVATE nlohmann_json::nlohmann_json)
 configure_project_target(sister_voice_execution)
 
+add_library(sister_voice_fidelity_core src/voice_fidelity.cpp)
+target_link_libraries(sister_voice_fidelity_core PUBLIC sister_audio_core nlohmann_json::nlohmann_json)
+configure_project_target(sister_voice_fidelity_core)
+
+add_executable(sister_voice_fidelity src/voice_fidelity_cli.cpp)
+target_link_libraries(sister_voice_fidelity PRIVATE sister_voice_fidelity_core OpenSSL::Crypto)
+configure_project_target(sister_voice_fidelity)
+
+add_executable(sister_voice_fidelity_tests tests/VoiceFidelityTests.cpp)
+target_link_libraries(sister_voice_fidelity_tests PRIVATE sister_voice_fidelity_core)
+configure_project_target(sister_voice_fidelity_tests)
+
 add_executable(sister_voice_quality src/voice_quality_cli.cpp)
 target_link_libraries(sister_voice_quality PRIVATE sister_audio_core)
 configure_project_target(sister_voice_quality)
@@ -98,6 +110,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_test(NAME sister_voice_fidelity_tests COMMAND sister_voice_fidelity_tests)
     add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
     add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)

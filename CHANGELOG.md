@@ -2,6 +2,23 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [Não lançado]
+
+### Adicionado
+
+- análise automática do WAV de novas locuções Qwen com relatório de execução,
+  incluindo ASR independente por trecho, WER/CER, alinhamento textual e
+  divergências com intervalos estimados para escuta;
+- relatório de fidelidade separado e vinculado ao áudio por UUID/SHA-256,
+  análise de WAVs existentes, revisão humana persistida e exportação local;
+- retomada de trechos com ASR indisponível/vazio, preservação da mídia original,
+  controle de concorrência e descarte das cópias temporárias.
+
+### Documentado
+
+- distinção entre execução correta e resultado correto; reconhecimento ASR
+  sem divergências não certifica pronúncia ou aprova a locução.
+
 ## [0.3.0-alpha.13] - 2026-11-21
 
 ### Adicionado

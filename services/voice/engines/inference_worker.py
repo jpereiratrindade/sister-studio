@@ -65,6 +65,7 @@ class SynthesisRequest(BaseModel):
 class TranscribeRequest(BaseModel):
     audio_path: str = Field(..., description="Absolute path to WAV audio file")
     language: str = Field("portuguese", description="Spoken language ID")
+    word_timestamps: bool = False
 
 
 class QualityRequest(BaseModel):
@@ -407,7 +408,7 @@ def _transcribe(req: TranscribeRequest):
         res = asr(
             str(audio_path),
             generate_kwargs=gen_kwargs,
-            return_timestamps=True,
+            return_timestamps="word" if req.word_timestamps else True,
             chunk_length_s=30,
             batch_size=batch_size,
         )
@@ -417,6 +418,10 @@ def _transcribe(req: TranscribeRequest):
     return {
         "text": res["text"].strip(),
         "chunks": res.get("chunks", []),
+        "model": os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo"),
+        "revision": getattr(asr.model.config, "_commit_hash", None)
+        if isinstance(getattr(asr.model.config, "_commit_hash", None), str) else None,
+        "timestamp_granularity": "word" if req.word_timestamps else "segment",
         "audio_seconds": duration,
         "transcription_seconds": elapsed,
         "realtime_factor": round(elapsed / max(0.001, duration), 3),

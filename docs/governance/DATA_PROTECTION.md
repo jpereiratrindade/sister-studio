@@ -253,3 +253,37 @@ Logs não recebem o roteiro ou transcrições. Os arquivos têm permissão 0600;
 identificadores validados, recusa de sobrescrita e de temporários preexistentes
 reduzem exposição por caminhos e colisões. A fronteira LAN atual continua
 aplicável. Exportações locais ficam sob responsabilidade de seu destino.
+
+## Fidelidade do áudio produzido
+
+Por solicitação do operador nesta sessão, novas locuções Qwen com relatório de
+execução passam por transcrição local independente do WAV produzido. O operador
+também pode analisar uma locução existente que possua seus segmentos registrados.
+A finalidade é confrontar roteiro e fala reconhecida, localizar divergências
+tentativas e permitir escuta/revisão humana. O contrato é
+`contracts/voice_fidelity_v1.json`; o responsável pela decisão local é o operador
+solicitante. A base legal aplicável a vozes de terceiros cabe ao controlador.
+
+O relatório de resultado, separado do registro de execução, persiste texto
+esperado/reconhecido, intervalos estimados, alinhamento, WER/CER, modelo/revisão
+ASR, hashes dos artefatos e observações humanas opcionais. São conteúdo e
+derivados vocais restritos. Não há embeddings nem diagnóstico de identidade.
+A declaração anterior de transcrições temporárias continua aplicável ao endpoint
+opcional de comparação; esta operação explicitamente solicitada tem retenção
+vinculada à mídia para permitir revisão posterior.
+
+Dados ficam em `var/pocket-tts/outputs/<owner>/`, com relatório 0600, downloads
+por proprietário e eliminação ao excluir a locução. Revisões humanas não
+sobrescrevem a evidência ASR. As cópias temporárias dos segmentos ficam em
+diretório privado 0700, são removidas ao terminar/falhar e, após interrupção
+abrupta, na próxima análise ou exclusão da mesma locução. O WAV original e o
+relatório de execução são preservados. O controle por arquivo impede análises
+concorrentes e recusa revisão/exclusão durante uma análise ativa.
+
+ASR recebe somente cópia do áudio, idioma e pedido de tempos; não recebe roteiro
+ou nomes como sugestão. Comunicação com o worker usa socket Unix local, sem
+proxy ou shell. Respostas/relatórios não incluem caminhos internos; logs de
+subprocessos não registram conteúdo. Nenhuma voz, roteiro ou relatório é enviado
+a provedores ou SisTer. Somente pesos públicos podem ser baixados. O titular
+pode acessar/exportar o relatório, registrar sua observação e eliminar o conjunto.
+As mesmas restrições da implantação LAN e das exportações locais se aplicam.

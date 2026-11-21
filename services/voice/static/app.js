@@ -143,6 +143,8 @@ async function loadSystem(){
 }
 
 function showGeneration(data){
+    $("#fidelityBtn").hidden=!data.fidelity_available;
+    $("#fidelityBtn").onclick=()=>showFidelity(data.id);
     $("#downloadExecution").hidden=!data.execution_url;
     if(data.execution_url)$("#downloadExecution").href=data.execution_url;
     $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_download_url;$("#downloadAudio").dataset.url=data.audio_download_url;$("#downloadSrt").href=data.subtitle_url;$("#downloadSrt").dataset.url=data.subtitle_url;
@@ -191,7 +193,7 @@ async function monitorVoiceJob(id,missing=0){
     const percent=progress?.percent;
     if(percent==null)$("#voiceProgress").removeAttribute("value");
     else $("#voiceProgress").value=percent;
-    $("#voiceProgressLabel").textContent=percent==null?(progress?.phase==="synthesizing"?`${progress.completed_steps??progress.completed_tokens??0} chamadas de inferência · trecho ${(progress.item||0)+1}/${progress.total_items||1}`:progress?.phase==="finalizing"?"Finalizando o áudio…":progress?.phase==="preparing"?"Preparando a referência…":progress?.phase==="downloading"?"Baixando os pesos do modelo…":progress?.phase==="checking_model"?"Consultando arquivos que faltam no modelo…":"Carregando o modelo…"):`${percent}% dos trechos concluídos · ${progress.completed_steps??progress.completed_tokens??0} chamadas de inferência · trecho ${(progress.item||0)+1}/${progress.total_items||1}`;
+    $("#voiceProgressLabel").textContent=progress?.phase==="analyzing_output"?`Analisando o WAV · ${progress.analyzed_segments||0}/${progress.analysis_total_segments||1} trechos · pronúncia exige escuta`:percent==null?(progress?.phase==="synthesizing"?`${progress.completed_steps??progress.completed_tokens??0} chamadas de inferência · trecho ${(progress.item||0)+1}/${progress.total_items||1}`:progress?.phase==="finalizing"?"Finalizando o áudio…":progress?.phase==="preparing"?"Preparando a referência…":progress?.phase==="downloading"?"Baixando os pesos do modelo…":progress?.phase==="checking_model"?"Consultando arquivos que faltam no modelo…":"Carregando o modelo…"):`${percent}% dos trechos concluídos · ${progress.completed_steps??progress.completed_tokens??0} chamadas de inferência · trecho ${(progress.item||0)+1}/${progress.total_items||1}`;
     const phase=cancelling?"Aguardando a etapa atual parar.":progress?.phase==="synthesizing"?"Gerando o áudio.":progress?.phase==="finalizing"?"Finalizando o áudio.":progress?.phase==="downloading"?"Baixando os pesos do primeiro uso.":"Preparando o modelo e a referência.";
     $("#loadingMessage").textContent=`${phase} Tempo decorrido: ${Math.floor(elapsed/60)} min ${elapsed%60} s. Você pode atualizar a página; o acompanhamento será recuperado.`;
     voiceJobPoll=setTimeout(()=>monitorVoiceJob(id),1500);
@@ -351,6 +353,7 @@ function fileRow(item,kind){
   meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}${generatedMeta}`;
   copy.append(title,meta);const actions=document.createElement("div");
   if(kind==="generated"){
+    if(item.fidelity_available){const button=document.createElement("button");button.type="button";button.textContent="Conferir fala";button.onclick=()=>showFidelity(item.id);actions.append(button);}
     if(item.can_compare){
       const compBtn=document.createElement("button");compBtn.type="button";compBtn.style.color="var(--teal)";compBtn.style.background="#eff9f8";compBtn.style.borderColor="#cce8e6";compBtn.textContent="Comparar";compBtn.onclick=()=>showComparison(item.id);actions.append(compBtn);
     }

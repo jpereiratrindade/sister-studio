@@ -178,6 +178,38 @@ PORT=9443 DB_PORT=55434 ./run.sh
 
 Também podem ser definidos `HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_CONTAINER`, `DB_VOLUME` e `SESSION_HOURS`.
 
+## Fidelidade do WAV produzido
+
+Novas locuções Qwen com evidência de execução são analisadas automaticamente
+após a gravação do áudio. O C++20 `sister_voice_fidelity` lê os segmentos
+registrados, extrai cópias temporárias do WAV e solicita Whisper local com tempos
+por palavra. O reconhecedor não recebe o roteiro nem um prompt de correção.
+O processamento acrescenta tempo após a síntese e pode descarregar Qwen da
+memória para carregar Whisper. **Interromper** durante essa etapa é cooperativo
+entre segmentos; uma chamada ASR em andamento pode terminar antes disso.
+
+**Conferir fala produzida** e **Conferir fala** na biblioteca abrem um relatório
+separado: roteiro e ASR por trecho, WER/CER, possíveis substituições/omissões/
+inserções, intervalos estimados para escuta e revisão humana com observações.
+É possível ouvir também palavras reconhecidas sem divergência, como “controle”,
+pois zero WER não comprova pronúncia. Omissões usam janelas entre palavras
+vizinhas, ou o segmento inteiro; não recebem tempos exatos inventados.
+
+O relatório `sister.voice-fidelity/1.0` fica em `<id>.fidelity.json` ao lado do
+WAV, vinculado por UUID e SHA-256. O relatório de execução permanece inalterado.
+`complete` indica comparação ASR concluída, não aprovação linguística. ASR vazio,
+indisponibilidade e cancelamento são explicitados; falhas não apagam o WAV.
+Pronúncia permanece `unresolved_requires_listening`, sem aprovação automática.
+
+As rotas por proprietário são `GET/POST /api/generations/{id}/fidelity`, download
+com `?download=true` e `POST /api/generations/{id}/fidelity/review`. A consulta
+não dispara inferência. A ação na interface analisa WAVs existentes com relatório
+de execução, incluindo os da alpha.13, sem gerar voz novamente. Tentativas
+posteriores reutilizam evidências concluídas e retomam somente trechos antes
+indisponíveis. Revisões humanas são separadas e persistidas sem mudar o ASR.
+Relatório e observações são excluídos com a locução; nada é enviado externamente.
+Detalhes e limitações estão em `contracts/voice_fidelity_v1.json`.
+
 ## Licença
 
 Este adaptador integra o Sister-Studio e é distribuído sob `GPL-3.0-only`.

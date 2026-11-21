@@ -42,7 +42,8 @@ class ExecutionEvidenceTests(unittest.TestCase):
                     actor={'user_id': OWNER})
 
             with patch('app.OUTPUTS', root), patch('app.authdb.voice_for', return_value=voice), \
-                 patch('app.executar_qwen', side_effect=generate), patch('app.authdb.add_generation') as add:
+                 patch('app.executar_qwen', side_effect=generate), patch('app.authdb.add_generation') as add, \
+                 patch('app.analisar_fidelidade', return_value={'status': 'complete'}):
                 result = synthesize()
                 self.assertEqual(result['execution_url'], f'/outputs/{result["id"]}.json')
                 report = root / OWNER / f'{result["id"]}.execution.json'

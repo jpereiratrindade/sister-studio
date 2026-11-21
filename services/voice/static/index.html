@@ -112,10 +112,22 @@
         <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO PRONTO</span><h2>Sua locução foi gerada</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
         <audio id="audioPlayer" controls></audio>
         <div class="download-actions">
+          <button id="fidelityBtn" class="download-button outline" type="button" hidden>Conferir fala produzida</button>
           <button id="compareBtn" class="download-button outline" type="button" hidden><svg viewBox="0 0 24 24"><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Comparar com original</button>
           <a id="downloadAudio" class="download-button" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Baixar WAV</a>
           <a id="downloadExecution" class="download-button secondary" hidden download>Baixar relatório da execução</a>
           <a id="downloadSrt" class="download-button secondary" download><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg>Baixar SRT</a>
+        </div>
+      </section>
+
+      <section id="fidelitySection" class="panel fidelity-section" hidden aria-live="polite">
+        <div class="panel-heading"><div><h2>Fidelidade do áudio produzido</h2></div><button id="closeFidelity" class="quiet-button" type="button">Fechar ×</button></div>
+        <div class="fidelity-body">
+          <p>O ASR pode errar ou ocultar pronúncias inadequadas. Divergências são indícios para revisão. WER zero não aprova a fala.</p>
+          <p id="fidelityStatus" role="status"></p>
+          <audio id="fidelityPlayer" controls></audio>
+          <div class="download-actions"><button id="analyzeFidelity" class="download-button secondary" type="button">Analisar WAV existente</button><a id="downloadFidelity" class="download-button secondary" hidden download>Baixar relatório de fidelidade</a></div>
+          <div id="fidelitySegments"></div>
         </div>
       </section>
 
@@ -307,6 +319,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=0.3.0-rev7" defer></script>
+  <script src="/static/app.js?v=voice-fidelity-1" defer></script>
+  <script src="/static/fidelity.js?v=1" defer></script>
 </body>
 </html>

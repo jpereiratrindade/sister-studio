@@ -19,6 +19,14 @@ Cada motor deve ser avaliado com a mesma referência e o mesmo texto:
 Fidelidade linguística é eliminatória. Desempenho ou naturalidade genérica não
 compensam alteração perceptível da identidade regional do titular.
 
+Correção da execução não equivale à correção do resultado. O relatório
+`sister.voice-execution/1.0` registra as condições de síntese; o relatório
+separado `sister.voice-fidelity/1.0` confronta o WAV produzido com o roteiro,
+usando ASR independente e intervalos estimados para escuta. Divergência ASR é
+evidência tentativa, e ausência de divergência não comprova pronúncia. Revisões
+humanas podem registrar erro de fala, erro de reconhecimento ou incerteza sem
+alterar a evidência automática nem produzir aprovação global.
+
 ## Estado dos candidatos
 
 | Motor | Estado | Evidência atual |

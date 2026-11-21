@@ -1,0 +1,57 @@
+{
+  "contract_id": "sister.voice-fidelity",
+  "version": "1.0.0",
+  "report_schema": "sister.voice-fidelity/1.0",
+  "scope": "private_local_owner_only",
+  "endpoints": {
+    "GET /api/generations/{id}/fidelity": "read report; download=true exports JSON",
+    "POST /api/generations/{id}/fidelity": "analyze existing WAV; retry only unavailable or empty-ASR segments",
+    "POST /api/generations/{id}/fidelity/review": "save human segment review without changing ASR evidence"
+  },
+  "producer": "C++20 sister_voice_fidelity; Whisper inference isolated in services/voice",
+  "automatic_trigger": "after a new Qwen generation with execution evidence is persisted",
+  "input": "original WAV and segment intervals from its execution report",
+  "asr_input": "temporary audio copy, Portuguese language and word timestamp request; no script or initial prompt",
+  "fields": {
+    "generation_id": "same opaque UUID as WAV and execution report",
+    "audio_sha256": "hash of original WAV checked before and after analysis",
+    "execution_sha256": "hash of unchanged execution report",
+    "status": ["complete", "partial", "unavailable"],
+    "segments": ["segment_index", "start_seconds", "end_seconds", "expected_text", "recognized_text", "metrics", "asr", "alignment", "differences", "human_review"],
+    "metrics": ["wer", "cer", "reference_words", "substitutions", "deletions", "insertions"],
+    "asr": ["model", "revision", "timestamp_granularity", "chunks"],
+    "difference_operations": ["substitution", "deletion", "insertion"],
+    "localization_basis": ["asr_word_estimate", "asr_neighbor_window", "segment_only"],
+    "segment_status": ["asr_divergences_detected", "no_asr_divergence_detected", "asr_empty", "unavailable"],
+    "human_review_status": ["pending", "speech_error", "asr_error", "no_issue_heard", "uncertain"],
+    "human_review": "self-reported status, optional notes up to 2000 characters, update timestamp",
+    "pronunciation": "unresolved_requires_listening",
+    "linguistic_approval": null
+  },
+  "rules": [
+    "Execution correctness does not imply output correctness",
+    "ASR is fallible; differences are candidates for review, not confirmed speech errors",
+    "Zero WER never approves pronunciation, vowel openness, accent or prosody",
+    "ASR word timestamps are estimates, not validated acoustic alignment",
+    "Only matching normalized chunk/text sequences can supply estimated word intervals",
+    "Omissions have no exact acoustic timestamp; use neighboring anchors or full segment",
+    "Every segment remains playable, including words without ASR divergence",
+    "Original WAV and execution evidence remain unchanged; SRT remains derived from script",
+    "ASR failure or cancellation leaves unavailable/partial evidence and preserves media",
+    "Retries reuse successful nonempty evidence and preserve reviews; no silent reruns of completed segments",
+    "Concurrent analysis, review and deletion are rejected while analysis holds the generation lock",
+    "Cancellation is checked between segments; an ASR call may finish before cancellation is recognized"
+  ],
+  "privacy": {
+    "purpose": "operator-requested ongoing local investigation of generated speech fidelity",
+    "classification": "restricted content and voice-derived evaluation",
+    "storage": "var/pocket-tts/outputs/<owner>/<id>.fidelity.json, mode 0600",
+    "temporary_audio": "private per-generation directory; removed on completion/error; stale copies removed on next same-generation analysis or deletion",
+    "retention": "same lifecycle as generated media; deleted with generation",
+    "authorization": "existing generation owner lookup and LAN technical identity",
+    "export": "explicit owner download",
+    "excluded": ["embeddings", "audio samples in JSON", "credentials", "local filesystem paths", "session tokens"],
+    "external_sharing": "denied",
+    "public_model_downloads": "permitted; audio and text never sent to providers"
+  }
+}

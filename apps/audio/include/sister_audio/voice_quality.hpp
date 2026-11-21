@@ -15,5 +15,6 @@ struct VoiceTextMetrics {
 };
 VoiceAudioMetrics measure_voice_audio(const std::filesystem::path& path);
 VoiceTextMetrics measure_voice_text(const std::string& expected, const std::string& recognized);
+std::vector<std::string> normalize_voice_words(const std::string& text);
 double voice_cosine_similarity(const std::vector<double>& reference, const std::vector<double>& candidate);
 } // namespace sister_audio
