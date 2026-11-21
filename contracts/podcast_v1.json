@@ -1,0 +1,49 @@
+{
+  "schema": "sister.podcast/1.0",
+  "owner_module": "apps/audio (C++20)",
+  "purpose": "Montagem local de podcast a partir de contribuições solicitada pelo operador do workspace",
+  "transport": "HTTP na porta audio_engine já registrada; somente LAN confiável",
+  "authorization": {
+    "workspace": "Identificador técnico local configurado; não representa autenticação de pessoas",
+    "session": "Cookie sister_podcast_session, aleatório de 256 bits, HttpOnly, SameSite=Strict; somente hash SHA-256 persistido",
+    "scope": "Assets, receitas, trabalhos e resultados segregados por sessão de navegador; abas compartilham biblioteca, acompanham trabalho em sessionStorage",
+    "mutation": "Origin validado contra Host quando fornecido; Sec-Fetch-Site cross-site negado",
+    "limitations": "Cookie HTTP sem Secure na LAN atual; não adequado para exposição à internet. Cookies são compartilhados entre portas do mesmo host. A biblioteca Voz pertence ao workspace técnico compartilhado."
+  },
+  "storage": "var/audio/podcasts/<technical-owner>/<session-hash>/",
+  "retention": "30 dias sem atividade; limpeza de sessões expiradas na próxima inicialização do módulo. Exclusão explícita de trabalhos terminados e contribuições sem referência. Temporários apagados após conclusão, falha ou cancelamento; após reinício, trabalhos em execução falham e seus temporários são eliminados.",
+  "limits": {"upload_bytes": 52428800, "assets_per_session": 40, "bytes_per_session": 524288000, "clips": [2,20], "duration_seconds": 1800, "pending_jobs_per_session": 3},
+  "routes": [
+    {"method":"GET", "path":"/api/podcast/session", "result":"Cria/renova sessão; contribuições e retenção"},
+    {"method":"GET", "path":"/api/podcast/assets", "result":"Contribuições da sessão"},
+    {"method":"POST", "path":"/api/podcast/assets/upload", "body":"Bytes de áudio; X-Audio-Name com nome percent-encoded", "result":"Asset validado por conteúdo"},
+    {"method":"GET|HEAD", "path":"/api/podcast/assets/{id}/audio", "result":"Original privado com suporte a Range"},
+    {"method":"DELETE", "path":"/api/podcast/assets/{id}", "result":"Elimina cópia importada se nenhuma receita a referenciar"},
+    {"method":"GET", "path":"/api/podcast/voice-library", "result":"Locuções concluídas do workspace Voz por HTTPS loopback com CA validada"},
+    {"method":"POST", "path":"/api/podcast/assets/from-voice", "body":{"id":"UUID de locução concluída"}, "result":"Cópia privada; origem preservada"},
+    {"method":"POST", "path":"/api/podcast/jobs", "body":"Receita mais request_id UUID idempotente", "result":"202 com id, status, phase, percent, updated_at"},
+    {"method":"GET", "path":"/api/podcast/jobs", "result":"Histórico da sessão"},
+    {"method":"GET", "path":"/api/podcast/jobs/{id}", "result":"Estado e progresso por etapas, sem estimativa fictícia de tempo"},
+    {"method":"POST", "path":"/api/podcast/jobs/{id}/cancel", "result":"Solicita interrupção e elimina saídas parciais"},
+    {"method":"GET", "path":"/api/podcast/jobs/{id}/recipe|report", "result":"Receita; relatório somente após conclusão"},
+    {"method":"GET|HEAD", "path":"/api/podcast/jobs/{id}/wav|mp3|ogg", "result":"Resultado privado com Range; formato ausente retorna 404"},
+    {"method":"DELETE", "path":"/api/podcast/jobs/{id}", "result":"Exclui trabalho terminado, receita e resultados"}
+  ],
+  "recipe": {
+    "title":"Até 160 bytes UTF-8", "tab_id":"Identificador de acompanhamento, não autorização",
+    "target_lufs":{"default":-16,"min":-24,"max":-12}, "true_peak":{"default":-1.5,"min":-6,"max":-1},
+    "channels":[1,2], "fade_ms":{"default":5,"min":0,"max":50},
+    "clips":[{"asset_id":"ID opaco de 32 hex", "participant":"Até 100 bytes UTF-8", "block":"Até 160 bytes UTF-8", "in":"Segundos inclusivos", "out":"Segundos exclusivos", "gain_db":"-18..18 após normalização", "transition":"pause ou crossfade para o próximo trecho", "pause_ms":"0..5000, padrão 200", "crossfade_ms":"5..1500 e menor que os dois trechos"}]
+  },
+  "processing": {
+    "engine":"FFmpeg como subprocesso, argumentos controlados sem shell, prioridade reduzida e um thread de filtros",
+    "voice_priority":"Fila enquanto há geração de voz ativa; pausa do subprocesso de montagem se nova geração começar",
+    "canonical":"48 kHz; mono ou estéreo; WAV PCM 24 bits",
+    "harmonization":"loudnorm em duas passagens por contribuição e programa; fades de borda; concatenação ou crossfade triangular",
+    "exports":"WAV obrigatório; MP3 libmp3lame e OGG libvorbis quando disponíveis; todos medidos após decodificação",
+    "quality":"LUFS, true peak, LRA, duração e posições; tolerância de volume ±1 LU informada, teto WAV validado, exportações com perdas limitadas a aproximadamente -1 dBTP. Silêncio reporta null. Não atribui nota de identidade a múltiplos participantes.",
+    "restart":"Trabalhos na fila são recuperados; trabalhos em execução falham explicitamente sem retomar parcialmente"
+  },
+  "sharing":"Nenhuma mídia, rótulo de participante, cookie ou relatório enviado a serviços externos ou SisTer",
+  "decision":"Implementação autorizada pelo operador nesta sessão para montagem sequencial de podcast com contribuições; qualquer mudança de finalidade ou exposição exige revisão da governança."
+}

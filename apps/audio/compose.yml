@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:${SISTER_AUDIO_PORT:-8013}:8013"
     volumes:
-      - "${SISTER_AUDIO_DATA_DIR:-../../var/audio}/generated:/app/generated"
+      - "${SISTER_AUDIO_DATA_DIR:-../../var/audio}:/app/var/audio"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8013'"]
       interval: 10s

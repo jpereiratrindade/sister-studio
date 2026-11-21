@@ -71,6 +71,7 @@ Esse fluxo não inicia nem consulta o SisTer e não solicita login.
 Acesse:
 
 - composição: `http://<ip-da-maquina>:18013`;
+- montagem de podcast: `http://<ip-da-maquina>:18013/podcast.html`;
 - voz: `https://<ip-da-maquina>:18043`;
 - vídeo: `http://<ip-da-maquina>:18014`;
 - preparação do certificado local: `http://<ip-da-maquina>:8088`.
@@ -104,6 +105,10 @@ Dados de execução nunca devem ser versionados. Eles permanecem sob `var/`:
 Os serviços ignoram identidades fornecidas pelo cliente e usam somente o
 identificador técnico configurado no processo. Veja
 [acesso e arquivos](docs/access-and-files.md).
+
+A montagem reúne contribuições por participante/bloco, com cortes, pausas,
+harmonização de volume e exportação WAV/MP3/OGG. Veja
+[o módulo de áudio](apps/audio/README.md#montar-podcast-a-partir-de-contribuições).
 
 ## Desenvolvimento e testes
 

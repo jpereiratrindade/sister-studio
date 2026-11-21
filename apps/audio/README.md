@@ -118,3 +118,45 @@ portas, containers ou contratos.
 
 Este módulo integra o Sister-Studio e é distribuído sob `GPL-3.0-only`.
 Consulte [a licença do monorepo](../../LICENSE).
+
+## Montar podcast a partir de contribuições
+
+Na plataforma completa, abra `http://<ip-da-maquina>:18013/podcast.html`, também
+acessível pelo menu **Montar podcast**. Envie gravações ou copie locuções já
+concluídas do módulo Voz. Identifique participantes e blocos, ordene os trechos,
+ajuste início/fim e escolha pausas ou crossfades. **Montar e ouvir** cria o
+programa completo para prévia e download; não altera as gravações originais.
+
+A montagem usa 48 kHz, normalização em duas passagens por trecho e programa,
+volume padrão de -16 LUFS e teto de -1,5 dBTP no WAV PCM 24 bits. MP3 e OGG são
+opcionais conforme os encoders disponíveis; as exportações são medidas novamente
+para conferir picos. O relatório separa volume, pico, LRA e duração e sinaliza
+se o volume ficou fora da tolerância de ±1 LU. Harmonização não remove ruído,
+não muda sotaque e não avalia semelhança de identidade entre participantes.
+
+O trabalho roda em segundo plano, com progresso por etapas e interrupção. A aba
+recupera o acompanhamento após refresh; o histórico pertence à sessão do
+navegador. Uma geração de voz ativa mantém a montagem em espera ou suspende o
+FFmpeg até concluir. Receitas sobrevivem ao reinício; uma execução interrompida
+por reinício fica explicitamente como falha. Os limites e a retenção de 30 dias
+estão em `../../contracts/podcast_v1.json`. Dados ficam em `var/audio/podcasts/`.
+A biblioteca Voz é compartilhada pelo workspace técnico existente; sessões de
+montagem não constituem autenticação de pessoas.
+
+Além de C++20/CMake, são necessários headers OpenSSL e nlohmann-json (Fedora:
+`openssl-devel json-devel`), FFmpeg/ffprobe e curl para a importação local
+do módulo Voz. A CA é lida de `POCKET_TTS_DATA_DIR/certs/ca.crt`, com fallback para
+os diretórios locais do workspace. Não se desativa validação TLS. Em container
+isolado sem o módulo Voz, use envio de arquivos. Para validar o mecanismo:
+
+```bash
+cmake --build build --parallel 1
+ctest --test-dir build --output-on-failure
+```
+
+O teste opcional `tests/podcast_ui.test.cjs` usa Playwright Core e Chromium locais,
+com o módulo áudio já iniciado. Configure `SISTER_PLAYWRIGHT_MODULE` e
+`CHROMIUM_EXECUTABLE` se não estiverem nos caminhos padrão, além de
+`SISTER_AUDIO_URL=http://<ip>:18013`. Execute
+`node --test tests/podcast_ui.test.cjs`. O teste envia somente ondas sintéticas,
+verifica edição/refresh/cancelamento/download/isolamento e elimina suas cópias.

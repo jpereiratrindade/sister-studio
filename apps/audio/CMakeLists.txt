@@ -12,6 +12,7 @@ find_program(CLANG_FORMAT_EXE NAMES clang-format)
 find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
+find_package(nlohmann_json 3.11 REQUIRED)
 
 function(configure_project_target target_name)
     if(MSVC)
@@ -38,11 +39,16 @@ add_library(sister_audio_core
 target_include_directories(sister_audio_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 configure_project_target(sister_audio_core)
 
+add_library(sister_podcast src/podcast.cpp)
+target_include_directories(sister_podcast PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(sister_podcast PUBLIC nlohmann_json::nlohmann_json OpenSSL::Crypto Threads::Threads)
+configure_project_target(sister_podcast)
+
 add_executable(sister_audio
     src/main.cpp
     src/server.cpp
 )
-target_link_libraries(sister_audio PRIVATE sister_audio_core)
+target_link_libraries(sister_audio PRIVATE sister_audio_core sister_podcast)
 target_include_directories(sister_audio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 configure_project_target(sister_audio)
 
@@ -68,6 +74,11 @@ add_executable(sister_voice_quality_tests tests/VoiceQualityTests.cpp)
 target_link_libraries(sister_voice_quality_tests PRIVATE sister_audio_core)
 configure_project_target(sister_voice_quality_tests)
 
+add_executable(sister_podcast_tests tests/PodcastTests.cpp)
+target_link_libraries(sister_podcast_tests PRIVATE sister_podcast sister_audio_core)
+target_compile_definitions(sister_podcast_tests PRIVATE PODCAST_TEST_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../../var/tests")
+configure_project_target(sister_podcast_tests)
+
 if(CLANG_FORMAT_EXE)
     file(GLOB_RECURSE FORMAT_SOURCES CONFIGURE_DEPENDS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
@@ -83,6 +94,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
     add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)
 endif()

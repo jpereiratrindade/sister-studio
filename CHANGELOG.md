@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## Não lançado
+
+### Adicionado
+
+- montagem sequencial de podcast com contribuições locais ou locuções concluídas
+  do módulo Voz, identificação de participantes/blocos, ordenação e cortes;
+- harmonização de volume em duas passagens, pausas, fades e crossfades, com master
+  WAV 24 bits/48 kHz e exportações MP3/OGG quando disponíveis;
+- fila C++20 com prioridade para geração vocal, progresso por etapas, interrupção,
+  recuperação após refresh e biblioteca segregada por sessão de navegador;
+- receitas e relatórios de LUFS, true peak, LRA e duração, com cópias privadas e
+  retenção documentada, testes de integração e fluxo completo no navegador.
+
 ## [0.3.0-alpha.11] - 2026-11-04
 
 ### Adicionado

@@ -42,3 +42,15 @@ internet sem uma nova fronteira de autenticação e autorização.
 As origens em `dev/cpp/sister_audio` e `dev/python/pocket-tts-web` permanecem
 intactas até a homologação. Não desenvolver simultaneamente nas duas bases.
 Mudanças novas passam a ser feitas neste monorepo.
+
+## Montagem de podcast
+
+`apps/audio` implementa receita, biblioteca por sessão, fila, acompanhamento e
+harmonização de contribuições em C++20. FFmpeg/ffprobe são subprocessos com
+argumentos controlados; não se acrescenta runtime Python de orquestração. O
+contrato é `contracts/podcast_v1.json`. A porta registrada do áudio é mantida,
+com interface em `/podcast.html`. Dados e temporários ficam em `var/audio/podcasts/`.
+A biblioteca Voz é consultada somente por HTTPS loopback e a cópia de locução
+exige ação explícita na montagem. A geração vocal tem prioridade sobre o render
+do podcast. Alterações nesta funcionalidade não exigem reiniciar a inferência.
+A cookie de sessão é uma segregação de trabalhos na LAN atual; não é login.

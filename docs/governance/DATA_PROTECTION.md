@@ -188,3 +188,42 @@ Uma mudança que acrescente campo, evento, exportação ou consumidor deve atual
 7. registro de decisão e responsável aprovador.
 
 Sem essas informações, a mudança de integração não pode ser publicada.
+
+## Montagem local de podcasts
+
+A montagem solicitada pelo operador nesta sessão trata cópias de contribuições
+sonoras, rótulos opcionais de participante e bloco, cortes, receitas e relatórios
+para organizar um episódio local. São mídia/conteúdo e derivados restritos do
+inventário acima; nomes de participantes podem ser pessoais. Não há envio ao
+SisTer nem a provedores externos. A finalidade e autorização locais limitam-se
+à montagem pedida; o controlador deve definir a base aplicável a contribuições
+de terceiros antes de importá-las. Não há inferência de identidade vocal.
+
+O contrato `contracts/podcast_v1.json` delimita os campos e as operações. O módulo
+C++20 de áudio grava em `var/audio/podcasts/`, sob proprietário técnico e hash de
+sessão. Cookies aleatórios são HttpOnly/SameSite=Strict, sem valor bruto persistido
+em disco ou URLs. A sessão segrega montagens entre navegadores, sem identificar
+uma pessoa ou transformar o modo LAN em autenticação. Abas do mesmo navegador
+compartilham biblioteca; cada aba recupera seu acompanhamento por sessionStorage.
+Importar uma locução do módulo Voz cria cópia explícita de um resultado concluído
+do workspace técnico compartilhado, por HTTPS loopback com CA validada. A origem
+é preservada. Nenhum caminho local é retornado pela API.
+
+Contribuições, receitas e resultados expiram após 30 dias de inatividade da
+sessão; a eliminação ocorre na próxima inicialização do módulo de áudio. Antes
+disso, o operador pode baixar áudio/receita/relatório, excluir montagens terminadas
+e depois suas contribuições sem uso. Temporários e resultados parciais são
+eliminados na conclusão, interrupção ou falha. Um reinício marca trabalhos em
+execução como falhos e remove suas sobras. Cópias exportadas pelo operador passam
+a depender do destino escolhido. Importações desta sessão têm limites de 40
+arquivos/500 MB e 50 MB por contribuição.
+
+O módulo áudio continua publicado em HTTP na LAN confiável existente; esse cookie
+não usa Secure e não oferece proteção contra interceptação na rede. Cookies
+não separam portas do mesmo host. Essa implantação usa a fronteira LAN definida
+em ENGINEERING.md; exposição externa exige HTTPS, autenticação e nova revisão.
+Os controles incluem validação de conteúdo, identificadores opacos, autorização
+por sessão em todas as mídias, recusa de mutações de outra origem, limites de
+trabalho e subprocessos canceláveis sem shell. O responsável pela decisão local
+é o operador que solicitou a montagem; nenhuma autorização para tratamento ou
+compartilhamento externo foi concedida.

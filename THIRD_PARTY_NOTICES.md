@@ -34,3 +34,10 @@ operador deve verificá-la antes do uso ou redistribuição.
 As dependências C++ e Python estão declaradas em `apps/audio/CMakeLists.txt`,
 `services/voice/requirements.txt` e `services/video/requirements.txt`.
 Consulte os respectivos projetos para avisos e licenças completos.
+
+## JSON for Modern C++ (nlohmann/json)
+
+A montagem de podcast usa a biblioteca de headers instalada no sistema,
+[JSON for Modern C++](https://github.com/nlohmann/json), de Niels Lohmann,
+sob licença MIT. A dependência está declarada no CMake; os headers não são
+vendorizados neste repositório.

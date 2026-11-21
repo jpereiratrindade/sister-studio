@@ -3,8 +3,10 @@
 #include "sister_audio/audio.hpp"
 #include "sister_audio/midi.hpp"
 #include "sister_audio/music.hpp"
+#include "sister_audio/podcast.hpp"
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -162,13 +164,14 @@ HttpRequest read_request(int client) {
     std::array<char, 8192> buffer{};
     std::size_t content_length = 0;
     std::size_t header_end = std::string::npos;
-    while (raw.size() < 1024 * 1024) {
+    while (raw.size() < 50 * 1024 * 1024 + 65536) {
         const auto received = recv(client, buffer.data(), buffer.size(), 0);
         if (received <= 0) {
             break;
         }
         raw.append(buffer.data(), static_cast<std::size_t>(received));
         header_end = raw.find("\r\n\r\n");
+        if (header_end == std::string::npos && raw.size() > 16384) { throw std::runtime_error("Cabeçalho muito grande."); }
         if (header_end != std::string::npos) {
             const std::regex length_pattern("Content-Length:\\s*([0-9]+)", std::regex::icase);
             std::smatch match;
@@ -176,12 +179,15 @@ HttpRequest read_request(int client) {
             if (std::regex_search(headers, match, length_pattern)) {
                 content_length = static_cast<std::size_t>(std::stoul(match[1].str()));
             }
+            const bool upload = raw.rfind("POST /api/podcast/assets/upload ", 0) == 0;
+            if (content_length > (upload ? 50U * 1024 * 1024 : 1024U * 1024)) { throw std::runtime_error("Arquivo ou requisição excede o limite."); }
             if (raw.size() >= header_end + 4 + content_length) {
                 break;
             }
         }
     }
 
+    if (header_end == std::string::npos || raw.size() < header_end + 4 + content_length) { throw std::runtime_error("Requisição incompleta."); }
     HttpRequest request;
     std::istringstream first_line(raw.substr(0, raw.find("\r\n")));
     first_line >> request.method >> request.path;
@@ -466,10 +472,55 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
     return json_error(404, "NOT_FOUND", "Endpoint nao encontrado.");
 }
 
+void send_podcast_media(int client, const HttpRequest& request, const PodcastResponse& reply) {
+    const auto length = std::filesystem::file_size(reply.media);
+    std::uintmax_t begin = 0, end = length - 1;
+    int code = 200;
+    const auto range = request.headers.find("range");
+    if (range != request.headers.end()) {
+        std::smatch match;
+        if (!std::regex_match(range->second, match, std::regex("bytes=([0-9]*)-([0-9]*)")) ||
+            (match[1].str().empty() && match[2].str().empty())) {
+            send_all(client, response(416, "Range Not Satisfiable", {}, reply.media_type, "Content-Range: bytes */" + std::to_string(length) + "\r\n")); return;
+        }
+        try {
+            if (match[1].str().empty()) { auto suffix = std::stoull(match[2].str()); begin = suffix >= length ? 0 : length - suffix; }
+            else { begin = std::stoull(match[1].str()); if (!match[2].str().empty()) { end = std::min<std::uintmax_t>(end, std::stoull(match[2].str())); } }
+        } catch (...) { begin = length; }
+        if (begin > end || begin >= length) {
+            send_all(client, response(416, "Range Not Satisfiable", {}, reply.media_type, "Content-Range: bytes */" + std::to_string(length) + "\r\n")); return;
+        }
+        code = 206;
+    }
+    std::ostringstream headers;
+    headers << "HTTP/1.1 " << code << (code == 206 ? " Partial Content\r\n" : " OK\r\n")
+            << "Content-Type: " << reply.media_type << "\r\nContent-Length: " << end - begin + 1
+            << "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nAccept-Ranges: bytes\r\n"
+            << "Content-Disposition: inline; filename=\"" << reply.filename << "\"\r\n" << reply.headers;
+    if (code == 206) { headers << "Content-Range: bytes " << begin << '-' << end << '/' << length << "\r\n"; }
+    headers << "\r\n"; send_all(client, headers.str());
+    if (request.method == "HEAD") { return; }
+    std::ifstream file(reply.media, std::ios::binary); file.seekg(static_cast<std::streamoff>(begin));
+    std::array<char, 65536> buffer{};
+    auto remaining = end - begin + 1;
+    while (remaining && file) {
+        file.read(buffer.data(), static_cast<std::streamsize>(std::min<std::uintmax_t>(remaining, buffer.size())));
+        const auto count = file.gcount(); if (count <= 0) { break; }
+        send_all(client, std::string(buffer.data(), static_cast<std::size_t>(count))); remaining -= count;
+    }
+}
+
 void handle_client(int client, const std::filesystem::path& web_root, const std::filesystem::path& generated_root,
-                   std::map<std::string, Generation>& generations, std::uint64_t& sequence) {
+                   std::map<std::string, Generation>& generations, std::uint64_t& sequence, PodcastStudio* podcasts) {
     const auto request = read_request(client);
     if (request.method.empty()) {
+        return;
+    }
+    if (request.path.rfind("/api/podcast/", 0) == 0) {
+        if (!podcasts) { send_all(client, json_error(503, "NOT_CONFIGURED", "Proprietário local não configurado.")); return; }
+        const auto reply = podcasts->handle({request.method, request.path, request.body, request.headers});
+        if (!reply.media.empty()) { send_podcast_media(client, request, reply); }
+        else { send_all(client, response(reply.status, reply.status < 400 ? "OK" : "Error", request.method == "HEAD" ? std::string{} : reply.body, "application/json; charset=utf-8", reply.headers)); }
         return;
     }
     if (request.path.rfind("/api/", 0) == 0) {
@@ -505,12 +556,14 @@ int run_server(const std::string& host, int port, const std::filesystem::path& w
     std::filesystem::create_directories(generated_root);
     std::signal(SIGINT, handle_signal);
     std::signal(SIGTERM, handle_signal);
+    std::signal(SIGPIPE, SIG_IGN);
 
     const int server = socket(AF_INET, SOCK_STREAM, 0);
     if (server < 0) {
         std::cerr << "socket_failed\n";
         return 1;
     }
+    fcntl(server, F_SETFD, FD_CLOEXEC);
     int reuse = 1;
     setsockopt(server, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
     sockaddr_in address{};
@@ -526,6 +579,12 @@ int run_server(const std::string& host, int port, const std::filesystem::path& w
         return 1;
     }
 
+    std::unique_ptr<PodcastStudio> podcasts;
+    if (!request_user({}).empty()) {
+        const auto configured_root = std::getenv("SISTER_STUDIO_ROOT");
+        const auto workspace = configured_root ? std::filesystem::path(configured_root) : std::filesystem::weakly_canonical(web_root).parent_path().parent_path().parent_path();
+        podcasts = std::make_unique<PodcastStudio>(generated_root.parent_path() / "podcasts", workspace, request_user({}));
+    }
     std::map<std::string, Generation> generations;
     std::uint64_t sequence = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -542,7 +601,12 @@ int run_server(const std::string& host, int port, const std::filesystem::path& w
         }
         const int client = accept(server, nullptr, nullptr);
         if (client >= 0) {
-            handle_client(client, web_root, generated_root, generations, sequence);
+            fcntl(client, F_SETFD, FD_CLOEXEC);
+            timeval io_timeout{15, 0};
+            setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &io_timeout, sizeof(io_timeout));
+            setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &io_timeout, sizeof(io_timeout));
+            try { handle_client(client, web_root, generated_root, generations, sequence, podcasts.get()); }
+            catch (const std::exception&) { send_all(client, json_error(400, "INVALID_REQUEST", "Requisição inválida, incompleta ou excede o limite.")); }
             close(client);
         }
     }

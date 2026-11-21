@@ -1,5 +1,5 @@
 FROM registry.fedoraproject.org/fedora:42 AS build
-RUN dnf install -y cmake gcc-c++ ninja-build && dnf clean all
+RUN dnf install -y cmake gcc-c++ ninja-build openssl-devel json-devel ffmpeg-free && dnf clean all
 WORKDIR /src
 COPY . .
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -8,10 +8,11 @@ RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 
 FROM registry.fedoraproject.org/fedora-minimal:42
 WORKDIR /app
-RUN microdnf install -y --setopt=install_weak_deps=0 ffmpeg-free \
+RUN microdnf install -y --setopt=install_weak_deps=0 ffmpeg-free openssl-libs libstdc++ curl \
     && microdnf clean all
 COPY --from=build /src/build/sister_audio /app/sister_audio
 COPY --from=build /src/web /app/web
-RUN mkdir -p /app/generated
+RUN mkdir -p /app/var/audio/generated
+ENV SISTER_STUDIO_ROOT=/app SISTER_STUDIO_LOCAL_USER_ID=00000000-0000-4000-8000-000000000001
 EXPOSE 8013
-ENTRYPOINT ["/app/sister_audio", "serve", "--host", "0.0.0.0", "--port", "8013", "--web", "/app/web", "--generated", "/app/generated"]
+ENTRYPOINT ["/app/sister_audio", "serve", "--host", "0.0.0.0", "--port", "8013", "--web", "/app/web", "--generated", "/app/var/audio/generated"]
