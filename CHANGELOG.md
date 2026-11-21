@@ -2,6 +2,36 @@
 
 Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
+## [0.3.0-alpha.13] - 2026-11-21
+
+### Adicionado
+
+- inicialização opcional via systemd de usuário (`./sister autostart`) e
+  verificação de atualizações ao iniciar, integrando os commits posteriores à alpha.12;
+- relatório local por locução Qwen com modelo/revisão, versões do runtime,
+  parâmetros resolvidos, referência solicitada e efetiva, transcrições e segmentos;
+- composição e persistência do relatório em C++20 (`sister_voice_execution`),
+  download pela interface e biblioteca, acesso por proprietário e exclusão junto ao áudio;
+- contrato `sister.voice-execution/1.0` e testes de proveniência, isolamento,
+  retenção e limpeza após falha de persistência.
+
+### Corrigido
+
+- uso de referência Qwen recortada somente quando áudio e transcrição não vazia
+  estão disponíveis, evitando combinação com a transcrição completa;
+- contador de progresso identifica chamadas de inferência, preservando o campo
+  legado por compatibilidade, sem apresentá-las como tokens acústicos;
+- preservação da referência solicitada até a seleção efetiva no worker.
+- instalação de `nlohmann-json3-dev` no CI para satisfazer a dependência C++.
+
+### Documentado
+
+- SRT derivada do roteiro e avaliação linguística pendente de conferência;
+- finalidade e retenção dos relatórios locais, sem compartilhamento externo;
+- remoção de limiares não calibrados para aprovação vocal em PT-BR.
+
+Esta versão melhora o diagnóstico; não afirma corrigir a pronúncia do Qwen.
+
 ## [0.3.0-alpha.12] - 2026-11-20
 
 ### Adicionado
