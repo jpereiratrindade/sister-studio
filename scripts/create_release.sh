@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 
 if [[ $# -lt 1 ]]; then
   echo "Uso: $0 <versão-tag> [mensagem-descritiva]"
-  echo "Exemplo: $0 v0.3.0 \"Sister-Studio v0.3.0: Release estável com F5-TTS e Podcasts harmonizados\""
+  echo "Exemplo: $0 v0.3.0 \"Sister-Studio v0.3.0: Release estável com Podcasts harmonizados e launcher unificado\""
   exit 1
 fi
 
@@ -85,3 +85,4 @@ fi
 echo "=========================================================="
 echo "🎉 Release $TAG publicada com sucesso local e remotamente!"
 echo "=========================================================="
+

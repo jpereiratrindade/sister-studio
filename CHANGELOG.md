@@ -8,7 +8,7 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
 - redesign e harmonização completa da interface de Montagem de Podcasts com o design system do Sister-Studio (sidebar de navegação, topbar responsiva, badges numéricos, cards de clipes e controles de harmonização);
 - CLI unificado `./sister` na raiz do repositório (`start`, `stop`, `restart`, `status`, `urls`, `check-updates`, `update`, `release`, `test`, `logs`);
-- suporte completo ao modelo de clonagem vocal rápida F5-TTS com inferência condicionada e correção de limites de sementes aleatórias;
+- catálogo restrito de síntese vocal focado em língua portuguesa (Pocket-TTS, Chatterbox PT-BR e Qwen3-TTS 0.6B/1.7B), mantendo motores sem prosódia nativa (como F5-TTS) removidos do catálogo de inferência e validados por suíte de segurança;
 - endpoint de verificação de releases e atualizações `/api/system/update` com cache inteligente de 10 minutos;
 - indicadores visuais e badges de versão pulsantes na UI avisando da disponibilidade de novas versões do Sister-Studio via GitHub Releases;
 - governança e prática de releases formalizada em `docs/governance/RELEASE_PRACTICE.md` e automação com `scripts/check_updates.sh`, `scripts/update.sh` e `scripts/create_release.sh`;

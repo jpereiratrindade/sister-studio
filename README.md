@@ -8,7 +8,8 @@ um workspace local compartilhado e são acessados diretamente em suas portas.
 
 - composição procedural determinística com exportação MIDI, WAV e OGG;
 - renderização instrumental opcional com FluidSynth e SoundFont;
-- síntese e clonagem local de voz com Pocket TTS;
+- síntese e clonagem local de voz em português com múltiplos motores (Pocket TTS, Chatterbox Multilingual V3 PT-BR e Qwen3-TTS com aceleração por GPU/CPU);
+- estúdio de montagem sequencial de podcast com cortes, organização de blocos e harmonização de volume LUFS em duas passagens;
 - geração de legendas SRT sincronizadas;
 - editor de cenas com imagens, narração, trilha e legendas;
 - renderização MP4 com FFmpeg e perfil experimental de acabamento e movimento;
@@ -58,17 +59,31 @@ Os recursos experimentais de mídia são opt-in. Consulte
 [o experimento de mídia natural](docs/experiments/natural-media.md) antes de
 ativá-los; o comportamento estável permanece como padrão.
 
-## Executar o Studio completo
+## Executar e Gerenciar o Studio
+
+O Sister-Studio conta com o CLI unificado `./sister` na raiz do projeto:
 
 ```bash
-./scripts/run_all.sh
+# Iniciar o sistema (modo rápido no dia a dia):
+./sister start
+
+# Consultar status dos módulos e links de acesso:
+./sister status
+
+# Verificar se há novas versões disponíveis no GitHub:
+./sister check-updates
+
+# Atualizar o Sister-Studio para a versão mais recente do GitHub:
+./sister update
+
+# Parar ou reiniciar:
+./sister stop
+./sister restart
 ```
 
-O comando prepara os ambientes, valida o workspace, executa os testes, inicia
-os módulos do Studio e publica o estado pronto somente após os smoke tests.
-Esse fluxo não inicia nem consulta o SisTer e não solicita login.
+O comando `./scripts/run_all.sh` continua disponível para inicializações completas com validação rigorosa de testes unitários prévia.
 
-Acesse:
+Acesse diretamente na sua rede local:
 
 - composição: `http://<ip-da-maquina>:18013`;
 - montagem de podcast: `http://<ip-da-maquina>:18013/podcast.html`;
@@ -78,13 +93,6 @@ Acesse:
 
 Para gravação pelo microfone em outro computador, instale o certificado local
 oferecido na porta `8088` antes de abrir o módulo de Voz.
-
-Para consultar ou encerrar:
-
-```bash
-./scripts/status.sh
-./scripts/stop_all.sh
-```
 
 ## Dados e privacidade
 

@@ -13,7 +13,7 @@ v<MAJOR>.<MINOR>.<PATCH>[-<PRERELEASE>]
 ```
 
 - **MAJOR (Maior)**: Modificações incompatíveis na arquitetura dos módulos (ex.: alteração nas fronteiras C++/Python, quebra de contratos de API REST ou UDS, reestruturação profunda de dados em `var/`).
-- **MINOR (Menor)**: Novas funcionalidades com compatibilidade reversa (ex.: integração de novo motor como F5-TTS, novas ferramentas de montagem de podcast, novos algoritmos de síntese musical procedural).
+- **MINOR (Menor)**: Novas funcionalidades com compatibilidade reversa (ex.: integração de novo motor de voz, novas ferramentas de montagem de podcast, novos algoritmos de síntese musical procedural).
 - **PATCH (Correção)**: Correções de bugs, compatibilidade de pacotes (ex.: compatibilidade com `transformers 5.x`), melhorias de desempenho ou ajustes no CSS/HTML sem quebra de contrato.
 - **PRERELEASE (Pré-lançamento)**: Identificado por sufixos como `-alpha.N` ou `-beta.N` durante etapas de desenvolvimento ou testes de campo antes da estabilização de uma versão.
 
@@ -78,3 +78,4 @@ Para simplificar a rotina do desenvolvedor e operador, o Sister-Studio fornece s
    - Recompila binários C++ se houver alterações de código.
    - Aplica migrações ou bootstraps necessários nos venvs.
    - Executa os testes de sanidade e reinicia os serviços ativos.
+
