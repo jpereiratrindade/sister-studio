@@ -29,25 +29,27 @@ compensam alteração perceptível da identidade regional do titular.
 
 ## Avaliação paramétrica e reprodutível
 
-A autoavaliação subjetiva do titular é naturalmente enviesada por fatores
-psicoacústicos: a escuta própria em tempo real ocorre majoritariamente por
-condução óssea (reforçando graves e atenuando transientes), enquanto a escuta
-de gravações ocorre exclusivamente por condução aérea. Por isso, a validação
-deve combinar audição cega de terceiros com medições acústicas objetivas via
-`scripts/compare_voice_profiles.sh`:
+A validação combina escuta A/B em volume equivalente e medições locais via
+`scripts/compare_voice_profiles.sh`. Nenhuma métrica isolada aprova a locução.
 
-1. **Similaridade biométrica de locutor (Speaker Verification):** Cosseno entre
-   vetores latentes extraídos pelo `VoiceEncoder` pré-treinado (`ve.pt`).
-   - $\ge 85\%$: alta fidelidade de identidade e formantes;
-   - $75\% - 85\%$: fidelidade moderada (timbre aproximado);
-   - $< 75\%$: desvio vocal acentuado.
-2. **Distribuição de Pitch ($F_0$ Fundamental):** Média, mediana e dispersão
-   dinâmica ($\sigma$) extraídas por `pyin`. O desvio da média $|\Delta \mu_{F_0}|$
-   deve permanecer abaixo de 20 Hz para evitar vozes agudizadas ou infantis.
-3. **Dinâmica de silêncios e pausas:** Proporção de silêncio e tempo vozeado,
-   aferindo se o motor respeita a respiração indicada no roteiro.
-4. **Brilho e centroide espectral:** Preservação do equilíbrio tonal entre
-   frequências graves e agudas.
+1. **Similaridade de locutor:** cosseno exploratório entre embeddings do avaliador
+   identificado no relatório. Não representa porcentagem de identidade. Não há
+   limiares de aceitação calibrados para PT-BR; as antigas faixas de 75% e 85%
+   não devem orientar aprovação.
+2. **Pitch, silêncios e equilíbrio espectral:** medidas descritivas dependentes
+   do conteúdo e da interpretação. Não há corte universal de 20 Hz para aprovar
+   identidade ou naturalidade.
+3. **Correspondência textual:** WER/CER comparam o roteiro à transcrição ASR,
+   que também pode errar. Não certificam abertura de vogais, sotaque ou prosódia.
+4. **Escuta humana:** registra omissões, substituições, pronúncia, sotaque e
+   naturalidade separadamente. Fidelidade linguística continua eliminatória.
+
+Antes de comparar motores, conferir o relatório `sister.voice-execution/1.0`
+da locução Qwen: revisão efetivamente carregada, referência selecionada,
+transcrição usada, parâmetros resolvidos e segmentos independentes. Perfis
+antigos não permitem determinar a origem da transcrição completa; o relatório
+explicita essa ausência de proveniência. O relatório registra condições, sem
+atestar que a saída passou por avaliação linguística.
 
 ## Roteiro estruturado de referência (25–30 s)
 

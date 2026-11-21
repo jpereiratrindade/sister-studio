@@ -128,8 +128,9 @@ Em CPU, uma frase pode levar vários minutos. O worker aceita uma síntese por
 vez e rejeita novas solicitações enquanto estiver ocupado. A conexão aguarda a
 resposta sem limite de leitura e falhas não iniciam outra inferência no servidor.
 
-O acompanhamento mostra a etapa atual, o tempo decorrido e os tokens de áudio
-gerados. Qwen encerra a geração por um token de término: o total é desconhecido,
+O acompanhamento mostra a etapa atual, o tempo decorrido e as chamadas de
+inferência observadas no talker. Esse contador não mede tokens textuais nem
+códigos acústicos distintos e não avalia fidelidade linguística. Qwen encerra a geração por um token de término: o total é desconhecido,
 portanto uma frase usa barra indeterminada. Roteiros com vários trechos mostram
 o percentual real de trechos concluídos, sem estimativa de tempo restante.
 **Interromper** solicita cancelamento cooperativo antes do próximo token;
@@ -141,6 +142,35 @@ compilado pelo início do módulo. As rotas locais `GET /api/voice-jobs/active`,
 `GET /api/voice-jobs/{id}` e `POST /api/voice-jobs/{id}/cancel` usam a identidade
 e o isolamento existentes. Os estados ficam em `var/run/voice_jobs/` e expiram
 após 24 horas do término.
+
+## Diagnóstico de locuções Qwen
+
+Novas execuções com o worker atualizado produzem um relatório local
+`sister.voice-execution/1.0`, disponível em **Baixar relatório da execução** e
+na biblioteca como **Execução**. O executável C++20 `sister_voice_execution`
+compõe o relatório ao lado do WAV em `var/pocket-tts/outputs/<owner>/`.
+
+O relatório identifica repositório/revisão do checkpoint carregado (sem atualizar
+pesos), dispositivo, dtype, atenção, versões das bibliotecas, hash do adapter,
+referências solicitada/efetiva por SHA-256 e duração, suas transcrições,
+parâmetros solicitados/resolvidos e os trechos com duração e pausa. A seleção
+`automatic_asr_crop` indica uso do recorte gerado com transcrição ASR; o par só
+é utilizado se ambos os arquivos existirem e a transcrição não estiver vazia.
+A transcrição completa de perfis antigos tem origem desconhecida, explicitada
+no relatório. Revisões locais não identificáveis são `null`, sem adivinhar.
+
+O relatório contém roteiro e transcrição de referência: é restrito ao mesmo
+proprietário local do áudio, sem compartilhamento externo e removido junto com
+a locução. Não contém áudio, embeddings, credenciais nem caminhos locais.
+Não é uma assinatura criptográfica nem uma garantia de reprodutibilidade entre
+hardwares. Registra `not_evaluated` para fidelidade e pronúncia; avaliações
+opcionais continuam separadas e não alteram esse registro da execução.
+A SRT continua derivada do roteiro, com tempos proporcionais: não transcreve o WAV.
+
+Relatórios não são retroativos. Um worker antigo pode retornar áudio sem essas
+evidências; o botão só aparece quando existe relatório. Após atualizar, reinicie
+o módulo Voz e o worker quando não houver geração em andamento. Não é necessário
+migrar o banco nem regenerar perfis ou baixar novos modelos.
 
 ```bash
 PORT=9443 DB_PORT=55434 ./run.sh

@@ -143,6 +143,8 @@ async function loadSystem(){
 }
 
 function showGeneration(data){
+    $("#downloadExecution").hidden=!data.execution_url;
+    if(data.execution_url)$("#downloadExecution").href=data.execution_url;
     $("#audioPlayer").src=data.audio_url;$("#downloadAudio").href=data.audio_download_url;$("#downloadAudio").dataset.url=data.audio_download_url;$("#downloadSrt").href=data.subtitle_url;$("#downloadSrt").dataset.url=data.subtitle_url;
     if(data.can_compare){
       $("#compareBtn").hidden=false;
@@ -152,7 +154,7 @@ function showGeneration(data){
     }
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
     const engineName=data.engine==="qwen3-tts-0.6b-base"?"Qwen3-TTS 0.6B":data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
-    $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · WAV com legenda SRT`;
+    $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · SRT derivado do roteiro · fidelidade pendente de conferência`;
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
     $("#audioPlayer").play().catch(error=>{
       notify(`Locução pronta, mas o navegador bloqueou a reprodução automática: ${error.message}`,"error");
@@ -189,7 +191,7 @@ async function monitorVoiceJob(id,missing=0){
     const percent=progress?.percent;
     if(percent==null)$("#voiceProgress").removeAttribute("value");
     else $("#voiceProgress").value=percent;
-    $("#voiceProgressLabel").textContent=percent==null?(progress?.phase==="synthesizing"?`${progress.completed_tokens||0} tokens de áudio gerados · trecho ${(progress.item||0)+1}/${progress.total_items||1}`:progress?.phase==="finalizing"?"Finalizando o áudio…":progress?.phase==="preparing"?"Preparando a referência…":progress?.phase==="downloading"?"Baixando os pesos do modelo…":progress?.phase==="checking_model"?"Consultando arquivos que faltam no modelo…":"Carregando o modelo…"):`${percent}% dos trechos concluídos · ${progress.completed_tokens||0} tokens gerados · trecho ${(progress.item||0)+1}/${progress.total_items||1}`;
+    $("#voiceProgressLabel").textContent=percent==null?(progress?.phase==="synthesizing"?`${progress.completed_steps??progress.completed_tokens??0} chamadas de inferência · trecho ${(progress.item||0)+1}/${progress.total_items||1}`:progress?.phase==="finalizing"?"Finalizando o áudio…":progress?.phase==="preparing"?"Preparando a referência…":progress?.phase==="downloading"?"Baixando os pesos do modelo…":progress?.phase==="checking_model"?"Consultando arquivos que faltam no modelo…":"Carregando o modelo…"):`${percent}% dos trechos concluídos · ${progress.completed_steps??progress.completed_tokens??0} chamadas de inferência · trecho ${(progress.item||0)+1}/${progress.total_items||1}`;
     const phase=cancelling?"Aguardando a etapa atual parar.":progress?.phase==="synthesizing"?"Gerando o áudio.":progress?.phase==="finalizing"?"Finalizando o áudio.":progress?.phase==="downloading"?"Baixando os pesos do primeiro uso.":"Preparando o modelo e a referência.";
     $("#loadingMessage").textContent=`${phase} Tempo decorrido: ${Math.floor(elapsed/60)} min ${elapsed%60} s. Você pode atualizar a página; o acompanhamento será recuperado.`;
     voiceJobPoll=setTimeout(()=>monitorVoiceJob(id),1500);
@@ -352,7 +354,7 @@ function fileRow(item,kind){
     if(item.can_compare){
       const compBtn=document.createElement("button");compBtn.type="button";compBtn.style.color="var(--teal)";compBtn.style.background="#eff9f8";compBtn.style.borderColor="#cce8e6";compBtn.textContent="Comparar";compBtn.onclick=()=>showComparison(item.id);actions.append(compBtn);
     }
-    [["WAV",item.audio_download_url||item.audio_url,"wav"],["SRT",item.subtitle_url,"srt"]].forEach(([label,url,extension])=>{const link=document.createElement("a");link.href=url;link.download=`sister-studio-voz-${item.id}.${extension}`;link.textContent=label;link.onclick=event=>{event.preventDefault();downloadFile(url,link.download)};actions.append(link)});
+    [["WAV",item.audio_download_url||item.audio_url,"wav"],["SRT",item.subtitle_url,"srt"],...(item.execution_url?[["Execução",item.execution_url,"json"]]:[])].forEach(([label,url,extension])=>{const link=document.createElement("a");link.href=url;link.download=`sister-studio-voz-${item.id}.${extension}`;link.textContent=label;link.onclick=event=>{event.preventDefault();downloadFile(url,link.download)};actions.append(link)});
   } else if(kind==="uploaded"&&item.reference_audio_url){
     const refLink=document.createElement("a");refLink.href=item.reference_audio_url;refLink.textContent="Ouvir WAV";refLink.onclick=event=>{event.preventDefault();$("#audioPlayer").src=item.reference_audio_url;$("#resultMeta").textContent=`${item.name} · Amostra WAV original`;$("#resultPanel").hidden=false;$("#compareBtn").hidden=true;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});$("#audioPlayer").play().catch(()=>{});};actions.append(refLink);
   }

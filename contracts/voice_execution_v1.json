@@ -1,0 +1,55 @@
+{
+  "contract_id": "sister.voice-execution",
+  "version": "1.0.0",
+  "report_schema": "sister.voice-execution/1.0",
+  "scope": "private_local_owner_only",
+  "engine_scope": ["qwen3-tts-1.7b-base", "qwen3-tts-0.6b-base"],
+  "endpoint": "GET /outputs/{generation_id}.json",
+  "availability": "new Qwen syntheses from an updated worker; no retroactive reconstruction",
+  "producer": "apps/audio C++20 sister_voice_execution; inference facts collected by services/voice",
+  "fields": {
+    "generation_id": "same opaque UUID as generated WAV",
+    "recorded_at_unix": "report creation time in UTC epoch seconds",
+    "engine": "requested and dispatched Qwen engine ID",
+    "inference.model": ["repository", "revision", "device", "dtype", "attention"],
+    "inference.runtime_versions": ["torch", "transformers", "qwen-tts", "soundfile"],
+    "inference.python_version": "worker Python version",
+    "inference.adapter_sha256": "SHA-256 of the worker adapter source",
+    "inference.requested": ["reference", "parameters"],
+    "inference.effective": ["reference", "parameters", "defaults_resolved"],
+    "reference": ["audio_sha256", "duration_seconds", "transcript"],
+    "effective_reference_selection": ["full_reference", "automatic_asr_crop"],
+    "full_reference_transcript_source": "profile_transcript_provenance_unknown",
+    "inference.observed_forward_calls": "talker forward-hook calls, not text or audio token count",
+    "segments": ["text", "duration_seconds", "pause_after_seconds"],
+    "segmentation": "independent_generation_per_paragraph_or_pause_marker",
+    "subtitle": {"source": "requested_script", "timing": "proportional_to_text_length"},
+    "evaluation": {
+      "textual_fidelity": "not_evaluated",
+      "pronunciation": "not_evaluated",
+      "human_listening_required": true
+    }
+  },
+  "rules": [
+    "Reference audio and transcript are selected as a pair; missing or empty crop transcripts fall back to the full pair",
+    "Requested reference is recorded before automatic crop selection",
+    "Checkpoint revision is that of the loaded snapshot, not a current remote main revision",
+    "Unidentifiable revisions are null; unknown provenance is explicit",
+    "Resolved generation parameters use the installed Qwen runtime merger; no invented defaults",
+    "Seed 42 is reset for each independent segment; reproducibility across hardware is not guaranteed",
+    "Legacy completed_tokens progress field is a compatibility alias for completed_steps; counter_unit is talker_forward_calls",
+    "Optional later ASR or listening evaluations do not mutate the execution report",
+    "Reports are diagnostic evidence, not linguistic approval or cryptographic attestation"
+  ],
+  "privacy": {
+    "purpose": "locally requested investigation of synthesis fidelity",
+    "classification": "restricted content and voice-derived data; hashes are not anonymization",
+    "storage": "var/pocket-tts/outputs/<owner>/<generation_id>.execution.json, mode 0600",
+    "retention": "same lifecycle as generated media; removed with generation deletion",
+    "authorization": "existing generation owner lookup; LAN technical identity remains unchanged",
+    "export": "explicit local download by owner",
+    "operational_state": "URL only; report content is not copied to voice_jobs",
+    "excluded": ["audio", "embeddings", "credentials", "session tokens", "local filesystem paths"],
+    "external_sharing": "denied"
+  }
+}

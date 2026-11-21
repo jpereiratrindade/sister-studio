@@ -64,7 +64,7 @@ test('single sentence shows activity without an invented percentage and restores
   server.job.progress = {phase: 'synthesizing', percent: null, completed_tokens: 17, item: 0, total_items: 1};
   const screen = page(server, new Map([['sisterVoiceJob', 'job-1']]));
   await screen.api.restoreVoiceJob(); await flush();
-  assert.match(screen.get('#voiceProgressLabel').textContent, /17 tokens/);
+  assert.match(screen.get('#voiceProgressLabel').textContent, /17 chamadas de inferência/);
   assert.equal(screen.get('#voiceProgress').value, undefined);
   server.job.status = 'completed'; server.job.result = {id: 'audio-1'};
   await screen.tick();

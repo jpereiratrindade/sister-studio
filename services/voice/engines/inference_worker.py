@@ -8,7 +8,10 @@ UNIX Domain Socket (default: var/run/voice_worker.sock).
 
 import argparse
 import contextlib
+import hashlib
+import importlib.metadata
 import os
+import platform
 # HTTP chunk callbacks allow downloads to honor the current inference cancellation.
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 import signal
@@ -31,6 +34,7 @@ except ImportError:
     from model_download import resolve_qwen_snapshot
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
+_ADAPTER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 DEFAULT_SOCKET = ROOT_DIR / "var/run/voice_worker.sock"
 
 app = FastAPI(title="Sister-Studio Voice Inference Worker", version="1.0.0")
@@ -38,6 +42,7 @@ app = FastAPI(title="Sister-Studio Voice Inference Worker", version="1.0.0")
 # In-memory model registry
 _MODELS: dict[str, Any] = {}
 _MODEL_LOAD_TIMES: dict[str, float] = {}
+_MODEL_METADATA: dict[str, dict] = {}
 _SYNTHESIS_LOCK = threading.Lock()
 
 
@@ -161,6 +166,11 @@ def get_qwen_model(engine="qwen3-tts-1.7b-base", progress=None):
                 attn_implementation="sdpa",
             )
             _MODELS[engine] = model
+            _MODEL_METADATA[engine] = {
+                "repository": QWEN_MODELS[engine],
+                "revision": Path(snapshot).name if Path(snapshot).parent.name == "snapshots" else None,
+                "device": device, "dtype": str(dtype), "attention": "sdpa",
+            }
             _MODEL_LOAD_TIMES[engine] = time.monotonic() - started
     return _MODELS[engine]
 
@@ -259,6 +269,7 @@ def _synthesize(req: SynthesisRequest):
 
     was_cached = req.engine in _MODELS
     durations = []
+    execution = None
     started_gen = time.monotonic()
 
     if req.engine in QWEN_MODELS:
@@ -267,10 +278,40 @@ def _synthesize(req: SynthesisRequest):
         ref_stem = ref_path.stem.split(".")[0]
         qwen_wav = ref_path.with_name(f"{ref_stem}.qwen.wav")
         qwen_txt = ref_path.with_name(f"{ref_stem}.qwen.txt")
-        actual_ref = str(qwen_wav.resolve()) if qwen_wav.is_file() else str(ref_path.resolve())
-        actual_txt = qwen_txt.read_text(encoding="utf-8").strip() if (qwen_wav.is_file() and qwen_txt.is_file()) else req.reference_text
+        use_crop = qwen_wav.is_file() and qwen_txt.is_file() and bool(qwen_txt.read_text(encoding="utf-8").strip())
+        actual_ref = qwen_wav if use_crop else ref_path
+        actual_txt = qwen_txt.read_text(encoding="utf-8").strip() if use_crop else req.reference_text
         progress = QwenProgress(req.cancel_file, ROOT_DIR / "var/run/voice_jobs", len(req.items))
         model = get_qwen_model(req.engine, progress)
+        # Resolve the installed runtime's defaults, rather than guessing them.
+        merge = getattr(model, "_merge_generate_kwargs", None)
+        generation_parameters = merge(temperature=req.temperature) if callable(merge) else {"temperature": req.temperature}
+        versions = {}
+        for package in ("torch", "transformers", "qwen-tts", "soundfile"):
+            try:
+                versions[package] = importlib.metadata.version(package)
+            except importlib.metadata.PackageNotFoundError:
+                versions[package] = None
+        def reference_metadata(path, transcript):
+            with path.open("rb") as source:
+                digest = hashlib.file_digest(source, "sha256").hexdigest()
+            return {"audio_sha256": digest, "duration_seconds": sf.info(path).duration,
+                    "transcript": transcript}
+        execution = {
+            "model": _MODEL_METADATA.get(req.engine, {"repository": QWEN_MODELS[req.engine], "revision": None}),
+            "runtime_versions": versions,
+            "python_version": platform.python_version(),
+            "adapter_sha256": _ADAPTER_SHA256,
+            "requested": {"reference": reference_metadata(ref_path, req.reference_text),
+                          "parameters": {"temperature": req.temperature}},
+            "effective": {"reference": {**reference_metadata(actual_ref, actual_txt),
+                                        "selection": "automatic_asr_crop" if use_crop else "full_reference",
+                                        "transcript_source": "automatic_asr_crop" if use_crop else "profile_transcript_provenance_unknown"},
+                          "parameters": {**generation_parameters, "language": "Portuguese",
+                                         "seed_per_segment": 42, "x_vector_only_mode": False,
+                                         "non_streaming_mode": False},
+                          "defaults_resolved": callable(merge)},
+        }
         talker = model.model.talker
         hooks = [talker.register_forward_pre_hook(progress.before_step),
                  talker.register_forward_hook(progress.after_step)]
@@ -281,8 +322,9 @@ def _synthesize(req: SynthesisRequest):
                 torch.manual_seed(42)
                 with contextlib.redirect_stdout(sys.stderr):
                     wavs, sample_rate = model.generate_voice_clone(
-                        text=item.text, language="Portuguese", ref_audio=actual_ref, ref_text=actual_txt,
-                        temperature=req.temperature,
+                        text=item.text, language="Portuguese", ref_audio=str(actual_ref.resolve()), ref_text=actual_txt,
+                        x_vector_only_mode=False, non_streaming_mode=False,
+                        **generation_parameters,
                     )
                 progress.check()
                 out_path = Path(item.output)
@@ -290,6 +332,7 @@ def _synthesize(req: SynthesisRequest):
                 sf.write(out_path, wavs[0], sample_rate, subtype="PCM_16")
                 durations.append(sf.info(out_path).duration)
                 progress.finish_item(index)
+            execution["observed_forward_calls"] = progress.completed
         except HTTPException:
             for item in req.items:
                 Path(item.output).unlink(missing_ok=True)
@@ -332,6 +375,7 @@ def _synthesize(req: SynthesisRequest):
         "generation_seconds": gen_seconds,
         "realtime_factor": round(gen_seconds / max(0.001, total_audio_seconds), 3),
         "cached_model": was_cached,
+        "execution": execution,
     }
 
 

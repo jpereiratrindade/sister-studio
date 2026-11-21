@@ -34,6 +34,7 @@ STATIC = BASE / "static"
 WORKSPACE = BASE.parents[1]
 VOICE_JOBS = WORKSPACE / "var/run/voice_jobs"
 VOICE_JOBS_TOOL = WORKSPACE / "apps/audio/build/sister_voice_jobs"
+VOICE_EXECUTION_TOOL = WORKSPACE / "apps/audio/build/sister_voice_execution"
 _CANCEL_FILE = contextvars.ContextVar("voice_cancel_file", default="")
 CHATTERBOX_VENV = Path(
     os.getenv("CHATTERBOX_VENV_DIR", WORKSPACE / "var/venvs/chatterbox-pt-br")
@@ -324,14 +325,7 @@ def executar_qwen(
     items: list[tuple[str, Path]], reference: Path, reference_text: str, manifest: Path,
     engine: str = "qwen3-tts-1.7b-base",
     temperature: float = 0.7,
-) -> None:
-    ref_stem = reference.stem.split(".")[0]
-    qwen_wav = reference.with_name(f"{ref_stem}.qwen.wav")
-    qwen_txt = reference.with_name(f"{ref_stem}.qwen.txt")
-    if qwen_wav.is_file() and qwen_txt.is_file():
-        reference = qwen_wav
-        reference_text = qwen_txt.read_text(encoding="utf-8").strip()
-
+) -> dict:
     res = executar_via_worker(
         engine=engine,
         items=items,
@@ -340,7 +334,7 @@ def executar_qwen(
         temperature=temperature,
     )
     if res is not None:
-        return
+        return res
 
     raise HTTPException(status_code=503, detail="O worker Qwen3-TTS não está disponível. Inicie o motor de voz antes de gerar a locução.")
 
@@ -717,6 +711,8 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "audio_url": f"/outputs/{item['generation_id']}.wav",
             "audio_download_url": f"/outputs/{item['generation_id']}.wav?download=true",
             "subtitle_url": f"/outputs/{item['generation_id']}.srt",
+            "execution_url": f"/outputs/{item['generation_id']}.json"
+            if Path(item["audio_path"]).with_suffix(".execution.json").is_file() else None,
             "can_compare": str(item.get("voice_reference") or "").startswith("profile:"),
         }
         for item in authdb.generations_for(actor["user_id"])
@@ -746,6 +742,7 @@ def excluir_saida(arquivo_id: str, actor: dict = Depends(current_user)):
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     remover_arquivo_do_usuario(registro["audio_path"], OUTPUTS, actor["user_id"])
     remover_arquivo_do_usuario(registro["subtitle_path"], OUTPUTS, actor["user_id"])
+    remover_arquivo_do_usuario(str(Path(registro["audio_path"]).with_suffix(".execution.json")), OUTPUTS, actor["user_id"])
 
 
 @app.delete("/api/files/uploaded/{perfil_id}", status_code=204)
@@ -855,6 +852,7 @@ def gerar_audio(
     audios: list[np.ndarray] = []
     segmentos_srt: list[tuple[str, float, float]] = []
     sample_rate: int | None = None
+    inference_result = None
     try:
         partes = [
             output_file if len(segmentos) == 1 else user_output / f"{arquivo_id}.part-{indice}.wav"
@@ -875,7 +873,7 @@ def gerar_audio(
                 cfg_weight=cfg_weight,
             )
         elif engine in QWEN_ENGINES:
-            executar_qwen(
+            inference_result = executar_qwen(
                 [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
                 reference_path, reference_text,
                 user_output / f"{arquivo_id}.request.json", engine=engine, temperature=temperature,
@@ -917,7 +915,30 @@ def gerar_audio(
     srt_file = output_file.with_suffix(".srt")
     gerar_srt_segmentado(segmentos_srt, srt_file)
     duracao = round(sf.info(str(output_file)).duration, 1)
-    authdb.add_generation((arquivo_id, actor["user_id"], text, language, voice_reference, paragraph_pause_ms, temperature, duracao, str(output_file), str(srt_file), engine))
+    execution_url = None
+    if engine in QWEN_ENGINES and isinstance(inference_result, dict) and inference_result.get("execution"):
+        evidence = {
+            "engine": engine, "worker": inference_result["execution"],
+            "segments": [{"text": text, "duration_seconds": duration, "pause_after_seconds": pause}
+                         for text, duration, pause in segmentos_srt],
+        }
+        try:
+            subprocess.run(
+                [str(VOICE_EXECUTION_TOOL), str(OUTPUTS), str(actor["user_id"]), arquivo_id],
+                input=json.dumps(evidence), capture_output=True, text=True, check=True, timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            output_file.unlink(missing_ok=True)
+            srt_file.unlink(missing_ok=True)
+            raise HTTPException(status_code=503, detail="Não foi possível registrar a execução. Compile o módulo de áudio antes de gerar a voz.") from exc
+        execution_url = f"/outputs/{arquivo_id}.json"
+    try:
+        authdb.add_generation((arquivo_id, actor["user_id"], text, language, voice_reference, paragraph_pause_ms, temperature, duracao, str(output_file), str(srt_file), engine))
+    except Exception:
+        output_file.unlink(missing_ok=True)
+        srt_file.unlink(missing_ok=True)
+        output_file.with_suffix(".execution.json").unlink(missing_ok=True)
+        raise
     return {
         "id": arquivo_id,
         "audio_url": f"/outputs/{arquivo_id}.wav",
@@ -928,6 +949,7 @@ def gerar_audio(
         "paragraph_pause_ms": paragraph_pause_ms if quantidade_paragrafos > 1 else 0,
         "directed_pauses": sum(1 for _, pausa in segmentos[:-1] if pausa > 0),
         "engine": engine,
+        "execution_url": execution_url,
         "can_compare": voice_reference.startswith("profile:") and reference_path is not None and reference_path.is_file(),
     }
 
@@ -1157,22 +1179,26 @@ def baixar_saida(
     download: bool = False,
     actor: dict = Depends(current_user),
 ):
-    if extensao not in {"wav", "srt"}:
+    if extensao not in {"wav", "srt", "json"}:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     arquivo_id = validar_id(arquivo_id)
     registro = authdb.generation_for(actor["user_id"], arquivo_id)
     if not registro:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     arquivo = Path(registro["audio_path"] if extensao == "wav" else registro["subtitle_path"])
+    if extensao == "json":
+        arquivo = Path(registro["audio_path"]).with_suffix(".execution.json")
     if not arquivo.is_file():
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     media_type = "audio/wav" if extensao == "wav" else "application/x-subrip"
     nome = "audio-pocket-tts.wav" if extensao == "wav" else "legenda-pocket-tts.srt"
+    if extensao == "json":
+        media_type, nome = "application/json", f"execucao-{arquivo_id}.json"
     return FileResponse(
         arquivo,
         media_type=media_type,
         filename=nome,
-        content_disposition_type="attachment" if download or extensao == "srt" else "inline",
+        content_disposition_type="attachment" if download or extensao in {"srt", "json"} else "inline",
     )
 
 

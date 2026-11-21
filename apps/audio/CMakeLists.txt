@@ -59,6 +59,10 @@ configure_project_target(sister_studio_gateway)
 add_executable(sister_voice_jobs src/voice_jobs.cpp)
 configure_project_target(sister_voice_jobs)
 
+add_executable(sister_voice_execution src/voice_execution.cpp)
+target_link_libraries(sister_voice_execution PRIVATE nlohmann_json::nlohmann_json)
+configure_project_target(sister_voice_execution)
+
 add_executable(sister_voice_quality src/voice_quality_cli.cpp)
 target_link_libraries(sister_voice_quality PRIVATE sister_audio_core)
 configure_project_target(sister_voice_quality)

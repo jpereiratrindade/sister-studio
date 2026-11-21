@@ -1,4 +1,4 @@
-"""Qwen inference telemetry and cancellation between generated audio tokens."""
+"""Qwen talker forward-call telemetry and cooperative cancellation."""
 import json
 import threading
 import time
@@ -45,7 +45,9 @@ class QwenProgress:
             return
         # Qwen ends on EOS; the total number of audio tokens is unknown.
         percent = int(100 * self.finished / self.items) if self.items > 1 and phase in ("synthesizing", "finalizing") else None
-        payload = {"phase": phase, "percent": percent, "completed_tokens": self.completed,
+        payload = {"phase": phase, "percent": percent, "completed_steps": self.completed,
+                   "counter_unit": "talker_forward_calls",
+                   "completed_tokens": self.completed,  # Legacy alias; not a token count.
                    "item": self.item, "total_items": self.items, "updated_at": time.time()}
         target = self.cancel.with_name("progress.json")
         temporary = target.with_suffix(".tmp")

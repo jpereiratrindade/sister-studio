@@ -227,3 +227,29 @@ por sessão em todas as mídias, recusa de mutações de outra origem, limites d
 trabalho e subprocessos canceláveis sem shell. O responsável pela decisão local
 é o operador que solicitou a montagem; nenhuma autorização para tratamento ou
 compartilhamento externo foi concedida.
+
+## Evidências locais da execução vocal
+
+A investigação solicitada pelo operador nesta sessão autoriza o registro local
+das condições efetivas das novas locuções Qwen. O relatório vinculado ao WAV
+contém segmentos do roteiro, transcrições de referência solicitada e efetiva,
+hashes SHA-256 e durações das referências, revisão do modelo, parâmetros e
+versões técnicas. Conteúdo, transcrições e hashes vinculados à voz são derivados
+restritos; hashes não tornam esses dados anônimos. A finalidade é diagnosticar
+substituições, omissões e pronúncia, sem reconhecimento de identidade.
+
+O contrato `contracts/voice_execution_v1.json` limita essa operação. Não há envio
+ao SisTer ou a provedores; o responsável pela decisão local é o operador que
+solicitou a investigação. O controlador deve definir a base legal aplicável a
+vozes de terceiros antes de utilizá-las. Não há nova autorização externa.
+
+O C++20 compõe o relatório em `var/pocket-tts/outputs/<owner>/`, no mesmo ciclo
+de retenção do áudio. A exclusão da locução elimina o relatório; o titular pode
+acessá-lo e exportá-lo explicitamente pelo mesmo controle de proprietário.
+Arquivos legados não recebem evidências inventadas. O relatório não inclui
+caminhos locais, áudio, embeddings, tokens de sessão nem credenciais. O estado
+operacional de 24 horas guarda somente a URL do relatório, sem copiar seu conteúdo.
+Logs não recebem o roteiro ou transcrições. Os arquivos têm permissão 0600;
+identificadores validados, recusa de sobrescrita e de temporários preexistentes
+reduzem exposição por caminhos e colisões. A fronteira LAN atual continua
+aplicável. Exportações locais ficam sob responsabilidade de seu destino.
