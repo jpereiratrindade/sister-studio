@@ -39,13 +39,6 @@ VOICE_EXECUTION_TOOL = WORKSPACE / "apps/audio/build/sister_voice_execution"
 VOICE_REFERENCE_TOOL = WORKSPACE / "apps/audio/build/sister_voice_reference"
 VOICE_FIDELITY_TOOL = WORKSPACE / "apps/audio/build/sister_voice_fidelity"
 _CANCEL_FILE = contextvars.ContextVar("voice_cancel_file", default="")
-CHATTERBOX_VENV = Path(
-    os.getenv("CHATTERBOX_VENV_DIR", WORKSPACE / "var/venvs/chatterbox-pt-br")
-).resolve()
-CHATTERBOX_ROOT = Path(
-    os.getenv("CHATTERBOX_PT_BR_ROOT", WORKSPACE / "var/models/chatterbox-pt-br-space")
-).resolve()
-CHATTERBOX_ADAPTER = BASE / "engines/chatterbox_pt_br.py"
 ROCM_RUNNER = WORKSPACE / "scripts/run_voice_rocm.sh"
 QWEN_ADAPTER = BASE / "engines/qwen3_tts.py"
 VOICES.mkdir(parents=True, exist_ok=True)
@@ -59,7 +52,50 @@ LANGUAGES = {
     "german": {"label": "Alemão", "voice": "juergen"},
     "italian": {"label": "Italiano", "voice": "giovanni"},
 }
-QWEN_ENGINES = {"qwen3-tts-1.7b-base", "qwen3-tts-0.6b-base"}
+def get_qwen_engines() -> set[str]:
+    engines = {"qwen3-tts-1.7b-base", "qwen3-tts-0.6b-base"}
+    config_file = WORKSPACE / "config/voice_models.json"
+    if config_file.is_file():
+        try:
+            cfg = json.loads(config_file.read_text(encoding="utf-8"))
+            for entry in cfg.get("models", []):
+                mid = entry.get("id")
+                if mid and entry.get("engine_family") == "qwen3-tts":
+                    engines.add(mid)
+        except Exception:
+            pass
+    env_models = os.environ.get("SISTER_VOICE_MODELS", "").strip()
+    if env_models:
+        try:
+            parsed = json.loads(env_models)
+            if isinstance(parsed, dict):
+                engines.update(parsed.keys())
+        except Exception:
+            for item in env_models.split(","):
+                if "=" in item:
+                    engines.add(item.split("=", 1)[0].strip())
+    return engines
+
+
+class DynamicQwenEngines(set):
+    def __init__(self):
+        super().__init__(get_qwen_engines())
+
+    def __contains__(self, item: object) -> bool:
+        if isinstance(item, str):
+            return item.startswith("qwen3-tts-") or super().__contains__(item)
+        return False
+
+    def __iter__(self):
+        self.clear()
+        self.update(get_qwen_engines())
+        return super().__iter__()
+
+    def __len__(self) -> int:
+        return len(get_qwen_engines())
+
+
+QWEN_ENGINES = DynamicQwenEngines()
 MAX_TEXT_LENGTH = 10_000
 MAX_VOICE_SIZE = 50 * 1024 * 1024
 MAX_VOICE_DURATION = 60.0
@@ -261,25 +297,6 @@ def vozes_com_rotulo(user_id: object) -> list[dict]:
     return items
 
 
-def executar_pocket_tts(argumentos: list[str]) -> None:
-    comando = [sys.executable, "-m", "pocket_tts", *argumentos]
-    try:
-        resultado = subprocess.run(comando, check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as exc:
-        detalhe = (exc.stderr or exc.stdout or "Falha no mecanismo de voz.").strip()
-        raise HTTPException(status_code=500, detail=detalhe[-1200:]) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail="Pocket TTS não está instalado.") from exc
-
-
-def chatterbox_disponivel() -> bool:
-    return (
-        (CHATTERBOX_VENV / "bin/python").is_file()
-        and (CHATTERBOX_ROOT / "chatterbox/src/chatterbox/tts.py").is_file()
-        and CHATTERBOX_ADAPTER.is_file()
-    )
-
-
 def extrair_json_saida(texto: str) -> dict:
     linhas = [linha.strip() for linha in texto.strip().splitlines() if linha.strip()]
     for linha in reversed(linhas):
@@ -392,59 +409,6 @@ def executar_qwen(
         return res
 
     raise HTTPException(status_code=503, detail="O worker Qwen3-TTS não está disponível. Inicie o motor de voz antes de gerar a locução.")
-
-
-def executar_chatterbox(
-    items: list[tuple[str, Path]],
-    reference: Path,
-    manifest: Path,
-    temperature: float,
-    exaggeration: float = 0.5,
-    cfg_weight: float = 0.5,
-) -> None:
-    res = executar_via_worker(
-        engine="chatterbox-v3-pt-br",
-        items=items,
-        reference=reference,
-        temperature=temperature,
-        exaggeration=exaggeration,
-        cfg_weight=cfg_weight,
-    )
-    if res is not None:
-        return
-
-    if not chatterbox_disponivel():
-        raise HTTPException(
-            status_code=503,
-            detail="Chatterbox PT-BR não está preparado neste computador.",
-        )
-    environment = os.environ.copy()
-    environment["CHATTERBOX_PT_BR_ROOT"] = str(CHATTERBOX_ROOT)
-    environment.setdefault("HF_HOME", str(WORKSPACE / "var/models/huggingface"))
-    manifest.write_text(json.dumps({
-        "reference": str(reference),
-        "items": [{"text": text, "output": str(output)} for text, output in items],
-    }, ensure_ascii=False), encoding="utf-8")
-    command = [
-        str(CHATTERBOX_VENV / "bin/python"),
-        str(CHATTERBOX_ADAPTER),
-        "--request-json", str(manifest),
-        "--temperature", str(temperature),
-        "--exaggeration", str(exaggeration),
-        "--cfg-weight", str(cfg_weight),
-    ]
-    try:
-        result = subprocess.run(
-            command, check=True, capture_output=True, text=True, env=environment
-        )
-        extrair_json_saida(result.stdout)
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout or "Falha no Chatterbox PT-BR.").strip()
-        raise HTTPException(status_code=500, detail=detail[-1200:]) from exc
-    except (FileNotFoundError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=503, detail="Chatterbox PT-BR indisponível.") from exc
-    finally:
-        manifest.unlink(missing_ok=True)
 
 
 def normalizar_amostra_voz(source: Path, destination: Path, allow_long: bool = False) -> dict:
@@ -693,41 +657,83 @@ def checar_atualizacao(force: bool = False):
     return fallback
 
 
+def obter_status_hardware() -> dict:
+    socket_path = WORKSPACE / "var/run/voice_worker.sock"
+    if socket_path.is_socket():
+        try:
+            import httpx
+            transport = httpx.HTTPTransport(uds=str(socket_path))
+            with httpx.Client(transport=transport, timeout=1.5) as client:
+                res = client.get("http://worker/hardware")
+                if res.status_code == 200:
+                    return res.json()
+        except Exception:
+            pass
+    try:
+        from engines.hardware import detect_hardware_profile
+        return detect_hardware_profile()
+    except Exception:
+        return {
+            "profile": "constrained",
+            "label": "Modo Adaptativo Leve (CPU Fallback)",
+            "gpu": {"available": False, "name": "none"},
+            "system_ram_mb": 8192,
+            "cpu_cores": 4,
+            "recommended_tts": "qwen3-tts-0.6b-base",
+        }
+
+
+@app.get("/api/system/hardware")
+def system_hardware(actor: dict = Depends(current_user)):
+    del actor
+    return obter_status_hardware()
+
+
 @app.get("/api/engines")
 def engines(actor: dict = Depends(current_user)):
     del actor
+    hw = obter_status_hardware()
+    profile = hw.get("profile", "constrained")
+    recommended = hw.get("recommended_tts", "qwen3-tts-1.7b-base")
+
+    items = []
+    qwen_ok = qwen_disponivel()
+    cfg_models = [
+        {"id": "qwen3-tts-0.6b-base", "label": "Qwen3-TTS 0.6B Base · PT-BR / Adaptativo", "profile": "balanced"},
+        {"id": "qwen3-tts-1.7b-base", "label": "Qwen3-TTS 1.7B Base · PT-BR", "profile": "high_performance"},
+    ]
+    config_file = WORKSPACE / "config/voice_models.json"
+    if config_file.is_file():
+        try:
+            cfg = json.loads(config_file.read_text(encoding="utf-8"))
+            for entry in cfg.get("models", []):
+                mid = entry.get("id")
+                if mid and not any(m["id"] == mid for m in cfg_models):
+                    cfg_models.append({
+                        "id": mid,
+                        "label": entry.get("label", mid),
+                        "profile": entry.get("recommended_profile", "high_performance"),
+                    })
+        except Exception:
+            pass
+
+    for qm in cfg_models:
+        items.append({
+            "id": qm["id"],
+            "label": qm["label"],
+            "available": qwen_ok,
+            "languages": ["portuguese"],
+            "custom_voice_required": True,
+            "hardware_tier": "gpu_recommended" if qm["profile"] == "high_performance" else "cpu_or_gpu",
+            "recommended": recommended == qm["id"],
+        })
+
+    default_choice = recommended if any(it["id"] == recommended and it["available"] for it in items) else ("qwen3-tts-1.7b-base" if qwen_ok else "qwen3-tts-0.6b-base")
+
     return {
-        "default": "pocket-tts",
-        "items": [
-            {
-                "id": "pocket-tts",
-                "label": "Pocket TTS 2",
-                "available": True,
-                "languages": list(LANGUAGES),
-                "custom_voice_required": False,
-            },
-            {
-                "id": "chatterbox-v3-pt-br",
-                "label": "Chatterbox V3 · PT-BR",
-                "available": chatterbox_disponivel(),
-                "languages": ["portuguese"],
-                "custom_voice_required": True,
-            },
-            {
-                "id": "qwen3-tts-0.6b-base",
-                "label": "Qwen3-TTS 0.6B Base · PT-BR / teste",
-                "available": qwen_disponivel(),
-                "languages": ["portuguese"],
-                "custom_voice_required": True,
-            },
-            {
-                "id": "qwen3-tts-1.7b-base",
-                "label": "Qwen3-TTS 1.7B Base · PT-BR",
-                "available": qwen_disponivel(),
-                "languages": ["portuguese"],
-                "custom_voice_required": True,
-            },
-        ],
+        "default": default_choice,
+        "items": items,
+        "hardware": hw,
     }
 
 
@@ -738,12 +744,8 @@ def listar_vozes(actor: dict = Depends(current_user)):
             "value": f"profile:{item['profile_id']}",
             "label": item["name"],
             "language": item["language"],
-            "engines": ["pocket-tts"] + (
-                ["chatterbox-v3-pt-br"]
-                if item.get("reference_path") and Path(item["reference_path"]).is_file()
-                else []
-            ) + (
-                ["qwen3-tts-1.7b-base", "qwen3-tts-0.6b-base"]
+            "engines": (
+                list(QWEN_ENGINES)
                 if item.get("reference_path") and Path(item["reference_path"]).is_file()
                 and str(item.get("reference_text") or "").strip() else []
             ),
@@ -837,7 +839,7 @@ def gerar_audio(
     voice: str = Form("rafael"),
     paragraph_pause_ms: int = Form(650),
     temperature: float = Form(0.7),
-    engine: str = Form("pocket-tts"),
+    engine: str = Form("qwen3-tts-1.7b-base"),
     exaggeration: float = Form(0.5),
     cfg_weight: float = Form(0.5),
     actor: dict = Depends(current_user),
@@ -870,10 +872,10 @@ def gerar_audio(
         raise HTTPException(status_code=400, detail="A intensidade do condicionamento (CFG) deve ficar entre 0,2 e 1,0.")
     if not 0.25 <= exaggeration <= 2.0:
         raise HTTPException(status_code=400, detail="A entonação de prosódia (exagero) deve ficar entre 0,25 e 2,0.")
-    if engine not in {"pocket-tts", "chatterbox-v3-pt-br", *QWEN_ENGINES}:
+    if engine not in QWEN_ENGINES:
         raise HTTPException(status_code=400, detail="Motor de voz inválido.")
-    if engine in {"chatterbox-v3-pt-br", *QWEN_ENGINES} and language != "portuguese":
-        raise HTTPException(status_code=400, detail="Motor experimental aceita somente português nesta versão.")
+    if language != "portuguese":
+        raise HTTPException(status_code=400, detail="O motor Qwen3-TTS aceita somente português nesta versão.")
 
     voice_reference = voice
     reference_path: Path | None = None
@@ -886,46 +888,19 @@ def gerar_audio(
         if perfil.get("reference_path"):
             reference_path = Path(perfil["reference_path"])
         reference_text = str(perfil.get("reference_text") or "").strip()
-
-        if engine == "pocket-tts":
-            caminho_registrado = Path(perfil["file_path"])
-            caminho_migrado = VOICES / caminho_registrado.name
-            caminho_voz = caminho_migrado if caminho_migrado.is_file() else caminho_registrado
-            if caminho_voz.is_file() and caminho_voz.suffix == ".safetensors":
-                voice = str(caminho_voz)
-            elif reference_path and reference_path.is_file():
-                safetensors_path = reference_path.with_name(f"{profile_id}.pocket-tts.safetensors")
-                if not safetensors_path.is_file():
-                    executar_pocket_tts([
-                        "export-voice", "--quiet", "--language", language,
-                        str(reference_path), str(safetensors_path)
-                    ])
-                voice = str(safetensors_path)
-            else:
-                raise HTTPException(status_code=410, detail="Arquivo do perfil de voz não está disponível.")
+        if reference_path and reference_path.is_file():
+            voice = str(reference_path)
         else:
-            if reference_path and reference_path.is_file():
-                voice = str(reference_path)
-            else:
-                raise HTTPException(status_code=410, detail="Referência de áudio não encontrada para clonagem.")
-    elif not re.fullmatch(r"[a-zA-Z0-9_-]+", voice):
-        raise HTTPException(status_code=400, detail="Voz inválida.")
-    if engine == "chatterbox-v3-pt-br" and (
-        reference_path is None or not reference_path.is_file()
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Chatterbox exige um perfil novo com referência WAV preservada.",
-        )
-    if engine in QWEN_ENGINES and reference_transcript is not None:
+            raise HTTPException(status_code=410, detail="Referência de áudio não encontrada para clonagem.")
+    else:
+        raise HTTPException(status_code=400, detail="O motor Qwen3-TTS exige um perfil com amostra de voz de referência.")
+
+    if reference_transcript is not None:
         reference_text = reference_transcript.strip()
-    if engine in QWEN_ENGINES and (
-        reference_path is None or not reference_path.is_file() or not reference_text
-    ):
+    if reference_path is None or not reference_path.is_file() or not reference_text:
         raise HTTPException(status_code=400, detail="Qwen exige perfil novo com transcrição exata da amostra.")
-    if engine in QWEN_ENGINES:
-        inspecionar_referencia(str(actor["user_id"]), reference_path, reference_text,
-                              confirmed=reference_confirmed, audio_sha256=reference_audio_sha256)
+    inspecionar_referencia(str(actor["user_id"]), reference_path, reference_text,
+                          confirmed=reference_confirmed, audio_sha256=reference_audio_sha256)
     arquivo_id = str(uuid.uuid4())
     user_output = OUTPUTS / str(actor["user_id"])
     user_output.mkdir(exist_ok=True)
@@ -943,35 +918,14 @@ def gerar_audio(
             output_file if len(segmentos) == 1 else user_output / f"{arquivo_id}.part-{indice}.wav"
             for indice in range(len(segmentos))
         ]
-        if engine == "chatterbox-v3-pt-br":
-            if any(len(trecho) > 300 for trecho, _ in segmentos):
-                raise HTTPException(
-                    status_code=400,
-                    detail="No Chatterbox, cada trecho entre pausas aceita até 300 caracteres.",
-                )
-            executar_chatterbox(
-                [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
-                reference_path,
-                user_output / f"{arquivo_id}.request.json",
-                temperature,
-                exaggeration=exaggeration,
-                cfg_weight=cfg_weight,
-            )
-        elif engine in QWEN_ENGINES:
-            inference_result = executar_qwen(
-                [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
-                reference_path, reference_text,
-                user_output / f"{arquivo_id}.request.json", engine=engine, temperature=temperature,
-                non_streaming_mode=non_streaming_mode, reference_confirmed=reference_confirmed,
-            )
+        inference_result = executar_qwen(
+            [(trecho, partes[indice]) for indice, (trecho, _) in enumerate(segmentos)],
+            reference_path, reference_text,
+            user_output / f"{arquivo_id}.request.json", engine=engine, temperature=temperature,
+            non_streaming_mode=non_streaming_mode, reference_confirmed=reference_confirmed,
+        )
         for indice, (trecho, pausa) in enumerate(segmentos):
             parte = partes[indice]
-            if engine not in {"chatterbox-v3-pt-br", *QWEN_ENGINES}:
-                executar_pocket_tts([
-                    "generate", "--text", trecho, "--language", language,
-                    "--voice", voice, "--temperature", str(temperature),
-                    "--output-path", str(parte), "--quiet",
-                ])
             if not parte.is_file():
                 raise HTTPException(status_code=500, detail="O mecanismo não produziu o arquivo de áudio.")
 
@@ -1089,7 +1043,7 @@ def cancel_voice_job(job_id: str, actor: dict = Depends(current_user)):
 def gerar_audio_monitorado(
     text: str = Form(...), language: str = Form("portuguese"), voice: str = Form("rafael"),
     paragraph_pause_ms: int = Form(650), temperature: float = Form(0.7),
-    engine: str = Form("pocket-tts"), exaggeration: float = Form(0.5), cfg_weight: float = Form(0.5),
+    engine: str = Form("qwen3-tts-1.7b-base"), exaggeration: float = Form(0.5), cfg_weight: float = Form(0.5),
     job_id: str = Form(""), actor: dict = Depends(current_user),
     non_streaming_mode: bool = Form(True), reference_transcript: str | None = Form(None),
     reference_confirmed: bool = Form(False), reference_audio_sha256: str = Form(""),
@@ -1431,7 +1385,7 @@ def comparar_geracao(
     return {
         "available": True, "reference_audio_url": f"/api/voices/{profile_id}/reference",
         "cloned_audio_url": f"/outputs/{generation_id}.wav", "voice_name": perfil["name"],
-        "engine": registro.get("engine", "pocket-tts"), "quality": report,
+        "engine": registro.get("engine", "qwen3-tts-1.7b-base"), "quality": report,
     }
 
 
@@ -1446,7 +1400,7 @@ def gerar_audio_legado(
         voice=voice,
         paragraph_pause_ms=0,
         temperature=0.7,
-        engine="pocket-tts",
+        engine="qwen3-tts-1.7b-base",
         actor=actor,
     )
     arquivo = Path(authdb.generation_for(actor["user_id"], resultado["id"])["audio_path"])

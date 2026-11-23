@@ -8,7 +8,7 @@ um workspace local compartilhado e são acessados diretamente em suas portas.
 
 - composição procedural determinística com exportação MIDI, WAV e OGG;
 - renderização instrumental opcional com FluidSynth e SoundFont;
-- síntese e clonagem local de voz em português com múltiplos motores (Pocket TTS, Chatterbox Multilingual V3 PT-BR e Qwen3-TTS com aceleração por GPU/CPU);
+- síntese e clonagem local de voz em português com o motor neural Qwen3-TTS (aceleração GPU AMD ROCm e fallback adaptativo para CPU);
 - estúdio de montagem sequencial de podcast com cortes, organização de blocos e harmonização de volume LUFS em duas passagens;
 - geração de legendas SRT sincronizadas;
 - editor de cenas com imagens, narração, trilha e legendas;
@@ -21,7 +21,7 @@ um workspace local compartilhado e são acessados diretamente em suas portas.
 O runtime principal é C++20:
 
 - `apps/audio`: shell web, composição e API;
-- `services/voice`: adaptador isolado Python/PyTorch para Pocket TTS;
+- `services/voice`: adaptador isolado Python/PyTorch para síntese e clonagem neural (Qwen3-TTS);
 - `services/video`: adaptador isolado Python/FFmpeg para renderização;
 - PostgreSQL: metadados de voz e auditoria técnica local.
 
@@ -32,7 +32,7 @@ reutiliza sessão do SisTer.
 ```text
 Navegador
    |-- Composição C++20 HTTP :18013
-   |-- Voz/Pocket TTS HTTPS :18043
+   |-- Estúdio de Voz HTTPS :18043 (Qwen3-TTS)
    `-- Vídeo/FFmpeg HTTP :18014
 
 Metadados de voz -> PostgreSQL local :55433
@@ -61,8 +61,12 @@ No Ubuntu / Debian:
 sudo apt update && sudo apt install -y build-essential cmake ninja-build python3-venv python3-dev ffmpeg podman libssl-dev nlohmann-json3-dev
 ```
 
-O Pocket TTS e seus modelos podem exigir recursos consideráveis de CPU, memória
-e armazenamento.
+### Adaptação ao Hardware e Performance
+
+O Sister-Studio classifica automaticamente o hardware e seleciona a melhor estratégia de execução:
+- **Estações de Alto Desempenho (ex: AMD Radeon RX 7900 XTX 24GB + 64GB RAM):** Aceleração ROCm nativa, bfloat16, *Warm Memory Cache* e Qwen3-TTS 1.7B.
+- **Hardware Mais Limitado / Laptops:** Fallback automático para CPU, controle de threads para evitar travamentos e Qwen3-TTS 0.6B Base adaptativo.
+Consulte o guia completo em [Adaptação ao Hardware](docs/HARDWARE_ADAPTATION.md).
 
 Os recursos experimentais de mídia são opt-in. Consulte
 [o experimento de mídia natural](docs/experiments/natural-media.md) antes de

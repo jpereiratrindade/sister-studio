@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
         }
         const auto evidence = json::parse(input);
         const auto engine = evidence.at("engine").get<std::string>();
-        if (engine != "qwen3-tts-1.7b-base" && engine != "qwen3-tts-0.6b-base") {
+        if (!engine.starts_with("qwen3-tts-")) {
             throw std::runtime_error("Unsupported evidence engine");
         }
         const auto& worker = evidence.at("worker");

@@ -74,23 +74,27 @@ async function downloadFile(url,filename){
 
 function refreshVoiceSelect(selected){
   const builtin=defaultVoices[language.value];
-  const selectedEngine=engine.value;const chatterbox=selectedEngine!=="pocket-tts";
+  const selectedEngine=engine.value;
   voice.innerHTML="";
-  const builtinOption=new Option(`${voiceNames[builtin]} · voz padrão`,builtin);
-  builtinOption.disabled=chatterbox;voice.add(builtinOption);
+  const builtinOption=new Option(`${voiceNames[builtin]} · voz padrão (requer perfil)`,builtin);
+  builtinOption.disabled=true;
+  voice.add(builtinOption);
   if(customVoices.length){
     const group=document.createElement("optgroup");group.label="Vozes personalizadas";
-    customVoices.forEach(item=>{const option=new Option(item.label,item.value);option.dataset.engines=(item.engines||["pocket-tts"]).join(",");option.disabled=chatterbox&&!item.engines?.includes(selectedEngine);group.append(option)});
+    customVoices.forEach(item=>{
+      const option=new Option(item.label,item.value);
+      option.dataset.engines=(item.engines||[]).join(",");
+      option.disabled=!item.engines?.includes(selectedEngine);
+      group.append(option);
+    });
     voice.append(group);
   }
   const selectedOption=[...voice.options].find(option=>option.value===selected&&!option.disabled);
   const firstEnabled=[...voice.options].find(option=>!option.disabled);
   if(selectedOption)voice.value=selectedOption.value;
   else if(firstEnabled)voice.value=firstEnabled.value;
-  else{const placeholder=new Option("Crie um novo perfil PT-BR abaixo","",true,true);placeholder.disabled=true;voice.add(placeholder,0)}
-  $("#voiceHint").textContent=chatterbox
-    ?firstEnabled?"Perfil pronto para gerar sua locução.":"Crie um perfil com sua amostra e a transcrição abaixo."
-    :`${voiceNames[builtin]} é a voz padrão para ${language.options[language.selectedIndex].text.toLowerCase()}.`;
+  else{const placeholder=new Option("Crie um perfil vocal com transcrição abaixo","",true,true);placeholder.disabled=true;voice.add(placeholder,0)}
+  $("#voiceHint").textContent=firstEnabled?"Perfil vocal selecionado e pronto para a locução.":"Crie um perfil no Laboratório de Voz com áudio e transcrição correspondente.";
   updateVoiceActions();
 }
 
@@ -127,17 +131,24 @@ async function refreshQwenReference(){
 }
 
 function updateEngineState(){
-  const chatterbox=engine.querySelector('option[value="chatterbox-v3-pt-br"]');
-  const qwen=engine.querySelector('option[value="qwen3-tts-1.7b-base"]');
-  if(chatterbox)chatterbox.disabled=chatterbox.dataset.available!=="true";
-  if(qwen)qwen.disabled=qwen.dataset.available!=="true";
-  if(engine.selectedOptions[0]?.disabled)engine.value="pocket-tts";
-  const experimental=engine.value==="chatterbox-v3-pt-br";
+  engine.querySelectorAll('option').forEach(opt=>{
+    if(opt.dataset.available)opt.disabled=opt.dataset.available!=="true";
+  });
+  if(engine.selectedOptions[0]?.disabled){
+    const firstActive=[...engine.options].find(o=>!o.disabled);
+    if(firstActive)engine.value=firstActive.value;
+  }
   const isQwen=engine.value.startsWith("qwen3-tts-");
-  $("#engineHint").textContent=isQwen?"Qwen3-TTS · português com referência transcrita; pode levar minutos em CPU.":experimental?"Experimental · pode alterar sotaque. Compare antes de usar em produção.":"Motor padrão local, otimizado para CPU.";
-  $("#temperatureValue").textContent=experimental?"Naturalidade":"Equilibrada";
-  const cbControls=$("#chatterboxControls");
-  if(cbControls)cbControls.hidden=!experimental;
+  const hw=window.systemHardware;
+  const isGpu=hw&&hw.gpu&&hw.gpu.available;
+  const gpuName=isGpu?hw.gpu.name:"";
+
+  if(isGpu){
+    $("#engineHint").textContent=`Qwen3-TTS · acelerado por GPU (${gpuName}). Alta fidelidade e síntese rápida.`;
+  }else{
+    $("#engineHint").textContent="Qwen3-TTS · modo CPU adaptativo local com transcrição de referência.";
+  }
+  $("#temperatureValue").textContent="Equilibrada";
   refreshQwenReference();
 }
 
@@ -146,12 +157,24 @@ async function loadSystem(){
     const [statusResponse,voicesResponse,meResponse,enginesResponse]=await Promise.all([fetch("/api/status"),fetch("/api/voices"),fetch("/api/me"),fetch("/api/engines")]);
     if(!statusResponse.ok||!voicesResponse.ok||!meResponse.ok||!enginesResponse.ok)throw new Error();
     const status=await statusResponse.json();const voicesData=await voicesResponse.json();const me=await meResponse.json();const enginesData=await enginesResponse.json();
-    engine.replaceChildren(...enginesData.items.map(item=>{const option=new Option(`${item.label}${item.available?"":" · indisponível"}`,item.id);option.dataset.available=String(item.available);option.disabled=!item.available;return option}));
+    window.systemHardware=enginesData.hardware||null;
+    engine.replaceChildren(...enginesData.items.map(item=>{
+      const tierBadge=item.recommended?" ★ recomendado":item.hardware_tier==="gpu_recommended"?" ⚡ GPU":"";
+      const option=new Option(`${item.label}${tierBadge}${item.available?"":" · indisponível"}`,item.id);
+      option.dataset.available=String(item.available);
+      option.disabled=!item.available;
+      return option;
+    }));
     const rememberedEngine=sessionStorage.getItem("sisterVoiceEngine");
-    if([...engine.options].some(option=>option.value===rememberedEngine&&!option.disabled))engine.value=rememberedEngine;
+    if([...engine.options].some(option=>option.value===rememberedEngine&&!option.disabled)){
+      engine.value=rememberedEngine;
+    }else if(enginesData.default&&[...engine.options].some(option=>option.value===enginesData.default&&!option.disabled)){
+      engine.value=enginesData.default;
+    }
     customVoices=voicesData.custom||[];refreshVoiceSelect(sessionStorage.getItem("sisterVoiceProfile"));updateEngineState();
     $("#voiceCount").textContent=status.voices;$("#engineStatus").classList.add("online");
-    $("#engineStatus span").textContent=`${status.engine} online`;
+    const hwLabel=window.systemHardware?.gpu?.available?` · ⚡ ${window.systemHardware.gpu.name}`:"";
+    $("#engineStatus span").textContent=`${status.engine} online${hwLabel}`;
     $("#currentUser").textContent="Rede local · sem login";
     fetch("/api/system/update").then(r=>r.ok?r.json():null).then(data=>{
       if(!data)return;
@@ -181,7 +204,7 @@ function showGeneration(data){
       $("#compareBtn").hidden=true;
     }
     const pauseInfo=data.directed_pauses?` · ${data.directed_pauses} ${data.directed_pauses===1?"pausa aplicada":"pausas aplicadas"}`:"";
-    const engineName=data.engine==="qwen3-tts-0.6b-base"?"Qwen3-TTS 0.6B":data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
+    const engineName=data.engine==="qwen3-tts-0.6b-base"?"Qwen3-TTS 0.6B":data.engine==="qwen3-tts-1.7b-base"?"Qwen3-TTS 1.7B":data.engine.startsWith("qwen3-tts-")?data.engine.replace("qwen3-tts-","Qwen3-TTS "):data.engine==="chatterbox-v3-pt-br"?"Chatterbox V3 PT-BR":"Pocket TTS 2";
     $("#resultMeta").textContent=`${engineName} · ${data.duration.toLocaleString("pt-BR")} segundos${pauseInfo} · SRT derivado do roteiro · fidelidade pendente de conferência`;
     $("#resultPanel").hidden=false;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});
     $("#audioPlayer").play().catch(error=>{

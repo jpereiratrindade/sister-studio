@@ -75,7 +75,7 @@
         <aside class="panel settings">
           <div class="panel-heading compact"><div><span class="step">02</span><div><h2>Configuração</h2><p>Defina idioma e identidade vocal.</p></div></div></div>
           <label for="engine">Motor de voz</label>
-          <div class="select-wrap"><select id="engine"><option value="pocket-tts">Pocket TTS 2 · rápido</option><option value="qwen3-tts-1.7b-base">Qwen3-TTS 1.7B Base · PT-BR</option></select></div>
+          <div class="select-wrap"><select id="engine"><option value="qwen3-tts-1.7b-base">Qwen3-TTS 1.7B Base · PT-BR</option><option value="qwen3-tts-0.6b-base">Qwen3-TTS 0.6B Base · PT-BR / Adaptativo</option></select></div>
           <p class="paragraph-tip" id="engineHint">Motor padrão local, otimizado para CPU.</p>
           <label for="language">Idioma da locução</label>
           <div class="select-wrap"><select id="language"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="french">Francês</option><option value="german">Alemão</option><option value="italian">Italiano</option></select></div>
@@ -104,15 +104,6 @@
             <div class="range-label"><label for="temperature">Expressividade</label><output id="temperatureValue" for="temperature">Equilibrada</output></div>
             <input id="temperature" type="range" min="0.3" max="1.2" step="0.1" value="0.7">
             <div class="range-scale"><span>Estável</span><span>Variada</span></div>
-            <div id="chatterboxControls" hidden>
-              <div class="range-label" style="margin-top: 12px;"><label for="cfgWeight">Intensidade do condicionamento (CFG)</label><output id="cfgWeightValue" for="cfgWeight">0.5</output></div>
-              <input id="cfgWeight" type="range" min="0.2" max="1.0" step="0.05" value="0.5">
-              <div class="range-scale"><span>Suave (0,2)</span><span>Intensa (1,0)</span></div>
-
-              <div class="range-label" style="margin-top: 12px;"><label for="exaggeration">Entonação de prosódia</label><output id="exaggerationValue" for="exaggeration">0.5</output></div>
-              <input id="exaggeration" type="range" min="0.25" max="2.0" step="0.05" value="0.5">
-              <div class="range-scale"><span>Sóbria (0,25)</span><span>Expressiva (2,0)</span></div>
-            </div>
             <p class="paragraph-tip">Separe os parágrafos com uma linha em branco para aplicar a pausa.</p>
           </div>
           <button class="primary-button" id="generate" type="button"><span class="button-icon"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5Z"/></svg></span><span><strong>Gerar áudio</strong><small>Processar locução localmente</small></span></button>

@@ -160,7 +160,7 @@ class VoiceSampleQualityTests(unittest.TestCase):
         self.assertIn("pelo menos 5 segundos", metrics["warnings"][0])
 
     @patch("app.authdb.voices_for")
-    def test_only_retained_reference_enables_chatterbox(self, voices_for):
+    def test_only_retained_reference_enables_qwen(self, voices_for):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "reference.wav"
             reference.touch()
@@ -170,12 +170,15 @@ class VoiceSampleQualityTests(unittest.TestCase):
                     "name": "Voz clonada 1",
                     "language": "portuguese",
                     "reference_path": str(reference),
+                    "reference_text": "Transcrição da voz",
                 }
             ]
 
             result = listar_vozes({"user_id": "user"})
 
-        self.assertIn("chatterbox-v3-pt-br", result["custom"][0]["engines"])
+        self.assertIn("qwen3-tts-1.7b-base", result["custom"][0]["engines"])
+        self.assertNotIn("chatterbox-v3-pt-br", result["custom"][0]["engines"])
+        self.assertNotIn("pocket-tts", result["custom"][0]["engines"])
 
 
 class VoiceDecouplingTests(unittest.TestCase):
@@ -215,55 +218,26 @@ class VoiceDecouplingTests(unittest.TestCase):
         args, _ = add_voice.call_args
         self.assertTrue(str(args[4]).endswith(".reference.wav"))
 
-    @patch("app.authdb.voice_for")
-    @patch("app.executar_pocket_tts")
-    @patch("app.sf.read")
-    @patch("app.sf.write")
-    @patch("app.sf.info")
-    @patch("app.authdb.add_generation")
-    def test_pocket_tts_compiles_safetensors_lazily(
-        self, add_gen, sf_info, sf_write, sf_read, executar_pocket, voice_for
-    ):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            ref_wav = Path(tmpdir) / "profile.reference.wav"
-            ref_wav.write_bytes(b"RIFF")
-            voice_for.return_value = {
-                "file_path": str(ref_wav),
-                "reference_path": str(ref_wav),
-                "reference_text": "",
-            }
-            sf_read.return_value = (np.zeros((24000, 1), dtype=np.float32), 24000)
-            info_mock = unittest.mock.MagicMock()
-            info_mock.duration = 1.0
-            sf_info.return_value = info_mock
-
-            def fake_pocket(args):
-                if args[0] == "export-voice":
-                    Path(args[-1]).write_bytes(b"safetensors")
-                elif args[0] == "generate":
-                    out_idx = args.index("--output-path") + 1
-                    Path(args[out_idx]).write_bytes(b"wav")
-
-            executar_pocket.side_effect = fake_pocket
-
-            result = gerar_audio(
-                text="Olá mundo.",
-                language="portuguese",
-                voice="profile:00000000-0000-4000-8000-000000000009",
-                engine="pocket-tts",
-                actor={"user_id": "00000000-0000-4000-8000-000000000001"},
-            )
-
-            self.assertIn("id", result)
-            call_args_list = [c[0][0] for c in executar_pocket.call_args_list]
-            self.assertTrue(any(cmd[0] == "export-voice" for cmd in call_args_list))
+    def test_legacy_engines_are_rejected(self):
+        for legacy_engine in ("pocket-tts", "chatterbox-v3-pt-br"):
+            with self.assertRaises(HTTPException) as ctx:
+                gerar_audio(
+                    text="Olá mundo.",
+                    language="portuguese",
+                    voice="profile:00000000-0000-4000-8000-000000000009",
+                    engine=legacy_engine,
+                    actor={"user_id": "00000000-0000-4000-8000-000000000001"},
+                )
+            self.assertEqual(ctx.exception.status_code, 400)
+            self.assertIn("inválido", ctx.exception.detail)
 
     def test_chatterbox_prosody_parameters_validation(self):
         with self.assertRaises(HTTPException) as ctx:
             gerar_audio(
                 text="Teste.",
                 language="portuguese",
-                voice="rafael",
+                voice="profile:00000000-0000-4000-8000-000000000009",
+                engine="qwen3-tts-1.7b-base",
                 cfg_weight=0.1,  # Invalid: min is 0.2
                 actor={"user_id": "00000000-0000-4000-8000-000000000001"},
             )
@@ -274,7 +248,8 @@ class VoiceDecouplingTests(unittest.TestCase):
             gerar_audio(
                 text="Teste.",
                 language="portuguese",
-                voice="rafael",
+                voice="profile:00000000-0000-4000-8000-000000000009",
+                engine="qwen3-tts-1.7b-base",
                 exaggeration=0.1,  # Invalid: min is 0.25
                 actor={"user_id": "00000000-0000-4000-8000-000000000001"},
             )

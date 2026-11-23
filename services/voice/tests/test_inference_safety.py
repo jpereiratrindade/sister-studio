@@ -253,21 +253,23 @@ class QwenProgressTests(unittest.TestCase):
 
 
 class EngineCatalogTests(unittest.TestCase):
-    @patch("app.chatterbox_disponivel", return_value=False)
     @patch("app.qwen_disponivel", return_value=True)
-    def test_catalog_keeps_qwen_and_removes_non_portuguese_engine(self, qwen, chatterbox):
+    def test_catalog_keeps_qwen_and_removes_non_portuguese_engine(self, qwen):
         catalog = app.engines({})
         by_id = {item["id"]: item for item in catalog["items"]}
         self.assertIn("qwen3-tts-1.7b-base", by_id)
         self.assertIn("qwen3-tts-0.6b-base", by_id)
+        self.assertNotIn("pocket-tts", by_id)
+        self.assertNotIn("chatterbox-v3-pt-br", by_id)
         self.assertNotIn("f5-tts-base", by_id)
         self.assertIn("portuguese", by_id["qwen3-tts-1.7b-base"]["languages"])
 
     def test_removed_engine_is_rejected_before_inference(self):
-        with self.assertRaises(HTTPException) as caught:
-            app.gerar_audio(text="Teste", engine="f5-tts-base", language="portuguese", actor={"user_id": "local"})
-        self.assertEqual(caught.exception.status_code, 400)
-        self.assertIn("inválido", caught.exception.detail)
+        for engine_id in ("f5-tts-base", "pocket-tts", "chatterbox-v3-pt-br"):
+            with self.assertRaises(HTTPException) as caught:
+                app.gerar_audio(text="Teste", engine=engine_id, language="portuguese", actor={"user_id": "local"})
+            self.assertEqual(caught.exception.status_code, 400)
+            self.assertIn("inválido", caught.exception.detail)
 
 class QwenRuntimeCancellationTests(unittest.TestCase):
     def test_worker_cancels_between_real_module_calls_and_can_run_again(self):
@@ -315,9 +317,8 @@ class QwenRuntimeCancellationTests(unittest.TestCase):
 class QwenVariantRoutingTests(unittest.TestCase):
     @patch("app.authdb.voice_for")
     @patch("app.authdb.add_generation")
-    @patch("app.executar_pocket_tts", side_effect=AssertionError("Qwen must not invoke Pocket"))
     @patch("app.executar_qwen")
-    def test_small_variant_finishes_without_entering_pocket_path(self, infer, pocket, add, voice):
+    def test_small_variant_finishes_without_entering_pocket_path(self, infer, add, voice):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             reference = root / "reference.wav"
@@ -335,7 +336,6 @@ class QwenVariantRoutingTests(unittest.TestCase):
             self.assertEqual(result["duration"],1)
             self.assertEqual(infer.call_args.kwargs["engine"],"qwen3-tts-0.6b-base")
             add.assert_called_once()
-            pocket.assert_not_called()
 
 
 class ModelDownloadBridgeTests(unittest.TestCase):

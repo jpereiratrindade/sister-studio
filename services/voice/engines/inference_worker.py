@@ -27,11 +27,13 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 try:
+    from .hardware import detect_hardware_profile, apply_runtime_tuning, get_gpu_info
     from .inference_progress import QwenProgress
-    from .model_download import resolve_qwen_snapshot
+    from .model_download import resolve_qwen_snapshot, local_qwen_snapshot
 except ImportError:
+    from hardware import detect_hardware_profile, apply_runtime_tuning, get_gpu_info
     from inference_progress import QwenProgress
-    from model_download import resolve_qwen_snapshot
+    from model_download import resolve_qwen_snapshot, local_qwen_snapshot
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 _ADAPTER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -52,7 +54,7 @@ class SynthesisItem(BaseModel):
 
 
 class SynthesisRequest(BaseModel):
-    engine: str = Field(..., description="Engine ID: qwen3-tts-1.7b-base or chatterbox-v3-pt-br")
+    engine: str = Field(..., description="Engine ID: qwen3-tts-*")
     reference: str = Field(..., description="Absolute path to canonical reference WAV")
     reference_text: str = Field("", description="Exact reference transcript (mandatory for Qwen)")
     temperature: float = Field(0.7, ge=0.05, le=5.0)
@@ -133,34 +135,87 @@ def quality_features(req: QualityRequest):
         _SYNTHESIS_LOCK.release()
 
 
-QWEN_MODELS = {
-    "qwen3-tts-1.7b-base": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-    "qwen3-tts-0.6b-base": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
-}
+def load_qwen_models_registry() -> dict[str, str]:
+    models = {
+        "qwen3-tts-1.7b-base": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+        "qwen3-tts-0.6b-base": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    }
+    config_file = ROOT_DIR / "config/voice_models.json"
+    if config_file.is_file():
+        try:
+            import json
+            cfg = json.loads(config_file.read_text(encoding="utf-8"))
+            for entry in cfg.get("models", []):
+                mid = entry.get("id")
+                repo = entry.get("repo")
+                if mid and repo and entry.get("engine_family") == "qwen3-tts":
+                    models[mid] = repo
+        except Exception:
+            pass
+
+    env_models = os.environ.get("SISTER_VOICE_MODELS", "").strip()
+    if env_models:
+        try:
+            import json
+            parsed = json.loads(env_models)
+            if isinstance(parsed, dict):
+                models.update(parsed)
+        except Exception:
+            for item in env_models.split(","):
+                if "=" in item:
+                    k, v = item.split("=", 1)
+                    models[k.strip()] = v.strip()
+
+    return models
+
+
+QWEN_MODELS = load_qwen_models_registry()
+_HARDWARE_PROFILE = detect_hardware_profile()
+apply_runtime_tuning(_HARDWARE_PROFILE)
 
 
 def get_qwen_model(engine="qwen3-tts-1.7b-base", progress=None):
+    global QWEN_MODELS
+    if engine not in QWEN_MODELS:
+        QWEN_MODELS = load_qwen_models_registry()
+    if engine not in QWEN_MODELS:
+        raise HTTPException(status_code=400, detail=f"Modelo Qwen3-TTS não suportado: {engine}")
+
     if engine not in _MODELS:
-        # Keep only one synthesis variant resident on machines with limited RAM.
         import gc
-        for other in QWEN_MODELS:
-            if other != engine:
-                _MODELS.pop(other, None)
-        _MODELS.pop("speaker-wavlm", None)
-        _MODELS.pop("whisper", None)
-        gc.collect()
+        import torch
+
+        has_cuda = torch.cuda.is_available()
+        allow_residency = _HARDWARE_PROFILE.get("allow_model_residency", False)
+        free_vram_mb = 0.0
+        if has_cuda:
+            props = torch.cuda.get_device_properties(0)
+            reserved = torch.cuda.memory_reserved(0)
+            free_vram_mb = (props.total_memory - reserved) / (1024 * 1024)
+
+        if not allow_residency or free_vram_mb < 3500:
+            for other in list(_MODELS.keys()):
+                if other != engine:
+                    _MODELS.pop(other, None)
+            gc.collect()
+            if has_cuda:
+                torch.cuda.empty_cache()
+
         started = time.monotonic()
         with contextlib.redirect_stdout(sys.stderr):
-            import torch
             from qwen_tts import Qwen3TTSModel
 
             snapshot = resolve_qwen_snapshot(QWEN_MODELS[engine], progress)
             if progress:
                 progress.update("loading")
 
-            has_cuda = torch.cuda.is_available()
             device = "cuda:0" if has_cuda else "cpu"
-            dtype = torch.bfloat16 if has_cuda else torch.float32
+            if has_cuda:
+                target_dtype = _HARDWARE_PROFILE.get("default_dtype", "bfloat16")
+                dtype = torch.bfloat16 if target_dtype == "bfloat16" else torch.float16
+            else:
+                dtype = torch.float32
+
             model = Qwen3TTSModel.from_pretrained(
                 snapshot,
                 local_files_only=True,
@@ -178,42 +233,23 @@ def get_qwen_model(engine="qwen3-tts-1.7b-base", progress=None):
     return _MODELS[engine]
 
 
-def get_chatterbox_model():
-    if "chatterbox-v3-pt-br" not in _MODELS:
-        started = time.monotonic()
-        with contextlib.redirect_stdout(sys.stderr):
-            import torch
-
-            model_root = Path(
-                os.environ.get(
-                    "CHATTERBOX_PT_BR_ROOT",
-                    ROOT_DIR / "var/models/chatterbox-pt-br-space",
-                )
-            ).resolve()
-            if not (model_root / "chatterbox/src/chatterbox/tts.py").is_file():
-                raise HTTPException(status_code=503, detail="Chatterbox PT-BR não preparado no disco.")
-            if str(model_root) not in sys.path:
-                sys.path.insert(0, str(model_root))
-
-            from chatterbox.src.chatterbox.tts import ChatterboxTTS
-
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-            model = ChatterboxTTS.from_pretrained(device)
-            _MODELS["chatterbox-v3-pt-br"] = model
-            _MODEL_LOAD_TIMES["chatterbox-v3-pt-br"] = time.monotonic() - started
-    return _MODELS["chatterbox-v3-pt-br"]
-
-
 def get_whisper_pipeline():
-    model_name = os.environ.get("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
+    default_whisper = _HARDWARE_PROFILE.get("recommended_asr", "openai/whisper-large-v3-turbo")
+    model_name = os.environ.get("WHISPER_MODEL", default_whisper)
     if "whisper" not in _MODELS:
         import gc
-        for engine in QWEN_MODELS:
-            _MODELS.pop(engine, None)
-        gc.collect()
+        import torch
+
+        allow_residency = _HARDWARE_PROFILE.get("allow_model_residency", False)
+        if not allow_residency:
+            for engine in list(_MODELS.keys()):
+                _MODELS.pop(engine, None)
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
         started = time.monotonic()
         with contextlib.redirect_stdout(sys.stderr):
-            import torch
             from transformers import pipeline
 
             device = "cuda:0" if torch.cuda.is_available() else "cpu"
@@ -231,27 +267,41 @@ def get_whisper_pipeline():
 
 @app.get("/health")
 def health():
-    gpu_ok = False
-    device_name = "cpu"
-    vram_used_mb = 0.0
-    try:
-        import torch
-
-        gpu_ok = torch.cuda.is_available()
-        if gpu_ok:
-            device_name = torch.cuda.get_device_name(0)
-            vram_used_mb = round(torch.cuda.memory_allocated(0) / (1024 * 1024), 1)
-    except Exception:
-        pass
-
+    gpu_data = get_gpu_info()
     return {
         "status": "ok",
         "service": "voice-inference-worker",
         "loaded_models": list(_MODELS.keys()),
-        "gpu_available": gpu_ok,
-        "device": device_name,
-        "vram_allocated_mb": vram_used_mb,
+        "gpu_available": gpu_data["available"],
+        "device": gpu_data["name"] if gpu_data["available"] else "cpu",
+        "vram_allocated_mb": gpu_data["vram_allocated_mb"],
+        "hardware_profile": _HARDWARE_PROFILE,
     }
+
+
+@app.get("/hardware")
+def hardware_status():
+    gpu_data = get_gpu_info()
+    profile = dict(_HARDWARE_PROFILE)
+    profile["gpu"] = gpu_data
+    return profile
+
+
+@app.get("/models")
+def list_supported_models():
+    models_registry = load_qwen_models_registry()
+    items = []
+    for model_id, repo in models_registry.items():
+        cached = local_qwen_snapshot(repo) is not None
+        items.append({
+            "id": model_id,
+            "repo": repo,
+            "engine_family": "qwen3-tts",
+            "downloaded": cached,
+            "loaded": model_id in _MODELS,
+            "load_time_seconds": _MODEL_LOAD_TIMES.get(model_id),
+        })
+    return {"models": items, "hardware_profile": _HARDWARE_PROFILE}
 
 
 @app.post("/synthesize")
@@ -342,25 +392,6 @@ def _synthesize(req: SynthesisRequest):
         finally:
             for hook in hooks:
                 hook.remove()
-
-    elif req.engine == "chatterbox-v3-pt-br":
-        model = get_chatterbox_model()
-        for item in req.items:
-            if not item.text or len(item.text) > 300:
-                raise HTTPException(status_code=400, detail="Cada trecho no Chatterbox aceita até 300 caracteres.")
-            with contextlib.redirect_stdout(sys.stderr):
-                wav = model.generate(
-                    item.text,
-                    audio_prompt_path=str(ref_path.resolve()),
-                    exaggeration=req.exaggeration,
-                    temperature=req.temperature,
-                    cfg_weight=req.cfg_weight,
-                    language_id="pt",
-                )
-            out_path = Path(item.output)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            sf.write(out_path, wav.squeeze(0).cpu().numpy(), model.sr, subtype="PCM_16")
-            durations.append(sf.info(out_path).duration)
     else:
         raise HTTPException(status_code=400, detail=f"Motor {req.engine} não suportado pelo worker.")
 

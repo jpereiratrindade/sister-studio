@@ -45,38 +45,25 @@ O certificado também fica disponível em `certs/ca.crt` na máquina servidora.
 - áudio e legenda: `../../var/pocket-tts/outputs/<user_id>/`;
 - ambiente Python: `../../var/venvs/voice/`;
 
-## Chatterbox V3 PT-BR experimental
+## Motor Neural Qwen3-TTS e Aceleração por GPU
 
-O candidato PT-BR usa ambiente e pesos isolados do Pocket TTS:
+O Sister-Studio utiliza exclusivamente o motor neural **Qwen3-TTS** para síntese e clonagem de voz em português:
 
-```bash
-../../scripts/bootstrap_chatterbox.sh
-../../scripts/benchmark_voice_engines.sh /caminho/referencia.wav "Texto de teste."
-```
+- **GPU AMD ROCm (Radeon RX 7900 XTX):** Aceleração de alta performance via container Podman com ROCm 7.2.1 (`Containerfile.rocm`). A inferência é gerenciada pelo daemon persistente `sister_voice_worker` via socket UNIX (`var/run/voice_worker.sock`), eliminando o tempo de recarregamento de modelos.
+- **Modo Adaptativo CPU:** Em máquinas sem GPU dedicada ou ambientes limitados, o worker chaveia automaticamente para CPU utilizando a variante `Qwen3-TTS 0.6B Base` com limitação de threads para evitar congelamento do sistema.
+- **Modelos Suportados:**
+  - `qwen3-tts-1.7b-base`: Máxima fidelidade e clonagem rica.
+  - `qwen3-tts-0.6b-base`: Rápido e de baixo consumo de memória.
+  - Modelos novos declarados em `config/voice_models.json`.
 
-Código, ambientes, pesos, referências e resultados ficam sob `var/`. O adapter
-fixa a revisão oficial do Space e sempre grava áudio com watermark PerTh. Ele
-ainda não substitui o Pocket TTS nem aparece como motor padrão do produto.
+Detalhes completos de configuração e hardware estão disponíveis em [`docs/HARDWARE_ADAPTATION.md`](../../docs/HARDWARE_ADAPTATION.md).
 
-## GPU AMD ROCm e Qwen3-TTS
+## Persistência e isolamento
 
-A Radeon RX 7900 XTX pode usar o runtime isolado ROCm 7.2.1:
-
-```bash
-../../scripts/bootstrap_voice_rocm.sh
-../../scripts/run_voice_rocm.sh python engines/qwen3_tts.py --describe
-```
-
-A imagem local inclui Chatterbox e `Qwen/Qwen3-TTS-12Hz-1.7B-Base`. Pesos e
-cache permanecem sob `var/models/`. Qwen exige áudio e transcrição exata da
-referência. O runtime GPU é experimental e não é iniciado automaticamente.
-
-Nos testes locais iniciais, Chatterbox ROCm não superou o caminho CPU por causa
-do decoder S3Gen/MIOpen. Qwen funcionou em BF16/SDPA, mas apresentou alta
-latência sem FlashAttention compatível. Nenhum deles deve virar padrão antes de
-um worker persistente e novo benchmark.
-- modelos de inferência: `../../var/models/huggingface/`;
-- proprietário técnico e metadados: PostgreSQL.
+- referências WAV privadas e saídas geradas: `../../var/pocket-tts/voices/` e `../../var/pocket-tts/outputs/` (nomes de volume legados preservados conforme contrato de governança);
+- ambiente Python: `../../var/venvs/voice/`;
+- modelos baixados: `../../var/models/huggingface/hub/`;
+- proprietário técnico e metadados: PostgreSQL local.
 
 `GET /api/files` lista os perfis carregados e as locuções do workspace local.
 `DELETE /api/files/uploaded/{id}` e
