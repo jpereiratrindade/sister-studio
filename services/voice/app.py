@@ -611,7 +611,7 @@ def status(actor: dict = Depends(current_user)):
     worker_sock = WORKSPACE / "var/run/voice_worker.sock"
     return {
         "status": "online",
-        "engine": "Pocket TTS 2",
+        "engine": "Qwen3-TTS",
         "worker_online": worker_sock.is_socket(),
         "voices": counts["voices"],
         "outputs": counts["outputs"],
