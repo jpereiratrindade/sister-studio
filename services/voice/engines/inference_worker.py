@@ -29,10 +29,12 @@ from pydantic import BaseModel, Field
 try:
     from .hardware import detect_hardware_profile, apply_runtime_tuning, get_gpu_info
     from .inference_progress import QwenProgress
+    from .transcription_progress import TranscriptionProgress
     from .model_download import resolve_qwen_snapshot, local_qwen_snapshot
 except ImportError:
     from hardware import detect_hardware_profile, apply_runtime_tuning, get_gpu_info
     from inference_progress import QwenProgress
+    from transcription_progress import TranscriptionProgress
     from model_download import resolve_qwen_snapshot, local_qwen_snapshot
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -67,6 +69,7 @@ class SynthesisRequest(BaseModel):
 
 
 class TranscribeRequest(BaseModel):
+    cancel_file: str = ""
     audio_path: str = Field(..., description="Absolute path to WAV audio file")
     language: str = Field("portuguese", description="Spoken language ID")
     word_timestamps: bool = False
@@ -84,6 +87,7 @@ class SpeakerWindow(BaseModel):
 
 
 class SpeakerFeaturesRequest(BaseModel):
+    cancel_file: str = ""
     audio_path: str
     references: list[str] = Field(max_length=12)
     windows: list[SpeakerWindow] = Field(max_length=4000)
@@ -100,6 +104,7 @@ def speaker_features(req: SpeakerFeaturesRequest):
         from scipy.signal import resample_poly
         from math import gcd
         from transformers import Wav2Vec2FeatureExtractor, WavLMForXVector
+        progress = TranscriptionProgress(req.cancel_file, ROOT_DIR / "var/run/transcription_jobs")
         model_id = "microsoft/wavlm-base-plus-sv"
         if "speaker-wavlm" not in _MODELS:
             _MODELS["speaker-wavlm"] = (
@@ -109,6 +114,7 @@ def speaker_features(req: SpeakerFeaturesRequest):
         extractor, encoder = _MODELS["speaker-wavlm"]
 
         def extract(path, start, end):
+            progress.check()
             if start is None or end is None or not 1.5 <= end - start <= 20:
                 return {"available": False}
             try:
@@ -133,16 +139,22 @@ def speaker_features(req: SpeakerFeaturesRequest):
 
         references = []
         for path in req.references:
+            progress.check()
             try:
                 references.append(extract(path, 0, min(20, sf.info(path).duration)))
             except Exception:
                 references.append({"available": False})
+        windows = []
+        total = len(req.windows)
+        progress.update("speakers", 0, total)
+        for index, window in enumerate(req.windows):
+            progress.check()
+            windows.append(extract(req.audio_path, window.start_seconds, window.end_seconds)
+                           if window.start_seconds is not None and window.end_seconds is not None
+                           and window.end_seconds - window.start_seconds <= 4 else {"available": False})
+            progress.update("speakers", index + 1, total)
         return {"model": model_id, "revision": getattr(encoder.config, "_commit_hash", None),
-                "references": references,
-                "windows": [extract(req.audio_path, window.start_seconds, window.end_seconds)
-                            if window.start_seconds is not None and window.end_seconds is not None
-                            and window.end_seconds - window.start_seconds <= 4 else {"available": False}
-                            for window in req.windows]}
+                "references": references, "windows": windows}
     finally:
         _SYNTHESIS_LOCK.release()
 
@@ -497,6 +509,7 @@ def _transcribe(req: TranscribeRequest):
         raise HTTPException(status_code=400, detail="Arquivo de áudio não encontrado.")
 
     started = time.monotonic()
+    progress = TranscriptionProgress(req.cancel_file, ROOT_DIR / "var/run/transcription_jobs")
     asr = get_whisper_pipeline()
     import torch
 
@@ -517,14 +530,35 @@ def _transcribe(req: TranscribeRequest):
     if rate != target_rate:
         factor = gcd(rate, target_rate)
         audio = resample_poly(audio, target_rate // factor, rate // factor)
-    with contextlib.redirect_stdout(sys.stderr):
-        res = asr(
-            {"raw": audio, "sampling_rate": target_rate},
-            generate_kwargs=gen_kwargs,
-            return_timestamps="word" if req.word_timestamps else True,
-            chunk_length_s=30,
-            batch_size=batch_size,
-        )
+    progress.update("transcribing")
+    original_forward = asr._forward if req.cancel_file else None
+    completed = 0
+    def monitored_forward(*args, **kwargs):
+        nonlocal completed
+        progress.check()
+        result = original_forward(*args, **kwargs)
+        completed += 1
+        progress.update("transcribing", completed)
+        return result
+    hook = None
+    try:
+        if req.cancel_file:
+            asr._forward = monitored_forward
+            hook = asr.model.get_decoder().register_forward_pre_hook(progress.check)
+        with contextlib.redirect_stdout(sys.stderr):
+            res = asr(
+                {"raw": audio, "sampling_rate": target_rate},
+                generate_kwargs=gen_kwargs,
+                return_timestamps="word" if req.word_timestamps else True,
+                chunk_length_s=30,
+                batch_size=batch_size,
+            )
+    finally:
+        if original_forward is not None:
+            asr._forward = original_forward
+        if hook is not None:
+            hook.remove()
+    progress.update("finalizing")
     elapsed = round(time.monotonic() - started, 3)
     duration = round(sf.info(str(audio_path)).duration, 3)
 

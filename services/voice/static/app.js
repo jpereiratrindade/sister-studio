@@ -564,46 +564,25 @@ document.addEventListener("transcript-imported",event=>{
 $("#transcribeFileInput")?.addEventListener("change", (e) => {
   const file = e.target.files[0];
   $("#transcribeFileLabel").textContent = file ? file.name : "Selecionar áudio";
-  $("#startTranscribeBtn").disabled = !file;
+  $("#startTranscribeBtn").disabled = !!transcriptionJobId || !file;
   if (file) {
     currentTranscribeFileName = file.name.replace(/\.[^/.]+$/, "");
   }
 });
 
-$("#startTranscribeBtn")?.addEventListener("click", async () => {
-  const file = $("#transcribeFileInput")?.files[0];
-  if (!file) return;
-
-  const lang = $("#transcribeLangSelect")?.value || "portuguese";
-  const form = new FormData();
-  form.append("audio_file", file);
-  form.append("language", lang);
-  const speakerRequest = window.SpeakerTranscript?.selection();
-  if (speakerRequest?.error) { notify(speakerRequest.error, "error"); return; }
-  if (speakerRequest) form.append("profile_ids", JSON.stringify(speakerRequest.ids));
-  if (speakerRequest) form.append("speaker_names", JSON.stringify(speakerRequest.names || {}));
-  if (speakerRequest) form.append("diarize", String(speakerRequest.diarize || false));
-
-  setLoading(true, "Transcrevendo áudio", "O Whisper local está processando sua gravação...");
-  const metaBox = $("#transcribeStatusMeta");
-  const resultArea = $("#transcribeResultArea");
-  if (metaBox) metaBox.hidden = true;
-  if (resultArea) resultArea.hidden = true;
-  currentTranscribedSrt = "";
-  window.SpeakerTranscript?.clear();
-
-  try {
-    const res = await fetch(speakerRequest ? "/api/transcribe-speakers" : "/api/transcribe", { method: "POST", body: form });
-    if (!res.ok) throw new Error(await errorMessage(res));
-    const data = await res.json();
-
+let transcriptionJobId = null;
+let transcriptionPoll = null;
+let transcriptionFile = null;
+let transcriptionSelection = null;
+let transcriptionMissing = 0;
+function displayTranscription(data, file, speakerRequest) {
     const fullTextArea = $("#transcribedFullText");
     if (fullTextArea) {
       fullTextArea.value = data.text || "";
     }
     currentTranscribedSrt = data.srt || "";
-    $("#transcriptTextEditor").open = !speakerRequest;
-    if (speakerRequest) window.SpeakerTranscript.render(data, file, speakerRequest.profiles,
+    $("#transcriptTextEditor").open = !data.speaker_analysis;
+    if (data.speaker_analysis) window.SpeakerTranscript.render(data, file, speakerRequest?.profiles || data.speaker_analysis.compared_profiles || [],
       srt => { currentTranscribedSrt = srt; });
 
     if (metaBox) {
@@ -615,13 +594,114 @@ $("#startTranscribeBtn")?.addEventListener("click", async () => {
     }
 
     if (resultArea) resultArea.hidden = false;
-    notify("Transcrição concluída com sucesso.");
-  } catch (err) {
-    notify(`Falha ao transcrever áudio: ${err.message}`, "error");
-  } finally {
-    setLoading(false);
+}
+async function monitorTranscription(id) {
+  if (id !== transcriptionJobId) return;
+  const panel = $("#transcriptionProgressPanel");
+  panel.hidden = false;
+  $("#startTranscribeBtn").disabled = true;
+  try {
+    const response = await fetch(`/api/transcription-jobs/${id}`, {cache:"no-store"});
+    if (!response.ok) throw new Error(await errorMessage(response));
+    const job = await response.json();
+    if (!job) {
+      if (++transcriptionMissing > 30) throw new Error("Execução não localizada. Verifique a conexão.");
+    } else if (!["running", "cancelling"].includes(job.status)) {
+      transcriptionJobId = null;
+      sessionStorage.removeItem("sisterTranscriptionJob");
+      $("#startTranscribeBtn").disabled = !$("#transcribeFileInput").files[0];
+      $("#cancelTranscription").disabled = true;
+      if (job.status === "completed" && job.result) {
+        displayTranscription(job.result, transcriptionFile, transcriptionSelection);
+        $("#transcriptionProgressLabel").textContent = "Transcrição concluída.";
+        $("#transcriptionProgress").value = 100;
+      } else {
+        $("#transcriptionProgressLabel").textContent = job.status === "cancelled" ? "Transcrição cancelada." : "Não foi possível concluir a transcrição.";
+        $("#transcriptionProgress").removeAttribute("value");
+      }
+      return;
+    } else {
+      transcriptionMissing = 0;
+      const p = job.progress;
+      const cancelling = job.status === "cancelling";
+      $("#cancelTranscription").disabled = cancelling;
+      const label = cancelling ? "Cancelamento solicitado. Aguardando o motor interromper…" :
+        p?.phase === "speakers" ? `Analisando vozes: ${p.completed}/${p.total} trechos (${p.percent}%)` :
+        p?.phase === "transcribing" ? `Reconhecendo texto · ${p.completed || 0} blocos processados` :
+        p?.phase === "finalizing" ? "Finalizando a transcrição…" : "Preparando áudio e modelo…";
+      $("#transcriptionProgressLabel").textContent = label;
+      if (p?.percent != null && !cancelling) $("#transcriptionProgress").value = p.percent;
+      else $("#transcriptionProgress").removeAttribute("value");
+      const elapsed = Math.max(0, Math.floor(Date.now()/1000-job.started_at));
+      $("#transcriptionElapsed").textContent = `Tempo decorrido: ${Math.floor(elapsed/60)} min ${elapsed%60} s. O acompanhamento pode ser recuperado ao atualizar a página.`;
+    }
+  } catch (error) {
+    $("#transcriptionProgressLabel").textContent = `Aguardando conexão: ${error.message}`;
+  }
+  transcriptionPoll = setTimeout(() => monitorTranscription(id), 1500);
+}
+$("#cancelTranscription")?.addEventListener("click", async () => {
+  if (!transcriptionJobId) return;
+  $("#cancelTranscription").disabled = true;
+  try {
+    const response = await fetch(`/api/transcription-jobs/${transcriptionJobId}/cancel`, {method:"POST"});
+    if (!response.ok) throw new Error(await errorMessage(response));
+    clearTimeout(transcriptionPoll);
+    monitorTranscription(transcriptionJobId);
+  } catch (error) { notify(error.message, "error"); $("#cancelTranscription").disabled = false; }
+});
+async function restoreTranscription() {
+  try {
+    const remembered = sessionStorage.getItem("sisterTranscriptionJob");
+    const response = await fetch("/api/transcription-jobs/active", {cache:"no-store"});
+    if (!response.ok) return;
+    const job = await response.json();
+    const id = job && (["running", "cancelling"].includes(job.status) || job.id === remembered) ? job.id : null;
+    if (id) { transcriptionJobId = id; monitorTranscription(id); }
+  } catch {}
+}
+$("#startTranscribeBtn")?.addEventListener("click", async () => {
+  if (transcriptionJobId) return;
+  const file = $("#transcribeFileInput")?.files[0];
+  if (!file) return;
+  const speakerRequest = window.SpeakerTranscript?.selection();
+  if (speakerRequest?.error) { notify(speakerRequest.error, "error"); return; }
+  const form = new FormData();
+  form.append("audio_file", file);
+  form.append("language", $("#transcribeLangSelect")?.value || "portuguese");
+  if (speakerRequest) {
+    form.append("profile_ids", JSON.stringify(speakerRequest.ids));
+    form.append("speaker_names", JSON.stringify(speakerRequest.names || {}));
+    form.append("diarize", String(speakerRequest.diarize || false));
+  }
+  const id = crypto.randomUUID();
+  form.append("job_id", id);
+  transcriptionJobId = id;
+  transcriptionFile = file;
+  transcriptionSelection = speakerRequest;
+  sessionStorage.setItem("sisterTranscriptionJob", id);
+  $("#transcribeStatusMeta").hidden = true;
+  $("#transcribeResultArea").hidden = true;
+  currentTranscribedSrt = "";
+  window.SpeakerTranscript?.clear();
+  monitorTranscription(id);
+  try {
+    const response = await fetch(speakerRequest ? "/api/transcribe-speakers" : "/api/transcribe", {method:"POST", body:form});
+    if (!response.ok) throw new Error(await errorMessage(response));
+    // Polling is the single source of completion, including after reconnecting.
+  } catch (error) {
+    notify(`Transcrição: ${error.message}. Consulte o acompanhamento.`, "error");
+    const response = await fetch(`/api/transcription-jobs/${id}`).catch(()=>null);
+    if (response?.ok && !(await response.json())) {
+      clearTimeout(transcriptionPoll); transcriptionJobId = null;
+      sessionStorage.removeItem("sisterTranscriptionJob");
+      $("#transcriptionProgressLabel").textContent = error.message;
+      $("#cancelTranscription").disabled = true;
+      $("#startTranscribeBtn").disabled = false;
+    }
   }
 });
+restoreTranscription();
 
 $("#copyTranscriptBtn")?.addEventListener("click", async () => {
   const text = $("#transcribedFullText")?.value || "";

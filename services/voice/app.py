@@ -1,5 +1,6 @@
 import json
 import contextvars
+import functools
 import fcntl
 import logging
 import os
@@ -39,6 +40,8 @@ VOICE_EXECUTION_TOOL = WORKSPACE / "apps/audio/build/sister_voice_execution"
 VOICE_REFERENCE_TOOL = WORKSPACE / "apps/audio/build/sister_voice_reference"
 VOICE_FIDELITY_TOOL = WORKSPACE / "apps/audio/build/sister_voice_fidelity"
 VOICE_SPEAKERS_TOOL = WORKSPACE / "apps/audio/build/sister_voice_speakers"
+TRANSCRIPTION_JOBS = WORKSPACE / "var/run/transcription_jobs"
+_TRANSCRIBE_CANCEL = contextvars.ContextVar("transcription_cancel", default="")
 _CANCEL_FILE = contextvars.ContextVar("voice_cancel_file", default="")
 ROCM_RUNNER = WORKSPACE / "scripts/run_voice_rocm.sh"
 QWEN_ADAPTER = BASE / "engines/qwen3_tts.py"
@@ -378,6 +381,7 @@ def transcrever_via_worker(audio_path: Path, language: str = "portuguese") -> di
         with httpx.Client(transport=transport, timeout=httpx.Timeout(10, read=None)) as client:
             response = client.post("http://worker/transcribe", json={
                 "audio_path": str(audio_path.resolve()), "language": language,
+                "cancel_file": _TRANSCRIBE_CANCEL.get(),
             })
             if response.status_code == 200:
                 return response.json()
@@ -1209,11 +1213,73 @@ def gerar_srt(chunks: list[dict]) -> str:
     return "\n".join(linhas)
 
 
+def transcription_job(action, owner, job_id="", result=None):
+    args = [str(VOICE_JOBS_TOOL), str(TRANSCRIPTION_JOBS), str(validar_id(str(owner))), action]
+    if job_id:
+        args.append(str(validar_id(job_id)))
+    if action == "start":
+        args.append(str(os.getpid()))
+    try:
+        response = subprocess.run(args, input=json.dumps(result) if result is not None else None,
+                                  capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(503, "Controle de transcrição indisponível.") from exc
+    if response.returncode == 73:
+        raise HTTPException(409, "Já existe uma transcrição em execução. Acompanhe ou cancele a atual.")
+    if response.returncode:
+        raise HTTPException(503, "Controle de transcrição indisponível.")
+    return json.loads(response.stdout)
+
+
+@app.get("/api/transcription-jobs/active")
+def active_transcription_job(actor: dict = Depends(current_user)):
+    return transcription_job("active", actor["user_id"])
+
+
+@app.get("/api/transcription-jobs/{job_id}")
+def get_transcription_job(job_id: str, actor: dict = Depends(current_user)):
+    return transcription_job("status", actor["user_id"], job_id)
+
+
+@app.post("/api/transcription-jobs/{job_id}/cancel")
+def cancel_transcription_job(job_id: str, actor: dict = Depends(current_user)):
+    return transcription_job("cancel", actor["user_id"], job_id)
+
+
+def tracked_transcription(function):
+    @functools.wraps(function)
+    def execute(*args, **kwargs):
+        requested = kwargs.get("job_id", "")
+        if not isinstance(requested, str) or not requested:
+            return function(*args, **kwargs)  # Compatibility with existing clients.
+        owner = str(kwargs["actor"]["user_id"])
+        job_id = str(validar_id(requested))
+        transcription_job("start", owner, job_id)
+        token = _TRANSCRIBE_CANCEL.set(str(TRANSCRIPTION_JOBS / owner / job_id / "cancel"))
+        try:
+            result = function(*args, **kwargs)
+            state = transcription_job("status", owner, job_id)
+            if state["status"] == "cancelling":
+                raise HTTPException(409, "Transcrição cancelada.")
+            transcription_job("complete", owner, job_id, result)
+            return result
+        except Exception as exc:
+            state = transcription_job("fail", owner, job_id)
+            if state and state.get("status") == "cancelled":
+                raise HTTPException(409, "Transcrição cancelada pelo usuário.") from exc
+            raise
+        finally:
+            _TRANSCRIBE_CANCEL.reset(token)
+    return execute
+
+
 @app.post("/api/transcribe")
+@tracked_transcription
 def transcrever_audio(
     audio_file: UploadFile = File(...),
     language: str = Form("portuguese"),
     actor: dict = Depends(current_user),
+    job_id: str = Form(""),
 ):
     extensao = Path(audio_file.filename or "audio.wav").suffix.lower()
     if extensao not in SUPPORTED_TRANSCRIPTION_EXTENSIONS:
@@ -1251,11 +1317,13 @@ def transcrever_audio(
 
 
 @app.post("/api/transcribe-speakers")
+@tracked_transcription
 def transcrever_com_vozes(
     audio_file: UploadFile = File(...),
     language: str = Form("portuguese"),
     profile_ids: str = Form(...),
     actor: dict = Depends(current_user),
+    job_id: str = Form(""),
     speaker_names: str = Form("{}"),
     diarize: bool = Form(False),
 ):
@@ -1311,7 +1379,7 @@ def transcrever_com_vozes(
             result = subprocess.run(
                 [str(VOICE_SPEAKERS_TOOL), str(VOICES), str(actor["user_id"]),
                  str(WORKSPACE / "var/run/voice_worker.sock"), str(BASE / "var/voices")],
-                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles, "diarize": diarize}),
+                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles, "diarize": diarize, "cancel_file": _TRANSCRIBE_CANCEL.get()}),
                 capture_output=True, text=True,
             )
         except OSError as exc:

@@ -141,9 +141,9 @@ int main(int argc, char** argv) {
             if (!running(read(directory / "state"))) {
                 throw std::runtime_error("Execution is not running");
             }
-            if (action == "complete") {
+            if (action == "complete" && !fs::exists(directory / "cancel")) {
                 const std::string result{std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()};
-                if (result.empty() || result.size() > 1048576) {
+                if (result.empty() || result.size() > (root.filename() == "transcription_jobs" ? 16 * 1048576 : 1048576)) {
                     throw std::runtime_error("Invalid result");
                 }
                 write(directory / "result.json", result);

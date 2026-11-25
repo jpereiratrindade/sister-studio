@@ -1,0 +1,20 @@
+{
+  "schema": "sister.transcription-jobs/1.0",
+  "purpose": "Acompanhamento, recuperação e cancelamento local solicitado pelo operador",
+  "runtime": "C++20 lifecycle; Python inference telemetry only",
+  "routes": {
+    "POST /api/transcribe": "optional multipart job_id UUID enables tracking",
+    "POST /api/transcribe-speakers": "optional multipart job_id UUID enables tracking",
+    "GET /api/transcription-jobs/active": "owner-scoped last job or null",
+    "GET /api/transcription-jobs/{id}": "owner-scoped status or null",
+    "POST /api/transcription-jobs/{id}/cancel": "cooperative cancellation; no process-wide kill"
+  },
+  "states": ["running", "cancelling", "cancelled", "completed", "failed"],
+  "progress": {"phase": "loading|transcribing|speakers|finalizing", "completed": "processed windows", "total": "known speaker window total or null", "percent": "percentage of current stage only, null when unknown"},
+  "storage": "var/run/transcription_jobs/{owner}/{uuid}; private directory",
+  "retention": "terminal state and completed report removed on owner query after 24 hours",
+  "result_limit_bytes": 16777216,
+  "privacy": "restricted transcript and existing speaker report; no audio or embeddings; no external sharing",
+  "cancellation": "checked between decoder steps and speaker windows; loading may delay; cancellation wins completion race; no partial result",
+  "limitations": ["Requests started without job_id cannot be recovered or controlled retroactively", "Inference total time is unknown", "Backend restart may interrupt requests"]
+}

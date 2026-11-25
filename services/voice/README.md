@@ -288,3 +288,12 @@ atualiza falas pendentes ou previamente nomeadas pelo mesmo grupo, preservando
 correções individuais. JSON guarda separadamente grupos, comparação automática
 e revisão humana; SRT/TXT usam os nomes conferidos. Grupos não identificam pessoas
 por si só, e sua numeração só vale para aquela gravação.
+
+A transcrição agora mostra etapa, tempo decorrido e botão **Cancelar transcrição**.
+Durante o Whisper, a barra é indeterminada e informa os blocos já processados;
+na análise vocal, mostra o percentual dos trechos dessa etapa. Atualizar a página
+recupera o trabalho e o relatório concluído, mantidos localmente por 24 horas.
+O áudio precisa ser anexado novamente para escuta após recarregar. Cancelar
+interrompe cooperativamente o decoder e as janelas vocais; carregar pesos pode
+atrasar a resposta. Execuções iniciadas pela interface antiga não recebem
+acompanhamento retroativo. Contrato: `contracts/transcription_jobs_v1.json`.

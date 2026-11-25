@@ -112,3 +112,7 @@
 #transcribedFullText{width:100%;font-size:1rem;line-height:1.8;margin-top:10px;min-height:220px}
 @media(max-width:760px){.transcript-review-tools{grid-template-columns:1fr 1fr}.transcript-stats{grid-template-columns:1fr 1fr}.transcript-overview{padding:18px}.transcript-review-row{grid-template-columns:auto 1fr}.transcript-review-row select{grid-column:1/-1}.transcript-score-details{grid-column:1/-1}.transcript-review-player{top:68px}}
 @media(max-width:450px){.transcript-review-tools,.voice-profile-fields{grid-template-columns:1fr}.transcript-review-actions{display:grid}.transcript-pagination{gap:8px}.file-row{flex-wrap:wrap}.file-row>div:last-child{max-width:100%}}
+
+#transcriptionProgressPanel { padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, white); }
+#transcriptionProgressPanel[hidden] { display: none; }
+#transcriptionProgress { width: 100%; height: 18px; accent-color: #087d91; }

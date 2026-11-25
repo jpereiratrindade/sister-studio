@@ -99,9 +99,11 @@ int main(int argc, char** argv) {
         }
         Work work(owner);
         auto asr = infer(work, argv[3], "transcribe", {{"audio_path", audio.string()},
-            {"language", request.value("language", "portuguese")}, {"word_timestamps", true}});
+            {"language", request.value("language", "portuguese")}, {"word_timestamps", true}, {"cancel_file", request.value("cancel_file", std::string{})}});
         const auto windows = sister_audio::speaker_windows(asr);
-        json feature_request = {{"audio_path", audio.string()}, {"references", references}, {"windows", json::array()}};
+        const auto cancel = request.value("cancel_file", std::string{});
+        if (!cancel.empty() && fs::exists(cancel)) { throw std::runtime_error("Cancelled"); }
+        json feature_request = {{"audio_path", audio.string()}, {"references", references}, {"cancel_file", cancel}, {"windows", json::array()}};
         for (const auto& window : windows) {
             feature_request["windows"].push_back({{"start_seconds", window["start_seconds"]}, {"end_seconds", window["end_seconds"]}});
         }

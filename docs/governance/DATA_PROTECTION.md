@@ -387,3 +387,19 @@ explícita. Editar uma revisão invalida a aprovação anterior. A identidade co
 a do workspace técnico local, sem atribuir identidade pessoal ao revisor.
 Métricas ASR e artefatos de execução não são alterados pela aprovação. O titular
 pode consultar, exportar e excluir os mesmos relatórios pelos controles existentes.
+
+## Acompanhamento e cancelamento de transcrição local
+
+Por solicitação do operador nesta sessão, o controle C++20 registra trabalhos de
+transcrição por proprietário e UUID em `var/run/transcription_jobs/`, em diretórios
+privados. Guarda estado, horário, PID técnico, etapa e contadores sem conteúdo nos
+logs. O relatório concluído (texto, tempos e evidência vocal já autorizada) fica
+nesse diretório por até 24 horas, com eliminação na próxima consulta após esse
+prazo, para recuperação após reconexão. Não guarda áudio nem embeddings. Uploads
+continuam temporários. Cancelamento cooperativo verifica cada passo de decodificação
+e cada janela vocal; downloads/carregamento podem atrasar a interrupção. Cancelar
+não publica resultado parcial e prevalece sobre conclusão concorrente. As rotas
+são segregadas por proprietário, sem compartilhamento externo ou novas portas.
+O operador pode cancelar e exportar; exclusão antecipada pode ser feita removendo
+o diretório local do trabalho. Aplicam-se a classificação restrita e as
+responsabilidades sobre vozes de terceiros já definidas neste documento.

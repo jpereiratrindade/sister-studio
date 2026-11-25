@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
-  <link rel="stylesheet" href="/static/style.css?v=voice-profiles-review-3">
+  <link rel="stylesheet" href="/static/style.css?v=transcription-progress-1">
 </head>
 <body>
   <div class="app-shell">
@@ -302,6 +302,7 @@
               </button>
             </div>
 
+            <section id="transcriptionProgressPanel" hidden aria-label="Andamento da transcrição"><p id="transcriptionProgressLabel" role="status"></p><progress id="transcriptionProgress" max="100" aria-label="Progresso da etapa"></progress><p id="transcriptionElapsed"></p><button id="cancelTranscription" class="outline-button" type="button">Cancelar transcrição</button></section>
             <div id="transcribeStatusMeta" style="font-size: 0.72rem; color: var(--muted);" hidden></div>
             <div class="transcript-import">
               <label class="outline-button" for="importTranscriptFile">Abrir transcrição existente (SRT ou JSON)</label>
@@ -388,7 +389,7 @@
     <div><button id="cancelVoiceMetadata" type="button" class="outline-button">Cancelar</button><button id="saveVoiceMetadata" type="submit" class="primary-button">Salvar alterações</button></div>
   </form></dialog>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=voice-profiles-review-3" defer></script>
+  <script src="/static/app.js?v=transcription-progress-1" defer></script>
   <script src="/static/speakers.js?v=3" defer></script>
   <script src="/static/fidelity.js?v=approval-1" defer></script>
 </body>
