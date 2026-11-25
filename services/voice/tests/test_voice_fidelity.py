@@ -208,6 +208,7 @@ class FidelityTests(unittest.TestCase):
             audio = Path(temporary) / 'audio.wav'
             sf.write(audio, np.zeros(2400), 24000)
             pipeline = MagicMock(return_value={'text': 'controle', 'chunks': []})
+            pipeline.feature_extractor.sampling_rate = 16000
             pipeline.model = SimpleNamespace(config=SimpleNamespace(_commit_hash='test-revision'))
             with patch.object(worker, 'get_whisper_pipeline', return_value=pipeline):
                 result = worker.transcribe(worker.TranscribeRequest(audio_path=str(audio), word_timestamps=True))
@@ -215,3 +216,7 @@ class FidelityTests(unittest.TestCase):
             self.assertEqual(set(pipeline.call_args.kwargs['generate_kwargs']), {'task', 'language'})
             self.assertEqual(result['timestamp_granularity'], 'word')
             self.assertEqual(result['revision'], 'test-revision')
+            waveform = pipeline.call_args.args[0]
+            self.assertEqual(waveform['sampling_rate'], 16000)
+            self.assertEqual(waveform['raw'].shape, (1600,))
+            self.assertEqual(waveform['raw'].dtype, np.float32)

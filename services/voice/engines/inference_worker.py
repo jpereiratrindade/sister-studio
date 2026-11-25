@@ -505,9 +505,19 @@ def _transcribe(req: TranscribeRequest):
         gen_kwargs["language"] = req.language
 
     batch_size = 8 if torch.cuda.is_available() else 4
+    # Decode locally with libsndfile: the isolated inference image need not ship
+    # FFmpeg. Passing a filename delegates decoding to transformers' FFmpeg CLI.
+    from math import gcd
+    from scipy.signal import resample_poly
+    audio, rate = sf.read(str(audio_path), dtype="float32", always_2d=True)
+    audio = audio.mean(axis=1)
+    target_rate = asr.feature_extractor.sampling_rate
+    if rate != target_rate:
+        factor = gcd(rate, target_rate)
+        audio = resample_poly(audio, target_rate // factor, rate // factor)
     with contextlib.redirect_stdout(sys.stderr):
         res = asr(
-            str(audio_path),
+            {"raw": audio, "sampling_rate": target_rate},
             generate_kwargs=gen_kwargs,
             return_timestamps="word" if req.word_timestamps else True,
             chunk_length_s=30,
