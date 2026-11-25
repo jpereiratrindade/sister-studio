@@ -24,7 +24,7 @@ export HF_HOME="${HF_HOME:-$MODEL_DIR/huggingface}"
 cd "$PROJECT_DIR"
 
 cmake -S "$PROJECT_DIR/../../apps/audio" -B "$PROJECT_DIR/../../apps/audio/build" -G Ninja
-cmake --build "$PROJECT_DIR/../../apps/audio/build" --target sister_voice_jobs sister_voice_quality sister_voice_execution sister_voice_fidelity sister_voice_reference
+cmake --build "$PROJECT_DIR/../../apps/audio/build" --target sister_voice_jobs sister_voice_quality sister_voice_execution sister_voice_fidelity sister_voice_reference sister_voice_speakers
 
 port_is_available() {
   "$PYTHON_BIN" - "$1" <<'PY'
@@ -62,11 +62,18 @@ else
   exit 1
 fi
 
+# O banco permanece ativo ao parar o Studio. No systemd, mantenha também
+# os auxiliares de rede do Podman fora do cgroup do serviço do produto.
+DB_LAUNCH=("$CONTAINER_RUNTIME")
+if [[ "$CONTAINER_RUNTIME" == "podman" && -n "${INVOCATION_ID:-}" ]]; then
+  DB_LAUNCH=(systemd-run --user --scope --quiet "$CONTAINER_RUNTIME")
+fi
+
 if "$CONTAINER_RUNTIME" inspect "$DB_CONTAINER" >/dev/null 2>&1; then
-  "$CONTAINER_RUNTIME" start "$DB_CONTAINER" >/dev/null 2>&1 || true
+  "${DB_LAUNCH[@]}" start "$DB_CONTAINER" >/dev/null
 else
   echo "Criando PostgreSQL persistente..."
-  "$CONTAINER_RUNTIME" run -d --name "$DB_CONTAINER" \
+  "${DB_LAUNCH[@]}" run -d --name "$DB_CONTAINER" \
     -e POSTGRES_DB="$DB_NAME" -e POSTGRES_USER="$DB_USER" -e POSTGRES_PASSWORD="$DB_PASSWORD" \
     -p "${DB_HOST}:${DB_PORT}:5432" -v "${DB_VOLUME}:/var/lib/postgresql/data" \
     docker.io/library/postgres:17-alpine >/dev/null

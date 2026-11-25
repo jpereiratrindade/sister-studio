@@ -1,5 +1,44 @@
 # Governança de dados pessoais e LGPD
 
+## Sugestão local de falantes na transcrição
+
+O operador solicitou nesta sessão a comparação de falantes com vozes cadastradas,
+associada ao texto e ao tempo, incluindo entrada MP4. Essa finalidade acrescenta
+identificação vocal tentativa à avaliação anterior de qualidade. Os perfis devem
+ser selecionados explicitamente em cada solicitação; não há busca em catálogo
+global nem autorização para compartilhamento externo. O responsável pela decisão
+local é o operador solicitante. O controlador deve estabelecer a base legal
+aplicável, especialmente para dados biométricos e vozes de terceiros, antes do uso.
+
+Texto, tempos, nomes, UUIDs dos perfis, similaridades e correções humanas são
+conteúdo e derivados vocais restritos, potencialmente dados biométricos sensíveis
+pela finalidade de identificação. O contrato `contracts/voice_speakers_v1.json`
+delimita campos, limites e inferência experimental. A sugestão não confirma
+identidade; os limiares não são calibrados para PT-BR. Intervalos com várias vozes
+podem ser atribuídos incorretamente; não se promete separação de fala simultânea.
+Referência indisponível causa abstenção. A identidade pode ser conferida ou
+corrigida no navegador sem sobrescrever a sugestão original.
+
+A autorização por proprietário e a seleção explícita precedem a leitura das
+referências. O C++20 coordena ASR e comparação; somente a inferência neural fica
+no worker local via socket Unix. O ASR não recebe nomes nem texto de referência.
+MP4 usa apenas a primeira faixa de áudio; imagem não é analisada. Uploads e WAVs
+normalizados são temporários e eliminados ao concluir ou falhar. Embeddings ficam
+em memória e em pipes privados, sem persistência ou exportação. O diretório
+temporário C++ é 0700 e contém somente pedido técnico com caminhos e intervalos;
+é removido ao encerrar. Interrupção abrupta pode deixar uploads e pedidos técnicos
+privados sob `var/`, sujeitos à eliminação pelo operador; não há relatórios ou
+embeddings gravados por esse fluxo. Não há novo registro no banco.
+
+Resultados e revisões ficam na memória da página até nova transcrição,
+recarregamento ou saída. O titular pode consultar, ouvir, corrigir e exportar
+JSON/SRT/TXT explicitamente; cópias exportadas seguem a responsabilidade do
+destino. A exclusão dos perfis segue o mecanismo existente. Limites de arquivo,
+duração e quantidade de referências restringem o trabalho; caminhos são
+confinados ao proprietário, e logs não recebem texto, vetores ou nomes.
+Nenhum conteúdo é enviado ao SisTer ou a provedores; somente pesos públicos
+podem ser baixados. A fronteira de segurança da LAN permanece aplicável.
+
 Este documento estabelece requisitos de engenharia para o tratamento de dados
 pessoais no Sister-Studio e em integrações com o SisTer. Ele não substitui
 avaliação jurídica da implantação concreta.

@@ -103,6 +103,8 @@ O Sister-Studio conta com o CLI unificado `./sister` na raiz do projeto:
 
 O comando `./scripts/run_all.sh` continua disponível para inicializações completas com validação rigorosa de testes unitários prévia.
 
+A inicialização automática usa `--fast`, mantendo os testes de disponibilidade dos módulos, e tenta novamente após falhas. Execute `./sister autostart enable` para atualizar uma unidade já instalada. O PostgreSQL e seus auxiliares de rede permanecem independentes do serviço do Studio.
+
 Acesse diretamente na sua rede local:
 
 - composição: `http://<ip-da-maquina>:18013`;

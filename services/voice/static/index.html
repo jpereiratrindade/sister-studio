@@ -268,7 +268,7 @@
           <div>
             <span class="tag">WHISPER LOCAL</span>
             <h3>Arquivo de áudio para transcrição</h3>
-            <p>Selecione um arquivo de áudio (qualquer duração). Formatos suportados: WAV, MP3, WEBM, OGG, FLAC, M4A.</p>
+            <p>Selecione um áudio ou vídeo MP4. Formatos: WAV, MP3, WEBM, OGG, FLAC, M4A e MP4. Em vídeos, transcrevemos a primeira faixa de áudio. A comparação de falantes aceita até 50 MB e uma hora.</p>
           </div>
           <div style="grid-column: 1 / -1; display: grid; gap: 14px;">
             <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
@@ -276,7 +276,7 @@
                 <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; margin-right: 6px;"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>
                 <span id="transcribeFileLabel">Selecionar áudio</span>
               </label>
-              <input id="transcribeFileInput" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,audio/*" hidden>
+              <input id="transcribeFileInput" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,.mp4,audio/*,video/mp4" hidden>
               
               <div style="display: flex; align-items: center; gap: 8px;">
                 <label for="transcribeLangSelect" style="font-size: 0.75rem; font-weight: 700; color: var(--ink);">Idioma:</label>
@@ -298,6 +298,14 @@
 
             <div id="transcribeStatusMeta" style="font-size: 0.72rem; color: var(--muted);" hidden></div>
 
+            <label><input id="identifyTranscriptSpeakers" type="checkbox"> Comparar falantes com vozes cadastradas (experimental)</label>
+            <div id="transcriptSpeakerOptions" hidden>
+              <label for="transcriptSpeakerProfiles">Selecione as referências que deseja comparar nesta gravação (até 12):</label>
+              <select id="transcriptSpeakerProfiles" multiple size="4" aria-describedby="transcriptSpeakerHelp"></select>
+              <p id="transcriptSpeakerHelp">Comparação local dos perfis selecionados. As sugestões exigem conferência: os limiares não foram calibrados para PT-BR. Intervalos podem conter mais de uma pessoa; falas simultâneas não são separadas.</p>
+              <p>Áudio, transcrição e características vocais temporárias são eliminados ao concluir. O resultado fica nesta página até você exportá-lo ou sair.</p>
+            </div>
+
             <div id="transcribeResultArea" hidden style="display: grid; gap: 10px;">
               <div class="transcript-header">
                 <strong>Texto transcrito:</strong>
@@ -309,6 +317,13 @@
                 </div>
               </div>
               <textarea id="transcribedFullText" class="reference-transcript" rows="8" placeholder="O texto transcrito aparecerá aqui..."></textarea>
+              <div id="transcriptSpeakersResult" hidden>
+                <p id="transcriptSpeakersStatus" role="status"></p>
+                <audio id="transcriptSpeakerPlayer" controls preload="metadata"></audio>
+                <button id="downloadTranscriptJsonBtn" class="chip-button" type="button">Baixar JSON com tempos e falantes</button>
+                <p>Os trechos abaixo preservam o texto reconhecido. Edições no campo acima não alteram os trechos ou as legendas.</p>
+                <div id="transcriptSpeakerSegments"></div>
+              </div>
             </div>
           </div>
         </article>
@@ -323,7 +338,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=qwen-reviewed-reference-1" defer></script>
+  <script src="/static/app.js?v=transcript-speakers-1" defer></script>
+  <script src="/static/speakers.js?v=1" defer></script>
   <script src="/static/fidelity.js?v=approval-1" defer></script>
 </body>
 </html>

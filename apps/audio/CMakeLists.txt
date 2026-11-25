@@ -83,6 +83,16 @@ add_executable(sister_voice_quality src/voice_quality_cli.cpp)
 target_link_libraries(sister_voice_quality PRIVATE sister_audio_core)
 configure_project_target(sister_voice_quality)
 
+add_library(sister_voice_speakers_core src/voice_speakers.cpp)
+target_link_libraries(sister_voice_speakers_core PUBLIC sister_audio_core nlohmann_json::nlohmann_json)
+configure_project_target(sister_voice_speakers_core)
+add_executable(sister_voice_speakers src/voice_speakers_cli.cpp)
+target_link_libraries(sister_voice_speakers PRIVATE sister_voice_speakers_core)
+configure_project_target(sister_voice_speakers)
+add_executable(sister_voice_speakers_tests tests/VoiceSpeakersTests.cpp)
+target_link_libraries(sister_voice_speakers_tests PRIVATE sister_voice_speakers_core)
+configure_project_target(sister_voice_speakers_tests)
+
 add_executable(sister_audio_tests
     tests/SmokeTests.cpp
 )
@@ -114,6 +124,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_test(NAME sister_voice_speakers_tests COMMAND sister_voice_speakers_tests)
     add_test(NAME sister_voice_fidelity_tests COMMAND sister_voice_fidelity_tests)
     add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)

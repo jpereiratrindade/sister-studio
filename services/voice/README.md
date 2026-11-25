@@ -225,3 +225,30 @@ Detalhes e limitações estão em `contracts/voice_fidelity_v1.json`.
 
 Este adaptador integra o Sister-Studio e é distribuído sob `GPL-3.0-only`.
 Consulte [a licença do monorepo](../../LICENSE).
+
+## Transcrição com referências vocais (experimental)
+
+Em **Transcrição de áudio**, arquivos MP4 também são aceitos: o FFmpeg extrai a
+primeira faixa de áudio, preservando o início atrasado dessa faixa, e recusa
+vídeos sem áudio. A imagem não é analisada. A transcrição simples continua em
+`POST /api/transcribe`.
+
+Para comparar falantes, marque a opção experimental e selecione de 1 a 12 perfis
+com referência original. O fluxo `POST /api/transcribe-speakers` aceita até 50 MB
+e uma hora. O executável C++20 `sister_voice_speakers` coordena transcrição
+Whisper com tempos por palavra, agrupa janelas de até 4 segundos e compara
+características WavLM com as referências selecionadas. O worker Python extrai
+somente as características neurais; vetores não são persistidos nem exportados.
+
+As sugestões são tentativas: não há diarização de turnos, separação de falas
+simultâneas ou limiar de identidade calibrado para PT-BR. Janelas curtas, sem
+tempos, sem referência utilizável ou sem correspondência suficiente permanecem
+não identificadas. Mesmo uma sugestão forte exige escuta. O operador pode ouvir
+o trecho e confirmar/corrigir seu falante; essa revisão fica separada da evidência
+automática. JSON exporta os tempos, a sugestão e a revisão, e SRT distingue
+nomes possíveis dos nomes conferidos. Edições do texto completo não alteram os
+trechos reconhecidos nem as legendas. Nada desse resultado é salvo no servidor;
+recarregar a página descarta as revisões. Contrato: `contracts/voice_speakers_v1.json`.
+
+Referência técnica do modelo e da dependência dos limiares ao conjunto de dados:
+[Microsoft WavLM para verificação de locutor](https://huggingface.co/microsoft/wavlm-base-plus-sv).

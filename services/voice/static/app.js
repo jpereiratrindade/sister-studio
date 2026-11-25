@@ -73,6 +73,7 @@ async function downloadFile(url,filename){
 }
 
 function refreshVoiceSelect(selected){
+  window.SpeakerTranscript?.profiles(customVoices);
   const builtin=defaultVoices[language.value];
   const selectedEngine=engine.value;
   voice.innerHTML="";
@@ -550,14 +551,20 @@ $("#startTranscribeBtn")?.addEventListener("click", async () => {
   const form = new FormData();
   form.append("audio_file", file);
   form.append("language", lang);
+  const speakerRequest = window.SpeakerTranscript?.selection();
+  if (speakerRequest?.error) { notify(speakerRequest.error, "error"); return; }
+  if (speakerRequest) form.append("profile_ids", JSON.stringify(speakerRequest.ids));
 
   setLoading(true, "Transcrevendo áudio", "O Whisper local está processando sua gravação...");
   const metaBox = $("#transcribeStatusMeta");
   const resultArea = $("#transcribeResultArea");
   if (metaBox) metaBox.hidden = true;
+  if (resultArea) resultArea.hidden = true;
+  currentTranscribedSrt = "";
+  window.SpeakerTranscript?.clear();
 
   try {
-    const res = await fetch("/api/transcribe", { method: "POST", body: form });
+    const res = await fetch(speakerRequest ? "/api/transcribe-speakers" : "/api/transcribe", { method: "POST", body: form });
     if (!res.ok) throw new Error(await errorMessage(res));
     const data = await res.json();
 
@@ -566,6 +573,8 @@ $("#startTranscribeBtn")?.addEventListener("click", async () => {
       fullTextArea.value = data.text || "";
     }
     currentTranscribedSrt = data.srt || "";
+    if (speakerRequest) window.SpeakerTranscript.render(data, file, speakerRequest.profiles,
+      srt => { currentTranscribedSrt = srt; });
 
     if (metaBox) {
       const audioSec = data.audio_seconds ? `${data.audio_seconds}s de áudio` : "";

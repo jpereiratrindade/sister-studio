@@ -51,3 +51,11 @@
 .fidelity-section{scroll-margin-top:76px;max-width:1220px;margin:24px auto}.fidelity-section[hidden],#fidelityBtn[hidden],#downloadFidelity[hidden],#analyzeFidelity[hidden]{display:none}.fidelity-body{padding:20px}.fidelity-body>p{color:var(--muted);line-height:1.5}.fidelity-body audio{width:100%;margin:12px 0}.fidelity-segment{border-top:1px solid var(--line);padding:20px 0}.fidelity-segment p{line-height:1.6;overflow-wrap:anywhere}.fidelity-segment button,.fidelity-segment select{margin:4px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#f5f9fc;color:var(--ink);cursor:pointer}.fidelity-segment textarea{min-height:70px;padding:10px;border:1px solid var(--line);border-radius:6px;font-size:.9rem}.fidelity-difference{background:#fff5e7;padding:10px;margin:8px 0;border-radius:6px}.fidelity-words{display:flex;flex-wrap:wrap;margin:10px 0}.fidelity-segment small{display:block;color:var(--muted)}
 
 .qwen-reference{padding:12px;border:1px solid var(--line);border-radius:8px;background:#f6f9fc}.qwen-reference[hidden]{display:none}.qwen-reference h3{font-size:.85rem;margin:0 0 8px}.qwen-reference p{font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}.qwen-reference audio{width:100%;margin:8px 0}.qwen-reference textarea{padding:8px;border:1px solid var(--line);min-height:110px;font-size:.82rem;line-height:1.45}.qwen-reference .reference-check{display:flex;align-items:flex-start;gap:8px;line-height:1.5;margin:12px 0}.reference-check input{width:auto;flex:0 0 auto;margin-top:4px}.qwen-reference select{width:100%}
+/* Local transcription review */
+#transcribeResultArea[hidden]{display:none!important}
+#transcriptSpeakerProfiles{display:block;width:100%;max-width:32rem;margin:8px 0;padding:8px}
+#transcriptSpeakerHelp{font-size:.8rem;line-height:1.5}
+.transcript-speaker-segment{padding:14px;margin:10px 0;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.transcript-speaker-segment p{white-space:pre-wrap}
+.transcript-speaker-segment label{display:block;margin-top:10px}
+.transcript-speaker-segment select{max-width:100%;padding:6px}

@@ -1,0 +1,180 @@
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+from socketserver import UnixStreamServer
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+import soundfile as sf
+from fastapi import HTTPException, UploadFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import app
+from engines import inference_worker as worker
+
+OWNER = "00000000-0000-4000-8000-000000000001"
+PROFILE = "00000000-0000-4000-8000-000000000009"
+TEST_ROOT = app.WORKSPACE / "var/tests"
+TEST_ROOT.mkdir(parents=True, exist_ok=True)
+
+
+class TranscriptionTests(unittest.TestCase):
+    def test_only_explicit_owned_profiles_are_sent_and_uploads_are_deleted(self):
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+            root = Path(temporary)
+            reference = root / "reference.wav"
+            sf.write(reference, np.ones(48000) * .1, 24000)
+            def normalize(source, target, **kwargs):
+                self.assertEqual(source.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                sf.write(target, np.ones(48000) * .1, 24000)
+            response = {"text": "Olá", "chunks": [], "speaker_analysis": {"segments": []}}
+            with patch("app.VOICES", root), patch("app.authdb.voice_for", return_value={"name": "Maria", "reference_path": str(reference)}) as lookup, \
+                 patch("app.inspecionar_referencia"), patch("app.normalizar_amostra_voz", side_effect=normalize), \
+                 patch("app.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(response))) as run:
+                result = app.transcrever_com_vozes(UploadFile(filename="video.mp4", file=io.BytesIO(b"fixture")),
+                    language="portuguese", profile_ids=json.dumps([PROFILE]), actor={"user_id": OWNER})
+                self.assertEqual(result["text"], "Olá")
+                lookup.assert_called_once_with(OWNER, PROFILE)
+                payload = json.loads(run.call_args.kwargs["input"])
+                self.assertEqual([item["profile_id"] for item in payload["profiles"]], [PROFILE])
+                self.assertFalse(Path(payload["audio_path"]).exists())
+                self.assertEqual(list((root / OWNER).iterdir()), [])
+
+    def test_foreign_profile_is_rejected_before_upload_or_inference(self):
+        with patch("app.authdb.voice_for", return_value=None), patch("app.subprocess.run") as run:
+            with self.assertRaises(HTTPException) as error:
+                app.transcrever_com_vozes(UploadFile(filename="audio.wav", file=io.BytesIO(b"fixture")),
+                    language="portuguese", profile_ids=json.dumps([PROFILE]), actor={"user_id": OWNER})
+            self.assertEqual(error.exception.status_code, 404)
+            run.assert_not_called()
+
+    def test_profile_selection_is_required_and_bounded(self):
+        for selected in ([], [PROFILE] * 13, "all", [7]):
+            with self.subTest(selected=selected), self.assertRaises(HTTPException) as error:
+                app.transcrever_com_vozes(UploadFile(filename="audio.wav", file=io.BytesIO(b"fixture")),
+                    language="portuguese", profile_ids=json.dumps(selected), actor={"user_id": OWNER})
+            self.assertEqual(error.exception.status_code, 400)
+
+    def test_mp4_audio_extraction_and_missing_audio_error(self):
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+            root = Path(temporary)
+            media, normalized = root / "recording.mp4", root / "normalized.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=32x32:r=10:d=3",
+                            "-itsoffset", "0.5", "-f", "lavfi", "-i", "sine=frequency=330:duration=2",
+                            "-c:v", "mpeg4", "-c:a", "aac", str(media)], check=True)
+            metadata = app.normalizar_amostra_voz(media, normalized, allow_long=True)
+            self.assertEqual(metadata["source_codec"], "aac")
+            audio, rate = sf.read(normalized)
+            self.assertGreater(len(audio) / rate, 2.4)
+            self.assertLess(float(np.max(np.abs(audio[:int(rate * .35)]))), .001)
+            silent = root / "no-audio.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(media), "-an", "-c:v", "copy", str(silent)], check=True)
+            with self.assertRaises(HTTPException) as error:
+                app.normalizar_amostra_voz(silent, normalized, allow_long=True)
+            self.assertEqual(error.exception.status_code, 400)
+            self.assertIn("faixa de áudio", error.exception.detail)
+            self.assertFalse(normalized.exists())
+
+    def test_mp4_is_accepted_by_plain_transcription(self):
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary, patch("app.VOICES", Path(temporary)):
+            def normalize(source, target, **kwargs):
+                self.assertEqual(source.suffix, ".mp4")
+                target.write_bytes(b"fixture")
+            with patch("app.normalizar_amostra_voz", side_effect=normalize), \
+                 patch("app.transcrever_via_worker", return_value={"text": "Olá", "chunks": []}):
+                result = app.transcrever_audio(UploadFile(filename="recording.mp4", file=io.BytesIO(b"fixture")),
+                    language="portuguese", actor={"user_id": OWNER})
+            self.assertEqual(result["text"], "Olá")
+            self.assertEqual(list((Path(temporary) / OWNER).iterdir()), [])
+
+
+class UnixHTTPServer(UnixStreamServer):
+    # HTTP handlers need these only for logging; log_message below suppresses it.
+    server_name = "worker"
+    server_port = 0
+
+
+class SpeakerInferenceTests(unittest.TestCase):
+    def test_busy_worker_rejects_matching_without_interfering_with_synthesis_lock(self):
+        request = worker.SpeakerFeaturesRequest(audio_path="unused", references=["unused"], windows=[])
+        worker._SYNTHESIS_LOCK.acquire()
+        try:
+            with self.assertRaises(HTTPException) as error:
+                worker.speaker_features(request)
+            self.assertEqual(error.exception.status_code, 503)
+            self.assertTrue(worker._SYNTHESIS_LOCK.locked())
+        finally:
+            worker._SYNTHESIS_LOCK.release()
+
+    def test_silent_short_and_untimed_audio_does_not_produce_identity_features(self):
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+            audio = Path(temporary) / "silence.wav"
+            sf.write(audio, np.zeros(48000), 24000)
+            extractor, encoder = MagicMock(), MagicMock()
+            encoder.config._commit_hash = "test-revision"
+            request = worker.SpeakerFeaturesRequest(audio_path=str(audio), references=[str(audio)], windows=[
+                worker.SpeakerWindow(start_seconds=0, end_seconds=2),
+                worker.SpeakerWindow(start_seconds=0, end_seconds=.5), worker.SpeakerWindow()])
+            with patch.dict(worker._MODELS, {"speaker-wavlm": (extractor, encoder)}):
+                result = worker.speaker_features(request)
+            self.assertTrue(all(not feature["available"] for feature in result["references"] + result["windows"]))
+            extractor.assert_not_called(); encoder.assert_not_called()
+            self.assertFalse(worker._SYNTHESIS_LOCK.locked())
+
+
+class SpeakerCliTests(unittest.TestCase):
+    def test_cpp_orchestrates_timed_matching_without_exporting_vectors_or_paths(self):
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+            root = Path(temporary)
+            owner = root / OWNER
+            owner.mkdir()
+            audio, reference = owner / "audio.wav", owner / "reference.wav"
+            audio.touch(); reference.touch()
+            # Unix socket path has a small system length limit; use a short runtime directory.
+            socket = app.WORKSPACE / "var/run" / f"sp-{os.getpid()}.sock"
+            socket.parent.mkdir(parents=True, exist_ok=True)
+            calls = []
+            class Handler(BaseHTTPRequestHandler):
+                def log_message(self, *args):
+                    pass
+                def do_POST(self):
+                    payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    calls.append((self.path, payload))
+                    if self.path == "/transcribe":
+                        result = {"text": "Olá Maria", "audio_seconds": 3, "timestamp_granularity": "word",
+                                  "chunks": [{"text": "Olá", "timestamp": [0, 1]}, {"text": " Maria", "timestamp": [1, 2]}]}
+                    else:
+                        result = {"references": [{"available": True, "embedding": [1, 0]}],
+                                  "windows": [{"available": True, "embedding": [1, 0]}]}
+                    self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(result).encode())
+            try:
+                with UnixHTTPServer(str(socket), Handler) as server:
+                    thread = threading.Thread(target=server.serve_forever, daemon=True)
+                    thread.start()
+                    try:
+                        completed = subprocess.run([str(app.VOICE_SPEAKERS_TOOL), str(root), OWNER, str(socket), str(root / "legacy")],
+                            input=json.dumps({"audio_path": str(audio), "profiles": [{"profile_id": PROFILE, "label": "Maria", "audio_path": str(reference)}]}),
+                            capture_output=True, text=True, timeout=15)
+                    finally:
+                        server.shutdown(); thread.join()
+            finally:
+                socket.unlink(missing_ok=True)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            report = json.loads(completed.stdout)
+            segment = report["speaker_analysis"]["segments"][0]
+            self.assertEqual(segment["speaker"]["profile_id"], PROFILE)
+            self.assertEqual(segment["human_review"]["status"], "pending")
+            self.assertNotIn("embedding", completed.stdout)
+            self.assertNotIn(str(root), completed.stdout)
+            self.assertEqual([call[0] for call in calls], ["/transcribe", "/speaker-features"])
+            self.assertTrue(calls[0][1]["word_timestamps"])
+            self.assertEqual(list(owner.glob(".speakers-*")), [])

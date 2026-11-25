@@ -20,25 +20,9 @@ cmd_enable() {
   echo "Configurando inicialização automática do Sister-Studio via systemd user service..."
   mkdir -p "$SYSTEMD_USER_DIR"
 
-  cat > "$SERVICE_DEST" <<EOF
-[Unit]
-Description=Sister-Studio - Estúdio Audiovisual Local
-Documentation=https://github.com/jpereiratrindade/sister-studio
-After=network.target network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-WorkingDirectory=$ROOT_DIR
-ExecStart=$ROOT_DIR/scripts/run_all.sh --fast
-ExecStop=$ROOT_DIR/scripts/stop_all.sh
-TimeoutStartSec=180
-KillMode=mixed
-
-[Install]
-WantedBy=default.target
-EOF
+  local template
+  template="$(cat "$ROOT_DIR/config/systemd/sister-studio.service.template")"
+  printf '%s\n' "${template//__SISTER_ROOT__/$ROOT_DIR}" > "$SERVICE_DEST"
 
   systemctl --user daemon-reload
   systemctl --user enable "$SERVICE_NAME"

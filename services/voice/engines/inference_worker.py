@@ -78,6 +78,75 @@ class QualityRequest(BaseModel):
     transcribe: bool = False
 
 
+class SpeakerWindow(BaseModel):
+    start_seconds: float | None = Field(None, ge=0, le=3600)
+    end_seconds: float | None = Field(None, ge=0, le=3600)
+
+
+class SpeakerFeaturesRequest(BaseModel):
+    audio_path: str
+    references: list[str] = Field(min_length=1, max_length=12)
+    windows: list[SpeakerWindow] = Field(max_length=4000)
+
+
+@app.post("/speaker-features")
+def speaker_features(req: SpeakerFeaturesRequest):
+    """Inference only: selection, segmentation and identity suggestions belong to C++."""
+    if not _SYNTHESIS_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Motor ocupado; tente novamente após a síntese.")
+    try:
+        import numpy as np
+        import torch
+        from scipy.signal import resample_poly
+        from math import gcd
+        from transformers import Wav2Vec2FeatureExtractor, WavLMForXVector
+        model_id = "microsoft/wavlm-base-plus-sv"
+        if "speaker-wavlm" not in _MODELS:
+            _MODELS["speaker-wavlm"] = (
+                Wav2Vec2FeatureExtractor.from_pretrained(model_id),
+                WavLMForXVector.from_pretrained(model_id).eval(),
+            )
+        extractor, encoder = _MODELS["speaker-wavlm"]
+
+        def extract(path, start, end):
+            if start is None or end is None or not 1.5 <= end - start <= 20:
+                return {"available": False}
+            try:
+                info = sf.info(path)
+                if end > info.duration + .001:
+                    return {"available": False}
+                audio, rate = sf.read(path, start=int(start * info.samplerate),
+                                      frames=int((end - start) * info.samplerate),
+                                      dtype="float32", always_2d=True)
+                audio = audio.mean(axis=1)
+                if len(audio) < rate * 1.5 or not np.all(np.isfinite(audio)) or float(np.sqrt(np.mean(audio ** 2))) < 1e-5:
+                    return {"available": False}
+                factor = gcd(rate, 16000)
+                audio = resample_poly(audio, 16000 // factor, rate // factor)
+                inputs = extractor(audio, sampling_rate=16000, return_tensors="pt")
+                with torch.inference_mode():
+                    embedding = encoder(**inputs).embeddings[0].cpu().tolist()
+                return {"available": True, "embedding": embedding}
+            except Exception as exc:
+                print(f"Speaker features unavailable: {type(exc).__name__}", file=sys.stderr)
+                return {"available": False}
+
+        references = []
+        for path in req.references:
+            try:
+                references.append(extract(path, 0, min(20, sf.info(path).duration)))
+            except Exception:
+                references.append({"available": False})
+        return {"model": model_id, "revision": getattr(encoder.config, "_commit_hash", None),
+                "references": references,
+                "windows": [extract(req.audio_path, window.start_seconds, window.end_seconds)
+                            if window.start_seconds is not None and window.end_seconds is not None
+                            and window.end_seconds - window.start_seconds <= 4 else {"available": False}
+                            for window in req.windows]}
+    finally:
+        _SYNTHESIS_LOCK.release()
+
+
 @app.post("/quality-features")
 def quality_features(req: QualityRequest):
     if not _SYNTHESIS_LOCK.acquire(blocking=False):

@@ -1,0 +1,86 @@
+{
+  "contract_id": "sister.voice-speakers",
+  "version": "1.0.0",
+  "scope": "private_local_owner_only",
+  "endpoint": "POST /api/transcribe-speakers",
+  "request": {
+    "encoding": "multipart/form-data",
+    "audio_file": "WAV, MP3, WEBM, OGG, OGA, FLAC, M4A or MP4; maximum 50 MB and one hour",
+    "language": "ASR language or auto; default portuguese",
+    "profile_ids": "JSON array of 1 to 12 explicitly selected, owner-authorized profile UUIDs"
+  },
+  "response": {
+    "text": "independent ASR text; references/names are never supplied as ASR hints",
+    "chunks": "original ASR word chunks with estimated timestamps; missing times remain null",
+    "audio_seconds": "normalized duration on the source timeline",
+    "model": "ASR model ID",
+    "revision": "ASR revision or null",
+    "timestamp_granularity": "word",
+    "transcription_seconds": "ASR processing seconds only, excluding speaker comparison",
+    "realtime_factor": "ASR processing seconds / audio seconds",
+    "srt": "timed windows with possible speaker labels; missing times are omitted",
+    "speaker_analysis": {
+      "schema": "sister.voice-speakers/1.0",
+      "available": "false if any selected reference or all speech windows lack usable features",
+      "model": "microsoft/wavlm-base-plus-sv",
+      "revision": "speaker model revision or null",
+      "segments": [{
+        "text": "unaltered concatenated ASR words",
+        "start_seconds": "estimated start or null",
+        "end_seconds": "estimated end or null",
+        "speaker": {
+          "status": "suggested or unidentified",
+          "profile_id": "selected profile UUID only for a suggestion; otherwise null",
+          "label": "profile name or Voz não identificada",
+          "cosine_similarity": "best available cosine or null; never probability of identity",
+          "margin": "best minus runner-up cosine, or null with only one reference"
+        },
+        "human_review": {
+          "status": "pending initially; browser review may set confirmed, corrected or unidentified",
+          "profile_id": "human-selected UUID or null",
+          "label": "human-selected name or null",
+          "reviewed_at": "ISO timestamp added by explicit browser review"
+        }
+      }]
+    }
+  },
+  "policy": {
+    "experimental": true,
+    "maximum_window_seconds": 4,
+    "maximum_word_gap_seconds": 0.6,
+    "minimum_window_seconds": 1.5,
+    "reference_audio_seconds": "up to first 20 seconds, resampled to 16 kHz",
+    "minimum_cosine": 0.86,
+    "minimum_margin": 0.08,
+    "pt_br_calibration": false,
+    "identity_confirmed": false,
+    "automatic_speaker_turn_diarization": false,
+    "overlapping_speakers_separated": false,
+    "mixed_windows": "may be unidentified or misattributed; require human listening",
+    "unusable_reference": "abstain on all windows rather than ignoring a selected candidate",
+    "speaker_inference_failure": "retain successful ASR and mark speaker analysis unavailable",
+    "human_review": "separate from ASR/speaker evidence; automatic suggestion is never confirmation"
+  },
+  "formats": {
+    "plain_transcription": "POST /api/transcribe also accepts MP4 without speaker comparison",
+    "mp4": "extract first audio track only; reject files without audio; pad delayed audio start to retain source timing",
+    "exports": "TXT text; SRT possible/reviewed speaker labels; explicit JSON export with evidence and separate human review",
+    "manual_text_edits": "do not rewrite word alignment, segment text or SRT"
+  },
+  "privacy": {
+    "purpose": "operator-requested tentative identification against explicitly selected local voice references",
+    "decision_owner": "local operator requesting this feature in the current session",
+    "third_party_voices": "controller must establish the applicable legal basis before use",
+    "classification": "restricted voice-derived data; potentially sensitive biometric identification",
+    "outbound_audio": false,
+    "external_sharing": "denied",
+    "public_model_downloads": true,
+    "embedding_export": false,
+    "embedding_persistence": false,
+    "temporary_media": "removed in upload bridge finally; C++ private request workspace removed on completion or failure",
+    "abrupt_process_death": "may leave private normalized uploads and path-only request files under owner var storage; no embeddings or transcript files are written",
+    "result_retention": "browser memory until next transcription, reload or exit; only explicit local exports persist",
+    "rights": "inspect and export results; correct suggested identity separately; discard by reloading; remove voice references through existing owner deletion",
+    "controls": "explicit profile selection; per-owner lookup and path confinement; bounded upload, duration and model requests; no content logs; no proxy or shell"
+  }
+}

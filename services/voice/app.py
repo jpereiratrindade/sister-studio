@@ -38,6 +38,7 @@ VOICE_JOBS_TOOL = WORKSPACE / "apps/audio/build/sister_voice_jobs"
 VOICE_EXECUTION_TOOL = WORKSPACE / "apps/audio/build/sister_voice_execution"
 VOICE_REFERENCE_TOOL = WORKSPACE / "apps/audio/build/sister_voice_reference"
 VOICE_FIDELITY_TOOL = WORKSPACE / "apps/audio/build/sister_voice_fidelity"
+VOICE_SPEAKERS_TOOL = WORKSPACE / "apps/audio/build/sister_voice_speakers"
 _CANCEL_FILE = contextvars.ContextVar("voice_cancel_file", default="")
 ROCM_RUNNER = WORKSPACE / "scripts/run_voice_rocm.sh"
 QWEN_ADAPTER = BASE / "engines/qwen3_tts.py"
@@ -104,6 +105,7 @@ RECOMMENDED_VOICE_DURATION_MIN = 5.0
 RECOMMENDED_VOICE_DURATION_MAX = 30.0
 VOICE_SAMPLE_RATE = 24_000
 SUPPORTED_VOICE_EXTENSIONS = {".wav", ".mp3", ".webm", ".ogg", ".oga", ".flac", ".m4a"}
+SUPPORTED_TRANSCRIPTION_EXTENSIONS = SUPPORTED_VOICE_EXTENSIONS | {".mp4"}
 PAUSE_MARKER = re.compile(r"\[\[pausa:(\d{1,4})\]\]", re.IGNORECASE)
 
 app = FastAPI(title="Sister-Studio · Voz", version="0.1.0")
@@ -442,6 +444,9 @@ def normalizar_amostra_voz(source: Path, destination: Path, allow_long: bool = F
         ]
         if not allow_long:
             ffmpeg_cmd.extend(["-t", str(MAX_VOICE_DURATION + 1)])
+        elif source.suffix.lower() == ".mp4":
+            # Retain an audio track's delayed start on the source media timeline.
+            ffmpeg_cmd.extend(["-af", "aresample=async=1:first_pts=0"])
         ffmpeg_cmd.extend([
             "-ac", "1", "-ar", str(VOICE_SAMPLE_RATE),
             "-c:a", "pcm_s16le", str(destination),
@@ -519,6 +524,7 @@ def health():
         "service": "pocket-tts",
         "version": "2.1.0",
         "voice_input": sorted(extension.lstrip(".") for extension in SUPPORTED_VOICE_EXTENSIONS),
+        "transcription_input": sorted(extension.lstrip(".") for extension in SUPPORTED_TRANSCRIPTION_EXTENSIONS),
         "voice_internal": "wav-pcm-s16le-24000-mono",
     }
 
@@ -744,6 +750,7 @@ def listar_vozes(actor: dict = Depends(current_user)):
             "value": f"profile:{item['profile_id']}",
             "label": item["name"],
             "language": item["language"],
+            "speaker_reference_available": bool(item.get("reference_path") and Path(item["reference_path"]).is_file()),
             "engines": (
                 list(QWEN_ENGINES)
                 if item.get("reference_path") and Path(item["reference_path"]).is_file()
@@ -1164,7 +1171,7 @@ def transcrever_audio(
     actor: dict = Depends(current_user),
 ):
     extensao = Path(audio_file.filename or "audio.wav").suffix.lower()
-    if extensao not in SUPPORTED_VOICE_EXTENSIONS:
+    if extensao not in SUPPORTED_TRANSCRIPTION_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
 
     user_voice = VOICES / str(actor["user_id"])
@@ -1172,9 +1179,11 @@ def transcrever_audio(
     raw_path = user_voice / f"transcribe_{uuid.uuid4()}{extensao}"
     normalized_path = user_voice / f"transcribe_{uuid.uuid4()}.wav"
     try:
-        with raw_path.open("wb") as destino:
+        with raw_path.open("xb") as destino:
+            raw_path.chmod(0o600)
             while chunk := audio_file.file.read(1024 * 1024):
                 destino.write(chunk)
+        normalized_path.touch(mode=0o600, exist_ok=False)
         normalizar_amostra_voz(raw_path, normalized_path, allow_long=True)
         info = transcrever_via_worker(normalized_path, language=language)
         if not info or not info.get("text"):
@@ -1194,6 +1203,68 @@ def transcrever_audio(
     finally:
         raw_path.unlink(missing_ok=True)
         normalized_path.unlink(missing_ok=True)
+
+
+@app.post("/api/transcribe-speakers")
+def transcrever_com_vozes(
+    audio_file: UploadFile = File(...),
+    language: str = Form("portuguese"),
+    profile_ids: str = Form(...),
+    actor: dict = Depends(current_user),
+):
+    """Owner-scoped upload bridge. C++ orchestrates ASR and speaker matching."""
+    try:
+        selected = json.loads(profile_ids)
+        if not isinstance(selected, list) or not 1 <= len(selected) <= 12 or not all(isinstance(item, str) for item in selected):
+            raise ValueError()
+        selected = list(dict.fromkeys(validar_id(item) for item in selected))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Selecione de 1 a 12 perfis vocais para esta transcrição.")
+    profiles = []
+    for profile_id in selected:
+        profile = authdb.voice_for(actor["user_id"], profile_id)
+        if not profile or not profile.get("reference_path"):
+            raise HTTPException(status_code=404, detail="Referência vocal indisponível.")
+        # Reuse the reference boundary's path/owner validation, including legacy media.
+        inspecionar_referencia(str(actor["user_id"]), Path(profile["reference_path"]), "")
+        profiles.append({"profile_id": profile_id, "label": profile["name"], "audio_path": profile["reference_path"]})
+    extension = Path(audio_file.filename or "audio.wav").suffix.lower()
+    if extension not in SUPPORTED_TRANSCRIPTION_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
+    owner = VOICES / str(actor["user_id"])
+    owner.mkdir(exist_ok=True)
+    raw = owner / f"transcribe_{uuid.uuid4()}{extension}"
+    normalized = owner / f"transcribe_{uuid.uuid4()}.wav"
+    try:
+        size = 0
+        with raw.open("xb") as target:
+            raw.chmod(0o600)
+            while chunk := audio_file.file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_VOICE_SIZE:
+                    raise HTTPException(status_code=413, detail="O áudio deve ter até 50 MB.")
+                target.write(chunk)
+        normalized.touch(mode=0o600, exist_ok=False)
+        normalizar_amostra_voz(raw, normalized, allow_long=True)
+        normalized.chmod(0o600)
+        if sf.info(normalized).duration > 3600:
+            raise HTTPException(status_code=400, detail="A comparação de falantes aceita até uma hora de áudio.")
+        try:
+            result = subprocess.run(
+                [str(VOICE_SPEAKERS_TOOL), str(VOICES), str(actor["user_id"]),
+                 str(WORKSPACE / "var/run/voice_worker.sock"), str(BASE / "var/voices")],
+                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles}),
+                capture_output=True, text=True,
+            )
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail="Comparação de falantes indisponível. Compile o módulo de áudio.") from exc
+        if result.returncode != 0:
+            raise HTTPException(status_code=503, detail="Não foi possível transcrever com comparação vocal. Verifique se o motor está livre.")
+        info = json.loads(result.stdout)
+        return info
+    finally:
+        raw.unlink(missing_ok=True)
+        normalized.unlink(missing_ok=True)
 
 
 @app.get("/outputs/{arquivo_id}.{extensao}")
