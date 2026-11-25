@@ -1,13 +1,15 @@
 {
   "contract_id": "sister.voice-speakers",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "scope": "private_local_owner_only",
   "endpoint": "POST /api/transcribe-speakers",
   "request": {
     "encoding": "multipart/form-data",
     "audio_file": "WAV, MP3, WEBM, OGG, OGA, FLAC, M4A or MP4; maximum 50 MB and one hour",
     "language": "ASR language or auto; default portuguese",
-    "profile_ids": "JSON array of 1 to 12 explicitly selected, owner-authorized profile UUIDs"
+    "profile_ids": "JSON array of 1 to 12 explicitly selected, owner-authorized profile UUIDs, or empty when diarize=true",
+    "speaker_names": "optional JSON map of selected profile UUID to operator-declared speaker name; overrides profile metadata for this request only; same nonempty name means one speaker with several references",
+    "diarize": "optional boolean, default false; estimate anonymous voice groups independently of enrollment"
   },
   "response": {
     "text": "independent ASR text; references/names are never supplied as ASR hints",
@@ -21,25 +23,40 @@
     "srt": "timed windows with possible speaker labels; missing times are omitted",
     "speaker_analysis": {
       "schema": "sister.voice-speakers/1.0",
-      "available": "false if any selected reference or all speech windows lack usable features",
+      "available": "known-reference matching availability: false with no selected reference, an unusable selected reference or no usable speech window; anonymous grouping has its own diarization.available",
       "model": "microsoft/wavlm-base-plus-sv",
       "revision": "speaker model revision or null",
+      "compared_profiles": "selected profile UUID, label and feature availability; never audio paths",
+      "reference_comparisons": "pairwise similarities of usable selected references with their UUIDs and labels; diagnostic only, not identity claims",
+      "diarization": "optional available flag, method, uncalibrated minimum_cosine, maximum_clusters and clusters with cluster_id, label, segment_count and observed start/end; no embeddings or centroids",
+      "group_reviews": "optional browser-only map of anonymous cluster_id to human-entered label and reviewed_at; exported explicitly with segment reviews",
       "segments": [{
         "text": "unaltered concatenated ASR words",
         "start_seconds": "estimated start or null",
         "end_seconds": "estimated end or null",
+        "comparison": {
+          "reason": "suggested, low_similarity, ambiguous, too_short, missing_time, reference_unavailable, features_unavailable, invalid_features or not_requested",
+          "candidates": "selected profile UUID, label and cosine similarity, sorted descending; absent from legacy reports"
+        },
         "speaker": {
           "status": "suggested or unidentified",
           "profile_id": "selected profile UUID only for a suggestion; otherwise null",
+          "speaker_id": "representative selected profile UUID of the operator-declared speaker group, otherwise null",
           "label": "profile name or Voz não identificada",
           "cosine_similarity": "best available cosine or null; never probability of identity",
-          "margin": "best minus runner-up cosine, or null with only one reference"
+          "margin": "best score minus best score of another operator-declared speaker; null with only one speaker group"
         },
         "human_review": {
           "status": "pending initially; browser review may set confirmed, corrected or unidentified",
           "profile_id": "human-selected UUID or null",
           "label": "human-selected name or null",
-          "reviewed_at": "ISO timestamp added by explicit browser review"
+          "reviewed_at": "ISO timestamp added by explicit browser review",
+          "group_id": "anonymous voice group whose naming action produced this human review; absent on individual corrections"
+        },
+        "diarization": {
+          "cluster_id": "voice-1 through voice-12, or null if not separable",
+          "label": "Voz 1, Voz 2, etc., or Voz não separada",
+          "status": "estimated, unavailable or cluster_limit; never a verified identity"
         }
       }]
     }
@@ -55,6 +72,9 @@
     "pt_br_calibration": false,
     "identity_confirmed": false,
     "automatic_speaker_turn_diarization": false,
+    "anonymous_voice_grouping": "optional C++20 online cosine clustering of valid window embeddings, threshold 0.75, up to 12 clusters; uncalibrated and experimental; centroids are not persisted/exported",
+    "anonymous_group_order": "first valid occurrence in this audio only; numbering is not stable across recordings",
+    "group_naming": "browser group_reviews maps cluster ID to human-entered name; applies to pending or previously group-named segments; explicit individual corrections are preserved",
     "overlapping_speakers_separated": false,
     "mixed_windows": "may be unidentified or misattributed; require human listening",
     "unusable_reference": "abstain on all windows rather than ignoring a selected candidate",
@@ -65,7 +85,12 @@
     "plain_transcription": "POST /api/transcribe also accepts MP4 without speaker comparison",
     "mp4": "extract first audio track only; reject files without audio; pad delayed audio start to retain source timing",
     "exports": "TXT text; SRT possible/reviewed speaker labels; explicit JSON export with evidence and separate human review",
-    "manual_text_edits": "do not rewrite word alignment, segment text or SRT"
+    "manual_text_edits": "do not rewrite word alignment, segment text or SRT",
+    "review_txt": "explicit export of readable blocks with times and possible or human-reviewed speaker labels",
+    "browser_import": "explicit local SRT or JSON selection, up to 8 MB and 4000 segments; original audio may be attached separately for listening; no upload or inference",
+    "srt_import_provenance": "source=imported_srt; labels preserved as imported_label where recognized, never promoted to verified ASR identity or human approval; absent scores remain absent",
+    "browser_presentation": "visual reading blocks up to 30 seconds; adjacent compatible segments only; no inferred speaker turns; 12 blocks per page; filters never truncate exports; anonymous voice group and suggested identity have separate filters",
+    "legacy_diagnostics": "reason may be derived for display from recorded times, score, margin and recorded policy; original evidence remains unchanged"
   },
   "privacy": {
     "purpose": "operator-requested tentative identification against explicitly selected local voice references",

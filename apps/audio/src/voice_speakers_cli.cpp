@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
         const auto audio = fs::canonical(request.at("audio_path").get<std::string>());
         if (audio.parent_path() != owner) { throw std::runtime_error("Invalid audio scope"); }
         const auto& profiles = request.at("profiles");
-        if (!profiles.is_array() || profiles.empty() || profiles.size() > 12) { throw std::runtime_error("Invalid profiles"); }
+        if (!profiles.is_array() || (profiles.empty() && !request.value("diarize", false)) || profiles.size() > 12) { throw std::runtime_error("Invalid profiles"); }
         json references = json::array();
         for (const auto& profile : profiles) {
             if (!std::regex_match(profile.at("profile_id").get<std::string>(), uuid)) { throw std::runtime_error("Invalid profile"); }
@@ -114,6 +114,11 @@ int main(int argc, char** argv) {
             features["unavailable"] = true;
         }
         asr["speaker_analysis"] = sister_audio::match_speakers(windows, features, profiles);
+        if (request.value("diarize", false)) {
+            const auto separated = sister_audio::diarize_speakers(asr["speaker_analysis"]["segments"], features);
+            asr["speaker_analysis"]["segments"] = separated["segments"];
+            asr["speaker_analysis"]["diarization"] = separated["diarization"];
+        }
         asr["srt"] = sister_audio::speaker_srt(asr["speaker_analysis"]);
         std::cout << asr.dump() << '\n';
         return 0;

@@ -252,3 +252,39 @@ recarregar a página descarta as revisões. Contrato: `contracts/voice_speakers_
 
 Referência técnica do modelo e da dependência dos limiares ao conjunto de dados:
 [Microsoft WavLM para verificação de locutor](https://huggingface.co/microsoft/wavlm-base-plus-sv).
+
+A revisão mostra contagens de sugestões, trechos não identificados e revisões
+humanas, com filtros por voz/situação e busca no texto. Blocos de leitura e
+paginação reduzem a fragmentação sem inferir turnos de fala. Clique em uma frase
+para ouvi-la; abra **Conferir trechos** para corrigir seu falante e consultar a
+comparação original. A reprodução destaca a frase, e **Ir ao trecho em
+reprodução** encontra sua página. As exportações incluem todos os trechos,
+independentemente dos filtros; **Baixar revisão em TXT** inclui tempos e rótulos.
+
+**Abrir transcrição existente** reabre SRT/JSON local sem nova inferência. Para
+ouvir, anexe o áudio original. O SRT não conserva escores ou perfis e seus rótulos
+não comprovam identificação; o JSON preserva a evidência e as revisões. Esses
+arquivos ficam apenas na memória da página. Relatórios novos explicam abstenções
+por fala curta, falta de tempos, comparação indisponível, similaridade baixa ou
+diferença insuficiente entre referências. Os escores por referência e entre
+referências ajudam a conferir amostras muito semelhantes. Relatórios legados
+continuam legíveis e mostram apenas diagnósticos sustentados por seus campos.
+
+No Laboratório de Voz, **Nome do perfil**, **Nome do falante** e **Observações**
+podem ser informados antes de gravar/enviar a referência. Na biblioteca, use
+**Editar perfil** para corrigir esses metadados. O nome do falante agrupa várias
+amostras da mesma pessoa; dois perfis de José Pedro não competem entre si. Um
+nome opcional na seleção de referências pode substituir esse vínculo apenas na
+transcrição atual. Perfis sem WAV original permanecem visíveis, desabilitados
+para comparação, com orientação para cadastrar uma nova amostra. Nenhum nome
+de pessoa é inferido a partir de um rótulo legado. Relatórios antigos conservam
+seus nomes originais. Contrato: `contracts/voice_profile_v1.json`.
+
+Marque **Separar falantes em Voz 1, Voz 2…** para estimar grupos sem referências
+cadastradas. O agrupamento C++ usa similaridade entre janelas vocais, não nomes
+ou texto; não são turnos exatos e grupos podem misturar/dividir pessoas. Ouça as
+falas e informe um nome no cartão do grupo. **Aplicar nome às falas do grupo**
+atualiza falas pendentes ou previamente nomeadas pelo mesmo grupo, preservando
+correções individuais. JSON guarda separadamente grupos, comparação automática
+e revisão humana; SRT/TXT usam os nomes conferidos. Grupos não identificam pessoas
+por si só, e sua numeração só vale para aquela gravação.

@@ -376,6 +376,9 @@ function stopRecording(){
 async function createVoice(file,referenceText=""){
   const form=new FormData();form.append("voice_file",file);form.append("language",language.value);
   form.append("reference_text",referenceText);
+  form.append("profile_name",$("#newVoiceName").value);
+  form.append("speaker_name",$("#newVoiceSpeaker").value);
+  form.append("notes",$("#newVoiceNotes").value);
   setLoading(true,"Criando perfil de voz","A amostra está sendo analisada localmente...");
   try{
     const response=await fetch("/voice/export",{method:"POST",body:form});
@@ -409,6 +412,10 @@ function fileRow(item,kind){
   const generatedMeta=kind==="generated"?` · ${modelNames[item.engine]||item.engine} · ${Number(item.duration).toLocaleString("pt-BR")} s`:"";
   meta.textContent=`${new Date(item.created_at).toLocaleString("pt-BR")}${original}${generatedMeta}`;
   copy.append(title,meta);const actions=document.createElement("div");
+  if(kind==="uploaded"){
+    const speaker=document.createElement("span");speaker.textContent=item.speaker_name?`Falante: ${item.speaker_name}`:"Falante não informado";copy.append(speaker);
+    const edit=document.createElement("button");edit.type="button";edit.textContent="Editar perfil";edit.onclick=()=>editVoiceMetadata(item);actions.append(edit);
+  }
   if(kind==="generated"){
     if(item.fidelity_available){const button=document.createElement("button");button.type="button";button.textContent="Conferir fala";button.onclick=()=>showFidelity(item.id);actions.append(button);}
     if(item.can_compare){
@@ -421,6 +428,22 @@ function fileRow(item,kind){
   const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
   row.append(copy,actions);return row;
 }
+
+let editingVoiceId=null;
+function editVoiceMetadata(item){
+  editingVoiceId=item.id;$("#editVoiceName").value=item.name||"";$("#editVoiceSpeaker").value=item.speaker_name||"";$("#editVoiceNotes").value=item.notes||"";
+  $("#voiceMetadataDialog").showModal();
+}
+$("#cancelVoiceMetadata").onclick=()=>$("#voiceMetadataDialog").close();
+$("#voiceMetadataForm").addEventListener("submit",async event=>{
+  event.preventDefault();const button=$("#saveVoiceMetadata");button.disabled=true;
+  try{
+    const response=await fetch(`/api/voices/${editingVoiceId}/metadata`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("#editVoiceName").value,speaker_name:$("#editVoiceSpeaker").value,notes:$("#editVoiceNotes").value})});
+    if(!response.ok)throw new Error(await errorMessage(response));
+    const selected=voice.value;const voicesResponse=await fetch("/api/voices");if(!voicesResponse.ok)throw new Error(await errorMessage(voicesResponse));
+    customVoices=(await voicesResponse.json()).custom||[];refreshVoiceSelect(selected);await loadFiles();$("#voiceMetadataDialog").close();notify("Perfil atualizado.");
+  }catch(error){notify(error.message,"error");}finally{button.disabled=false;}
+});
 
 async function loadFiles(){
   const generated=$("#generatedFiles"),uploaded=$("#uploadedFiles");
@@ -533,6 +556,10 @@ const studioHost=location.hostname;$("#podcastLink").href=`http://${studioHost}:
 
 let currentTranscribedSrt = "";
 let currentTranscribeFileName = "transcricao";
+document.addEventListener("transcript-imported",event=>{
+  currentTranscribedSrt=event.detail.srt;
+  currentTranscribeFileName=event.detail.name.replace(/\.[^/.]+$/,"");
+});
 
 $("#transcribeFileInput")?.addEventListener("change", (e) => {
   const file = e.target.files[0];
@@ -554,6 +581,8 @@ $("#startTranscribeBtn")?.addEventListener("click", async () => {
   const speakerRequest = window.SpeakerTranscript?.selection();
   if (speakerRequest?.error) { notify(speakerRequest.error, "error"); return; }
   if (speakerRequest) form.append("profile_ids", JSON.stringify(speakerRequest.ids));
+  if (speakerRequest) form.append("speaker_names", JSON.stringify(speakerRequest.names || {}));
+  if (speakerRequest) form.append("diarize", String(speakerRequest.diarize || false));
 
   setLoading(true, "Transcrevendo áudio", "O Whisper local está processando sua gravação...");
   const metaBox = $("#transcribeStatusMeta");
@@ -573,6 +602,7 @@ $("#startTranscribeBtn")?.addEventListener("click", async () => {
       fullTextArea.value = data.text || "";
     }
     currentTranscribedSrt = data.srt || "";
+    $("#transcriptTextEditor").open = !speakerRequest;
     if (speakerRequest) window.SpeakerTranscript.render(data, file, speakerRequest.profiles,
       srt => { currentTranscribedSrt = srt; });
 

@@ -85,7 +85,7 @@ class SpeakerWindow(BaseModel):
 
 class SpeakerFeaturesRequest(BaseModel):
     audio_path: str
-    references: list[str] = Field(min_length=1, max_length=12)
+    references: list[str] = Field(max_length=12)
     windows: list[SpeakerWindow] = Field(max_length=4000)
 
 

@@ -57,6 +57,27 @@ class TranscriptionTests(unittest.TestCase):
             self.assertEqual(error.exception.status_code, 404)
             run.assert_not_called()
 
+    def test_anonymous_grouping_accepts_no_enrolled_profiles(self):
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+            def normalize(source,target,**kwargs):
+                sf.write(target,np.ones(48000)*.1,24000)
+            with patch('app.VOICES',Path(temporary)),patch('app.authdb.voice_for') as lookup, \
+                 patch('app.normalizar_amostra_voz',side_effect=normalize), \
+                 patch('app.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='{"text":"teste"}')) as run:
+                result=app.transcrever_com_vozes(UploadFile(filename='audio.wav',file=io.BytesIO(b'fixture')),
+                    language='portuguese',profile_ids='[]',diarize=True,actor={'user_id':OWNER})
+            lookup.assert_not_called()
+            self.assertEqual(result['text'],'teste')
+            self.assertEqual(json.loads(run.call_args.kwargs['input'])['profiles'],[])
+            self.assertTrue(json.loads(run.call_args.kwargs['input'])['diarize'])
+
+    def test_invalid_speaker_names_are_rejected_before_lookup(self):
+        for names in ({'unselected':'Pessoa'},{PROFILE:'A'*161},{PROFILE:7}):
+            with patch('app.authdb.voice_for') as lookup,self.assertRaises(HTTPException) as error:
+                app.transcrever_com_vozes(UploadFile(filename='audio.wav',file=io.BytesIO(b'fixture')),
+                    language='portuguese',profile_ids=json.dumps([PROFILE]),speaker_names=json.dumps(names),actor={'user_id':OWNER})
+            self.assertEqual(error.exception.status_code,400);lookup.assert_not_called()
+
     def test_profile_selection_is_required_and_bounded(self):
         for selected in ([], [PROFILE] * 13, "all", [7]):
             with self.subTest(selected=selected), self.assertRaises(HTTPException) as error:

@@ -27,8 +27,12 @@ def connection():
 
 def migrate() -> None:
     with connection() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS voice_schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
         for migration in sorted((BASE / "migrations").glob("*.sql")):
+            if conn.execute("SELECT name FROM voice_schema_migrations WHERE name=%s", (migration.name,)).fetchone():
+                continue
             conn.execute(migration.read_text(encoding="utf-8"))
+            conn.execute("INSERT INTO voice_schema_migrations(name) VALUES (%s)", (migration.name,))
 
 
 def normalize_email(email: str) -> str:
@@ -161,12 +165,13 @@ def add_voice(
     reference_path=None,
     sample_metrics=None,
     reference_text=None,
+    *, speaker_name="", notes="",
 ) -> None:
     with connection() as conn:
         conn.execute(
             "INSERT INTO voice_profiles(profile_id,user_id,name,language,file_path,"
-            "source_filename,reference_path,sample_metrics,reference_text) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
+            "source_filename,reference_path,sample_metrics,reference_text,speaker_name,notes) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)",
             (
                 profile_id,
                 user_id,
@@ -177,6 +182,8 @@ def add_voice(
                 str(reference_path) if reference_path else None,
                 json.dumps(sample_metrics or {}),
                 reference_text,
+                speaker_name,
+                notes,
             ),
         )
 
@@ -195,7 +202,7 @@ def voices_for(user_id) -> list[dict]:
     with connection() as conn:
         return conn.execute(
             "SELECT profile_id,name,language,file_path,source_filename,reference_path,"
-            "sample_metrics,reference_text,created_at FROM voice_profiles WHERE user_id=%s "
+            "sample_metrics,reference_text,speaker_name,notes,created_at FROM voice_profiles WHERE user_id=%s "
             "ORDER BY created_at DESC",
             (user_id,),
         ).fetchall()
@@ -204,6 +211,15 @@ def voices_for(user_id) -> list[dict]:
 def voice_for(user_id, profile_id) -> dict | None:
     with connection() as conn:
         return conn.execute("SELECT * FROM voice_profiles WHERE user_id=%s AND profile_id=%s", (user_id,profile_id)).fetchone()
+
+
+def update_voice_metadata(user_id, profile_id, name, speaker_name, notes) -> dict | None:
+    with connection() as conn:
+        return conn.execute(
+            "UPDATE voice_profiles SET name=%s,speaker_name=%s,notes=%s WHERE user_id=%s AND profile_id=%s "
+            "RETURNING profile_id,name,speaker_name,notes,language",
+            (name, speaker_name, notes, user_id, profile_id),
+        ).fetchone()
 
 
 def add_generation(values: tuple) -> None:

@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <nlohmann/json.hpp>
+#include <cctype>
 #include <openssl/evp.h>
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -32,6 +33,36 @@ std::string digest(const fs::path& path) {
 }
 int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string(argv[1]) == "metadata") {
+            std::string input, line;
+            while (std::getline(std::cin, line)) {
+                input += line + '\n';
+                if (input.size() > 32768) { throw std::runtime_error("Metadata too large"); }
+            }
+            const auto request = json::parse(input);
+            json result;
+            for (const auto& field : {"name", "speaker_name", "notes"}) {
+                const bool multiline = std::string(field) == "notes";
+                const auto raw = request.value(field, "");
+                std::string value;
+                bool space = false;
+                for (const unsigned char c : raw) {
+                    if (c < 32 && c != '\n' && c != '\r' && c != '\t') { throw std::runtime_error("Invalid metadata"); }
+                    if (!multiline && std::isspace(c)) { space = !value.empty(); continue; }
+                    if (space) { value += ' '; space = false; }
+                    value += static_cast<char>(c);
+                }
+                const auto first = value.find_first_not_of(" \r\n\t");
+                value = first == std::string::npos ? "" : value.substr(first, value.find_last_not_of(" \r\n\t") - first + 1);
+                std::size_t count = 0;
+                for (const unsigned char c : value) { if ((c & 0xC0) != 0x80) { ++count; } }
+                if (count > (multiline ? 1000U : 160U) || (std::string(field) == "name" && value.empty())) {
+                    throw std::runtime_error("Invalid metadata length");
+                }
+                result[field] = value;
+            }
+            std::cout << result.dump() << '\n'; return 0;
+        }
         const std::regex uuid("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
         if ((argc != 5 && argc != 6) || !std::regex_match(argv[2], uuid)) { throw std::runtime_error("Invalid arguments"); }
         const auto root = fs::canonical(argv[1]), audio = fs::canonical(argv[3]);

@@ -26,6 +26,7 @@ python3 -m json.tool ../../contracts/system_manifest.json >/dev/null
 python3 -m json.tool ../../contracts/voice_fidelity_v1.json >/dev/null
 python3 -m json.tool ../../contracts/voice_reference_v1.json >/dev/null
 python3 -m json.tool ../../contracts/voice_speakers_v1.json >/dev/null
+python3 -m json.tool ../../contracts/voice_profile_v1.json >/dev/null
 
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT

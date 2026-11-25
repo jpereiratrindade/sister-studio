@@ -133,6 +133,23 @@ class FidelityReview(BaseModel):
     notes: str = Field("", max_length=2000)
 
 
+class VoiceMetadata(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    speaker_name: str = Field("", max_length=160)
+    notes: str = Field("", max_length=1000)
+
+
+def validar_metadados_voz(values: dict) -> dict:
+    try:
+        result = subprocess.run([str(VOICE_REFERENCE_TOOL), "metadata"], input=json.dumps(values),
+                                capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(status_code=503, detail="Edição de perfis indisponível. Compile o módulo de áudio.") from exc
+    if result.returncode != 0:
+        raise HTTPException(status_code=400, detail="Informe nome do perfil (até 160 caracteres), falante (até 160) e observações (até 1.000).")
+    return json.loads(result.stdout)
+
+
 def inspecionar_referencia(owner: str, audio: Path, transcript: str, confirmed: bool | None = None, audio_sha256: str = "") -> dict:
     try:
         response = subprocess.run(
@@ -291,12 +308,7 @@ def remover_arquivo_do_usuario(path_value: str, root: Path, user_id: object) -> 
 
 
 def vozes_com_rotulo(user_id: object) -> list[dict]:
-    items = authdb.voices_for(user_id)
-    total = len(items)
-    for index, item in enumerate(items):
-        if str(item["name"]).startswith("Minha voz"):
-            item["name"] = f"Voz clonada {total - index}"
-    return items
+    return authdb.voices_for(user_id)
 
 
 def extrair_json_saida(texto: str) -> dict:
@@ -749,6 +761,7 @@ def listar_vozes(actor: dict = Depends(current_user)):
         {
             "value": f"profile:{item['profile_id']}",
             "label": item["name"],
+            "speaker_name": item.get("speaker_name") or "",
             "language": item["language"],
             "speaker_reference_available": bool(item.get("reference_path") and Path(item["reference_path"]).is_file()),
             "engines": (
@@ -787,6 +800,8 @@ def listar_arquivos(actor: dict = Depends(current_user)):
             "id": str(item["profile_id"]),
             "kind": "voice",
             "name": item["name"],
+            "speaker_name": item.get("speaker_name") or "",
+            "notes": item.get("notes") or "",
             "source_name": item["source_filename"],
             "language": item["language"],
             "created_at": item["created_at"],
@@ -797,6 +812,28 @@ def listar_arquivos(actor: dict = Depends(current_user)):
         for item in vozes_com_rotulo(actor["user_id"])
     ]
     return {"generated": outputs, "uploaded": voices}
+
+
+@app.get("/api/voices/{profile_id}/metadata")
+def consultar_metadados_voz(profile_id: str, actor: dict = Depends(current_user)):
+    profile = authdb.voice_for(actor["user_id"], validar_id(profile_id))
+    if not profile:
+        raise HTTPException(status_code=404, detail="Perfil não encontrado.")
+    return {"profile_id": str(profile["profile_id"]), "name": profile["name"],
+            "speaker_name": profile.get("speaker_name") or "", "notes": profile.get("notes") or "",
+            "language": profile["language"]}
+
+
+@app.patch("/api/voices/{profile_id}/metadata")
+def editar_metadados_voz(profile_id: str, payload: VoiceMetadata, actor: dict = Depends(current_user)):
+    profile_id = validar_id(profile_id)
+    if not authdb.voice_for(actor["user_id"], profile_id):
+        raise HTTPException(status_code=404, detail="Perfil não encontrado.")
+    values = validar_metadados_voz(payload.model_dump())
+    result = authdb.update_voice_metadata(actor["user_id"], profile_id, **values)
+    if not result:
+        raise HTTPException(status_code=404, detail="Perfil não encontrado.")
+    return result
 
 
 @app.delete("/api/files/generated/{arquivo_id}", status_code=204)
@@ -1078,7 +1115,8 @@ def gerar_audio_monitorado(
 
 
 @app.post("/voice/export")
-def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portuguese"), reference_text: str = Form(""), actor: dict = Depends(current_user)):
+def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portuguese"), reference_text: str = Form(""), actor: dict = Depends(current_user),
+                 profile_name: str = Form(""), speaker_name: str = Form(""), notes: str = Form("")):
     if language not in LANGUAGES:
         raise HTTPException(status_code=400, detail="Idioma não suportado.")
     extensao = Path(voice_file.filename or "voz.wav").suffix.lower()
@@ -1087,6 +1125,11 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     reference_text = re.sub(r"\s+", " ", reference_text.strip())
     if len(reference_text) > 2_000:
         raise HTTPException(status_code=400, detail="A transcrição deve ter até 2.000 caracteres.")
+    values = {key: value.default if hasattr(value, "default") else value for key, value in
+              (("name", profile_name), ("speaker_name", speaker_name), ("notes", notes))}
+    if not values["name"].strip():
+        values["name"] = authdb.next_voice_name(actor["user_id"])
+    values = validar_metadados_voz(values)
 
     user_voice = VOICES / str(actor["user_id"])
     user_voice.mkdir(exist_ok=True)
@@ -1123,13 +1166,14 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
         authdb.add_voice(
             profile_id,
             actor["user_id"],
-            authdb.next_voice_name(actor["user_id"]),
+            values["name"],
             language,
             normalized_path,
             voice_file.filename,
             normalized_path,
             metadata,
             reference_text or None,
+            speaker_name=values["speaker_name"], notes=values["notes"],
         )
     except Exception:
         normalized_path.unlink(missing_ok=True)
@@ -1138,6 +1182,7 @@ def exportar_voz(voice_file: UploadFile = File(...), language: str = Form("portu
     return {
         "voice_path": f"profile:{profile_id}",
         "voice_id": str(profile_id),
+        "name": values["name"], "speaker_name": values["speaker_name"], "notes": values["notes"],
         "sample": metadata,
         "reference_retained": True,
         "message": "Perfil de voz criado com sucesso.",
@@ -1211,13 +1256,23 @@ def transcrever_com_vozes(
     language: str = Form("portuguese"),
     profile_ids: str = Form(...),
     actor: dict = Depends(current_user),
+    speaker_names: str = Form("{}"),
+    diarize: bool = Form(False),
 ):
     """Owner-scoped upload bridge. C++ orchestrates ASR and speaker matching."""
     try:
+        diarize = diarize.default if hasattr(diarize, "default") else diarize
         selected = json.loads(profile_ids)
-        if not isinstance(selected, list) or not 1 <= len(selected) <= 12 or not all(isinstance(item, str) for item in selected):
+        if not isinstance(selected, list) or not (0 if diarize else 1) <= len(selected) <= 12 or not all(isinstance(item, str) for item in selected):
             raise ValueError()
         selected = list(dict.fromkeys(validar_id(item) for item in selected))
+        speaker_names = speaker_names.default if hasattr(speaker_names, "default") else speaker_names
+        names = json.loads(speaker_names)
+        if not isinstance(names, dict) or len(names) > 12 or any(
+            key not in selected or not isinstance(value, str) or not value.strip() or len(value) > 160
+            for key, value in names.items()
+        ):
+            raise ValueError()
     except (ValueError, TypeError):
         raise HTTPException(status_code=400, detail="Selecione de 1 a 12 perfis vocais para esta transcrição.")
     profiles = []
@@ -1228,6 +1283,9 @@ def transcrever_com_vozes(
         # Reuse the reference boundary's path/owner validation, including legacy media.
         inspecionar_referencia(str(actor["user_id"]), Path(profile["reference_path"]), "")
         profiles.append({"profile_id": profile_id, "label": profile["name"], "audio_path": profile["reference_path"]})
+        declared_name = names.get(profile_id) or profile.get("speaker_name") or ""
+        if declared_name:
+            profiles[-1]["speaker_name"] = declared_name.strip()
     extension = Path(audio_file.filename or "audio.wav").suffix.lower()
     if extension not in SUPPORTED_TRANSCRIPTION_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
@@ -1253,7 +1311,7 @@ def transcrever_com_vozes(
             result = subprocess.run(
                 [str(VOICE_SPEAKERS_TOOL), str(VOICES), str(actor["user_id"]),
                  str(WORKSPACE / "var/run/voice_worker.sock"), str(BASE / "var/voices")],
-                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles}),
+                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles, "diarize": diarize}),
                 capture_output=True, text=True,
             )
         except OSError as exc:

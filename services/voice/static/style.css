@@ -53,9 +53,62 @@
 .qwen-reference{padding:12px;border:1px solid var(--line);border-radius:8px;background:#f6f9fc}.qwen-reference[hidden]{display:none}.qwen-reference h3{font-size:.85rem;margin:0 0 8px}.qwen-reference p{font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}.qwen-reference audio{width:100%;margin:8px 0}.qwen-reference textarea{padding:8px;border:1px solid var(--line);min-height:110px;font-size:.82rem;line-height:1.45}.qwen-reference .reference-check{display:flex;align-items:flex-start;gap:8px;line-height:1.5;margin:12px 0}.reference-check input{width:auto;flex:0 0 auto;margin-top:4px}.qwen-reference select{width:100%}
 /* Local transcription review */
 #transcribeResultArea[hidden]{display:none!important}
+#transcribeResultArea{min-width:0}#transcribeResultArea>.transcript-header{flex-wrap:wrap}#transcribeResultArea>.transcript-header>div{flex-wrap:wrap}
 #transcriptSpeakerProfiles{display:block;width:100%;max-width:32rem;margin:8px 0;padding:8px}
 #transcriptSpeakerHelp{font-size:.8rem;line-height:1.5}
-.transcript-speaker-segment{padding:14px;margin:10px 0;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
-.transcript-speaker-segment p{white-space:pre-wrap}
-.transcript-speaker-segment label{display:block;margin-top:10px}
-.transcript-speaker-segment select{max-width:100%;padding:6px}
+.transcript-speaker-names{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:12px 0}
+.transcript-speaker-names label{display:flex;flex-direction:column;gap:7px;font-size:.85rem}
+.transcript-speaker-names input{padding:9px;border:1px solid #c8d7e2;border-radius:6px;font:inherit}
+#transcriptMissingReferences{font-size:.85rem;line-height:1.6;color:#85602e}
+#transcriptSpeakersResult[hidden]{display:none}
+.transcript-import{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.voice-profile-fields{max-width:1220px;margin:0 auto 20px;border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.voice-profile-fields legend{font-size:.85rem;font-weight:700}.voice-profile-fields label,.voice-metadata-dialog label{display:flex;flex-direction:column;gap:7px;font-size:.85rem}
+.voice-profile-fields label:last-of-type,.voice-profile-fields p{grid-column:1/-1}.voice-profile-fields p{font-size:.8rem;line-height:1.6;color:var(--muted);margin:0}
+.voice-profile-fields input,.voice-profile-fields textarea,.voice-metadata-dialog input,.voice-metadata-dialog textarea{width:100%;font:inherit;padding:10px;border:1px solid #c8d7e2;border-radius:6px}
+.voice-metadata-dialog{width:min(520px,calc(100vw - 30px));border:1px solid var(--line);border-radius:12px;padding:24px;color:var(--ink)}
+.voice-metadata-dialog::backdrop{background:#10263d88}.voice-metadata-dialog form{display:grid;gap:16px}.voice-metadata-dialog h2{font-size:1.2rem;margin:0}.voice-metadata-dialog p{font-size:.8rem;line-height:1.6;color:var(--muted)}.voice-metadata-dialog form>div{display:flex;gap:10px;justify-content:flex-end}
+.file-row>div:last-child{flex-wrap:wrap}
+.file-columns>*,.file-list{min-width:0}.file-row>div:first-child{flex:1 1 0;min-width:0}.file-row>div:last-child{flex:0 1 auto;max-width:55%}
+.transcript-import label{display:inline-flex;align-items:center;padding:9px 12px;cursor:pointer}
+.transcript-import span{font-size:.8rem;color:var(--muted)}
+#transcriptSpeakersResult{font-size:.95rem;min-width:0}
+.transcript-overview{padding:24px;background:#f2f8fa;border:1px solid #c8dde5;border-radius:12px;margin:8px 0 18px}
+.transcript-eyebrow{font-size:.7rem;letter-spacing:.12em;font-weight:800;color:#3e6479}
+#transcriptSpeakersStatus{font-size:1.35rem;line-height:1.4;margin:8px 0 18px}
+.transcript-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.transcript-stats div{display:flex;flex-direction:column;gap:4px}
+.transcript-stats strong{font-size:1.7rem;font-variant-numeric:tabular-nums}
+.transcript-stats span{font-size:.78rem;line-height:1.4;color:#466075}
+#transcriptComparedProfiles,#transcriptSpeakerDiagnostics{font-size:.85rem;line-height:1.7;overflow-wrap:anywhere;margin:16px 0 0}
+.transcript-diagnostics{margin-top:14px}.transcript-diagnostics summary{cursor:pointer;font-size:.85rem;color:#245970}
+.transcript-voices{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.transcript-voice-pill{padding:8px 12px;border:1px solid #a0cfc6;background:#fff;color:#176a5a;border-radius:99px;font-size:.85rem;cursor:pointer}
+.transcript-review-player{position:sticky;top:78px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 12px #10263d0a}
+.transcript-review-player audio{width:100%;height:42px}.transcript-review-player audio[hidden]{display:none}
+#transcriptAudioHint{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}.transcript-review-player label{cursor:pointer}
+.transcript-review-tools{display:grid;grid-template-columns:2fr 1.5fr 1fr 1fr 1fr;gap:12px;padding:18px 0 12px}
+.transcript-anonymous-groups{display:grid;gap:12px;margin-top:14px}.transcript-group-card{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border:1px solid #bed8dc;background:#fff;border-radius:8px}.transcript-group-card input{max-width:100%;padding:8px;font:inherit;border:1px solid #c8d7e2;border-radius:6px;min-width:0}.transcript-group-card small{flex-basis:100%;font-size:.75rem;color:var(--muted);line-height:1.5}
+.transcript-review-tools label{display:flex;flex-direction:column;gap:7px;font-size:.8rem;font-weight:700;min-width:0}
+.transcript-review-tools input,.transcript-review-tools select,.transcript-review-row select{width:100%;padding:9px 10px;font:inherit;font-weight:400;color:var(--ink);background:#fff;border:1px solid #c8d7e2;border-radius:6px;min-width:0}
+.transcript-review-actions{display:flex;flex-wrap:wrap;gap:8px}.transcript-review-actions .chip-button,.transcript-pagination .chip-button{font-size:.8rem;padding:8px 12px}
+#transcriptSpeakersResult .transcript-review-note{font-size:.8rem;line-height:1.6;color:var(--muted);margin:12px 0}
+#transcriptReviewResults{font-size:.8rem;line-height:1.6;margin:14px 0;color:#526d82}
+.transcript-reading-block{padding:22px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.transcript-reading-block header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.transcript-block-voice{font-weight:700;font-size:.85rem;color:#536479}.transcript-block-voice.suggested{color:#167059}
+.transcript-block-time{font-size:.8rem;color:#64778c;font-variant-numeric:tabular-nums}
+#transcriptSpeakersResult .transcript-reading-text{font-size:1rem;line-height:1.9;color:#19374e;margin:0 0 12px;white-space:normal}
+.transcript-phrase{display:inline;padding:0 2px;border:0;border-radius:3px;font:inherit;color:inherit;background:transparent;text-align:left;cursor:pointer;white-space:normal}
+.transcript-phrase:disabled{color:inherit;opacity:1;cursor:text}.transcript-phrase:hover:not(:disabled){background:#eaf4f3}.transcript-phrase.active{background:#d0eee5;outline:1px solid #72baa5}.transcript-phrase[data-reviewed="true"]{text-decoration:underline;text-decoration-color:#78b7a8;text-underline-offset:4px}
+.transcript-block-review>summary{display:inline-block;font-size:.8rem;color:#21716c;cursor:pointer;padding:5px 0}
+.transcript-review-row{display:grid;grid-template-columns:auto minmax(120px,1fr) minmax(180px,260px);gap:10px;align-items:start;padding:14px;background:#f7fafc;border-top:1px solid #e3ebf1;font-size:.85rem;line-height:1.6}
+.transcript-review-row>.chip-button{font-size:.8rem;padding:6px;font-variant-numeric:tabular-nums}.transcript-score-details{grid-column:2/-1;color:#526b80;font-size:.8rem}.transcript-score-details summary{cursor:pointer}
+#transcriptSpeakersResult .transcript-score-details p{font-size:.8rem;line-height:1.6}
+.transcript-pagination{display:flex;gap:16px;justify-content:center;align-items:center;padding:20px 0;font-size:.85rem}.transcript-pagination button:disabled{opacity:.4;cursor:default}
+.transcript-empty{padding:30px;background:#f5f8fa;border-radius:8px}
+#transcriptTextEditor{margin-top:16px;border:1px solid var(--line);padding:14px;border-radius:8px}
+#transcriptTextEditor summary{cursor:pointer;font-size:.85rem;font-weight:700}#transcriptTextEditor p{font-size:.8rem;line-height:1.5}
+#transcribedFullText{width:100%;font-size:1rem;line-height:1.8;margin-top:10px;min-height:220px}
+@media(max-width:760px){.transcript-review-tools{grid-template-columns:1fr 1fr}.transcript-stats{grid-template-columns:1fr 1fr}.transcript-overview{padding:18px}.transcript-review-row{grid-template-columns:auto 1fr}.transcript-review-row select{grid-column:1/-1}.transcript-score-details{grid-column:1/-1}.transcript-review-player{top:68px}}
+@media(max-width:450px){.transcript-review-tools,.voice-profile-fields{grid-template-columns:1fr}.transcript-review-actions{display:grid}.transcript-pagination{gap:8px}.file-row{flex-wrap:wrap}.file-row>div:last-child{max-width:100%}}

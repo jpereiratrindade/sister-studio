@@ -39,6 +39,44 @@ confinados ao proprietário, e logs não recebem texto, vetores ou nomes.
 Nenhum conteúdo é enviado ao SisTer ou a provedores; somente pesos públicos
 podem ser baixados. A fronteira de segurança da LAN permanece aplicável.
 
+A revisão solicitada pelo operador acrescenta motivos de abstenção, similaridade
+por referência selecionada e comparação entre essas referências. São os mesmos
+derivados vocais restritos, com finalidade de explicar ambiguidades e conferir
+as amostras, sem transformar similaridade em confirmação de identidade. Não se
+reduzem os limiares para forçar atribuições. Esses campos seguem a retenção em
+memória e a exportação explícita do resultado, sem caminhos ou embeddings.
+
+O navegador pode reabrir JSON/SRT selecionado explicitamente e anexar o áudio
+original apenas para escuta. Esses arquivos não são enviados ao servidor nem
+usados em nova inferência. Rótulos de SRT têm origem não verificada e não se
+tornam reconhecimento automático ou aprovação humana. Busca, filtros, contagens
+e blocos são apresentação local; não inferem turnos de fala nem alteram a
+evidência original. A exportação de revisão TXT inclui tempos e rótulos. O
+contrato versionado acima registra esses novos campos e formatos. O responsável
+pela decisão continua sendo o operador que pediu essa revisão nesta sessão.
+
+Por solicitação explícita do mesmo operador, os perfis passam a ter nome editável,
+nome do falante declarado e observações opcionais já na clonagem. O contrato
+`contracts/voice_profile_v1.json` delimita leitura e edição por proprietário.
+Nomes e observações vinculados à voz são pessoais/restritos, ficam na linha
+existente do perfil no PostgreSQL e são eliminados com o perfil. A finalidade é
+organizar referências e corrigir seus rótulos, não confirmar identidade.
+Vários perfis com o mesmo nome de falante informado pelo operador são referências
+da mesma pessoa para a comparação; não se infere isso só por similaridade.
+Migrações passam a ser registradas para que renomeações legadas não sobrescrevam
+edições futuras. Não há novo acesso externo ou logs de nomes/observações.
+
+O operador também pediu separação por Voz 1, Voz 2 etc. Essa etapa agrupa
+características vocais temporárias em C++20, sem exigir uma pessoa cadastrada.
+É uma estimativa não calibrada, sujeita a misturar ou dividir falantes e incapaz
+de separar sobreposição. Números só têm significado dentro da gravação. Grupos,
+nomes humanos e vínculos por trecho seguem a mesma classificação e retenção
+em memória/exportação explícita do relatório; vetores e centróides não são
+persistidos ou exportados. Nomear um grupo não altera evidência automática e
+preserva correções individuais. Direitos de acesso, correção e eliminação e a
+base aplicável a vozes de terceiros continuam sob as responsabilidades já
+definidas; a decisão local é do operador solicitante nesta sessão.
+
 Este documento estabelece requisitos de engenharia para o tratamento de dados
 pessoais no Sister-Studio e em integrações com o SisTer. Ele não substitui
 avaliação jurídica da implantação concreta.

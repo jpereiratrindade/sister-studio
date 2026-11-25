@@ -1,0 +1,33 @@
+{
+  "contract_id": "sister.voice-profile",
+  "version": "1.0.0",
+  "scope": "private_local_owner_only",
+  "create": "POST /voice/export multipart fields profile_name, speaker_name and notes alongside existing audio/language/reference_text",
+  "read": "GET /api/voices/{profile_id}/metadata",
+  "update": "PATCH /api/voices/{profile_id}/metadata",
+  "metadata": {
+    "name": "profile display name; required on update; up to 160 Unicode characters; default numbered name on creation if blank",
+    "speaker_name": "optional operator-declared person label; up to 160 Unicode characters; equal nonempty names explicitly group multiple references of one speaker",
+    "notes": "optional sample description, up to 1000 Unicode characters",
+    "language": "existing profile language, read only in metadata editing"
+  },
+  "validation": "C++20 sister_voice_reference metadata mode; trim names and normalize whitespace; reject control characters and oversize input",
+  "persistence": {
+    "store": "existing owner-scoped PostgreSQL voice_profiles row; audio stays under var",
+    "migration": "006_voice_profile_metadata.sql adds speaker_name and notes without replacing audio or profiles",
+    "migration_tracking": "voice_schema_migrations prevents legacy data-transform migrations from running again and undoing user-edited names",
+    "retention": "while the profile exists; existing owner deletion removes row and metadata",
+    "historical_reports": "immutable snapshots of names used at recognition time; edits do not rewrite evidence or claim recognition retrospectively"
+  },
+  "privacy": {
+    "classification": "personal profile labels and voice-linked content; restricted",
+    "purpose": "operator-requested identification, description, correction and grouping of locally registered voice references",
+    "identity_status": "operator-declared only, never biometric confirmation",
+    "decision_owner": "local operator requesting metadata creation and editing in this session",
+    "third_party_voices": "controller must establish the applicable legal basis before use",
+    "external_sharing": "denied",
+    "access": "same technical owner as the existing profile in LAN deployment; foreign or absent profiles return 404",
+    "logs": "no profile names, notes, audio or transcripts in application logs",
+    "rights": "read, edit and delete through existing profile controls"
+  }
+}
