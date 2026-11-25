@@ -213,6 +213,7 @@ class FidelityTests(unittest.TestCase):
             with patch.object(worker, 'get_whisper_pipeline', return_value=pipeline):
                 result = worker.transcribe(worker.TranscribeRequest(audio_path=str(audio), word_timestamps=True))
             self.assertEqual(pipeline.call_args.kwargs['return_timestamps'], 'word')
+            self.assertEqual(pipeline.call_args.kwargs['batch_size'], 1)
             self.assertEqual(set(pipeline.call_args.kwargs['generate_kwargs']), {'task', 'language'})
             self.assertEqual(result['timestamp_granularity'], 'word')
             self.assertEqual(result['revision'], 'test-revision')

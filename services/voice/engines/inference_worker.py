@@ -504,7 +504,9 @@ def _transcribe(req: TranscribeRequest):
     if req.language and req.language not in ("auto", "detect"):
         gen_kwargs["language"] = req.language
 
-    batch_size = 8 if torch.cuda.is_available() else 4
+    # Eager Whisper attention (especially word alignment) can exhaust a 24 GB
+    # GPU with eight 30-second windows. Keep inference memory bounded per window.
+    batch_size = 1
     # Decode locally with libsndfile: the isolated inference image need not ship
     # FFmpeg. Passing a filename delegates decoding to transformers' FFmpeg CLI.
     from math import gcd
