@@ -1,4 +1,6 @@
-// Local voice execution state. No text, reference audio or credentials are stored here.
+// Local execution state and owner-scoped transcription results/listening audio.
+#include "sister_audio/voice_speakers.hpp"
+#include "voice_review.hpp"
 #include <chrono>
 #include <cerrno>
 #include <csignal>
@@ -12,6 +14,8 @@
 #include <sys/file.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <algorithm>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -22,6 +26,9 @@ std::string read(const fs::path& path) {
 }
 void write(const fs::path& path, const std::string& value) {
     const auto temporary = path.string() + "." + std::to_string(getpid()) + ".tmp";
+    const auto fd=open(temporary.c_str(),O_CREAT|O_EXCL|O_WRONLY,0600);
+    if(fd<0)throw std::runtime_error("Cannot create private state");
+    close(fd);
     std::ofstream stream(temporary);
     stream << value;
     stream.close();
@@ -41,7 +48,8 @@ long long now() {
 bool running(const std::string& state) {
     return state == "running" || state == "cancelling";
 }
-std::string status(const fs::path& directory, const std::string& id) {
+std::string status(const fs::path& directory, const std::string& id, bool include_result = true) {
+    if (fs::is_symlink(directory)) return "null";
     auto state = read(directory / "state");
     if (state.empty()) {
         return "null";
@@ -50,14 +58,22 @@ std::string status(const fs::path& directory, const std::string& id) {
         const auto pid = std::stoi(read(directory / "pid"));
         if (pid <= 1 || (kill(pid, 0) != 0 && errno == ESRCH)) {
             state = "failed";
+            fs::remove(directory / "audio.wav");
             write(directory / "state", state);
             write(directory / "finished", std::to_string(now()));
         }
     }
     const auto progress = read(directory / "progress.json");
-    const auto result = state == "completed" ? read(directory / "result.json") : "";
+    auto result = include_result && state == "completed" ? read(directory / "result.json") : "";
+    if(!result.empty() && !fs::is_symlink(directory/"review.json") && fs::is_regular_file(directory/"review.json")) {
+        auto data=nlohmann::json::parse(result);
+        sister_audio::apply_review(data,nlohmann::json::parse(read(directory/"review.json")));
+        data["srt"]=sister_audio::speaker_srt(data["speaker_analysis"]);
+        result=data.dump();
+    }
     return "{\"id\":\"" + id + "\",\"status\":\"" + state + "\",\"started_at\":" +
            read(directory / "started") + ",\"progress\":" + (progress.empty() ? "null" : progress) +
+           ",\"audio_available\":" + (state == "completed" && !fs::is_symlink(directory / "audio.wav") && fs::is_regular_file(directory / "audio.wav") ? "true" : "false") +
            ",\"result\":" + (result.empty() ? "null" : result) + "}";
 }
 class Lock {
@@ -85,19 +101,39 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Invalid owner");
         }
         const auto owner_root = root / owner;
+        if (fs::is_symlink(owner_root)) throw std::runtime_error("Invalid owner directory");
         fs::create_directories(owner_root);
         fs::permissions(owner_root, fs::perms::owner_all);
         const Lock lock(owner_root / ".lock");
         // Terminal operational state expires after 24h; generated media has its own lifecycle.
         for (const auto& entry : fs::directory_iterator(owner_root)) {
-            if (!entry.is_directory() || !uuid(entry.path().filename().string())) {
+            if (entry.is_symlink() || !entry.is_directory() || !uuid(entry.path().filename().string())) {
                 continue;
             }
             const auto state = read(entry.path() / "state");
             const auto finished = read(entry.path() / "finished");
-            if (!running(state) && !finished.empty() && now() - std::stoll(finished) > 86400) {
+            if (!(root.filename() == "transcription_jobs" && state == "completed") &&
+                !running(state) && !finished.empty() && now() - std::stoll(finished) > 86400) {
                 fs::remove_all(entry.path());
             }
+        }
+        if (action == "list" && root.filename() == "transcription_jobs") {
+            std::vector<std::pair<long long, std::string>> jobs;
+            for (const auto& entry : fs::directory_iterator(owner_root)) {
+                if (entry.is_symlink() || !entry.is_directory() || !uuid(entry.path().filename().string())) continue;
+                const auto started = read(entry.path() / "started");
+                if (!started.empty()) jobs.emplace_back(std::stoll(started), entry.path().filename().string());
+            }
+            std::sort(jobs.rbegin(), jobs.rend());
+            std::cout << '[';
+            bool first = true;
+            for (const auto& job : jobs) {
+                if (!first) std::cout << ',';
+                first = false;
+                std::cout << status(owner_root / job.second, job.second, false);
+            }
+            std::cout << "]\n";
+            return 0;
         }
         if (action == "active") {
             const auto id = read(owner_root / "active");
@@ -109,6 +145,58 @@ int main(int argc, char** argv) {
         }
         const std::string id(argv[4]);
         const auto directory = owner_root / id;
+        if (fs::is_symlink(directory)) throw std::runtime_error("Invalid execution directory");
+        if(action=="save-review" && root.filename()=="transcription_jobs") {
+            if(read(directory/"state")!="completed" || fs::is_symlink(directory/"result.json") || fs::is_symlink(directory/"review.json"))return 76;
+            std::string body;char buffer[4096];
+            while(std::cin.read(buffer,sizeof(buffer))||std::cin.gcount()) {body.append(buffer,static_cast<std::size_t>(std::cin.gcount()));if(body.size()>2*1048576)return 74;}
+            try {
+                const auto input=nlohmann::json::parse(body);
+                const auto previous=fs::exists(directory/"review.json")?nlohmann::json::parse(read(directory/"review.json")).at("version").get<unsigned>():0u;
+                if(input.at("version").get<unsigned>()!=previous)return 75;
+                auto review=sister_audio::validate_review(input,nlohmann::json::parse(read(directory/"result.json")));
+                review["version"]=previous+1;
+                write(directory/"review.json",review.dump());
+                fs::permissions(directory/"review.json",fs::perms::owner_read|fs::perms::owner_write);
+                std::cout<<"{\"version\":"<<previous+1<<"}\n";
+                return 0;
+            } catch(const std::exception&) {return 74;}
+        }
+        if (action == "attach-audio" && root.filename() == "transcription_jobs") {
+            if (argc != 7) throw std::runtime_error("Expected normalized audio and voice root");
+            const auto state = read(directory / "state");
+            if (state != "running" && state != "completed") throw std::runtime_error("Execution cannot retain audio");
+            const auto source = fs::canonical(argv[5]);
+            const auto allowed = fs::canonical(fs::path(argv[6]) / owner);
+            const auto source_job=source.parent_path();
+            const bool retained_source=source.filename()=="audio.wav" && uuid(source_job.filename().string()) &&
+                source_job.parent_path()==fs::canonical(owner_root) && read(source_job/"state")=="completed";
+            if ((source.parent_path() != allowed && !retained_source) || !fs::is_regular_file(source) || fs::file_size(source) > 512 * 1048576ULL)
+                throw std::runtime_error("Invalid audio scope");
+            std::ifstream audio(source, std::ios::binary);
+            char header[12]{}; audio.read(header, sizeof(header));
+            if (audio.gcount() != 12 || std::string(header,4) != "RIFF" || std::string(header+8,4) != "WAVE")
+                throw std::runtime_error("Expected normalized WAV");
+            if (fs::exists(directory / "audio.wav")) throw std::runtime_error("Audio already retained");
+            const auto temporary = directory / "audio.pending.wav";
+            bool copied = false;
+            try {
+                fs::copy_file(source, temporary);
+                copied = true;
+                fs::permissions(temporary, fs::perms::owner_read | fs::perms::owner_write);
+                fs::rename(temporary, directory / "audio.wav");
+            } catch (...) { if (copied) fs::remove(temporary); throw; }
+            std::cout << status(directory, id) << '\n';
+            return 0;
+        }
+        if (action == "delete" && root.filename() == "transcription_jobs") {
+            status(directory, id, false);
+            if (running(read(directory / "state"))) return 73;
+            fs::remove_all(directory);
+            if (read(owner_root / "active") == id) fs::remove(owner_root / "active");
+            std::cout << "null\n";
+            return 0;
+        }
         if (action == "start") {
             if (argc != 6 || std::stoi(argv[5]) <= 1) {
                 throw std::runtime_error("Invalid process");
@@ -149,6 +237,7 @@ int main(int argc, char** argv) {
                 write(directory / "result.json", result);
                 write(directory / "state", "completed");
             } else {
+                fs::remove(directory / "audio.wav");
                 write(directory / "state", fs::exists(directory / "cancel") ? "cancelled" : "failed");
             }
             write(directory / "finished", std::to_string(now()));

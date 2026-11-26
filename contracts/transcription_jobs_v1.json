@@ -7,14 +7,43 @@
     "POST /api/transcribe-speakers": "optional multipart job_id UUID enables tracking",
     "GET /api/transcription-jobs/active": "owner-scoped last job or null",
     "GET /api/transcription-jobs/{id}": "owner-scoped status or null",
-    "POST /api/transcription-jobs/{id}/cancel": "cooperative cancellation; no process-wide kill"
+    "POST /api/transcription-jobs/{id}/cancel": "cooperative cancellation; no process-wide kill",
+    "GET /api/transcription-jobs": "owner-scoped job summaries, newest first; excludes result content",
+    "DELETE /api/transcription-jobs/{id}": "delete terminal job and report; refuses running/cancelling with 409",
+    "GET /api/transcription-jobs/{id}/audio": "owner-scoped retained normalized WAV for listening; private no-store, 404 for absent or foreign audio",
+    "POST /api/transcription-jobs/{id}/reanalyze": "owner-scoped completed report with retained audio and word timestamps; multipart new job_id and optional expected_speakers; native reanalysis reuses ASR; original remains unchanged",
+    "PUT /api/transcription-jobs/{id}/review": "owner-scoped completed report; JSON version, segments human_review, group_reviews, references; C++ validates against immutable original; 409 stale version; 400 invalid; 404 foreign/absent",
+    "POST /api/transcription-jobs/{id}/identify": "multipart new job_id; uses only saved confirmed references of source job; creates independent report/audio; preserves original automatic evidence and individual human reviews; vectors only in private pipes"
   },
-  "states": ["running", "cancelling", "cancelled", "completed", "failed"],
-  "progress": {"phase": "loading|transcribing|speakers|finalizing", "completed": "processed windows", "total": "known speaker window total or null", "percent": "percentage of current stage only, null when unknown"},
+  "states": [
+    "running",
+    "cancelling",
+    "cancelled",
+    "completed",
+    "failed"
+  ],
+  "progress": {
+    "phase": "loading|transcribing|diarizing|identifying|speakers|finalizing",
+    "completed": "processed windows",
+    "total": "known speaker window total or null",
+    "percent": "percentage of current stage only, null when unknown"
+  },
   "storage": "var/run/transcription_jobs/{owner}/{uuid}; private directory",
-  "retention": "terminal state and completed report removed on owner query after 24 hours",
+  "retention": "completed reports and retained listening audio remain until owner deletion; failed/cancelled operational state expires after 24h, audio removed on failure/cancellation",
   "result_limit_bytes": 16777216,
-  "privacy": "restricted transcript and existing speaker report; no audio or embeddings; no external sharing",
+  "privacy": "restricted transcript, existing speaker report and normalized listening audio; no embeddings; no external sharing; native turn cache contains times, group indices and silhouettes only, no vectors",
   "cancellation": "checked between decoder steps and speaker windows; loading may delay; cancellation wins completion race; no partial result",
-  "limitations": ["Requests started without job_id cannot be recovered or controlled retroactively", "Inference total time is unknown", "Backend restart may interrupt requests"]
+  "limitations": [
+    "Requests started without job_id cannot be recovered or controlled retroactively",
+    "Inference total time is unknown",
+    "Backend restart may interrupt requests"
+  ],
+  "audio": "tracked uploads retain a private normalized WAV in the job directory, served only for completed jobs; deletion removes report and audio together; legacy jobs may lack audio",
+  "reanalysis": "creates independent result/audio copy; source_job_id and transcription_reused=true record provenance; existing human labels are not blindly transferred to new group numbering",
+  "review": {
+    "storage": "separate private review.json; retained until job deletion; immutable result.json remains unchanged",
+    "version": "optimistic unsigned version starting at 0; successful save increments under owner lock",
+    "references": "maximum 60 confirmed intervals of 2..30 seconds, at most 12 named participants; at least two independent non-overlapping samples/person and two competing people needed for suggestions",
+    "reopen": "status overlays separately saved human reviews/references and regenerates SRT; stale reference identity suggestions disabled after changed references"
+  }
 }

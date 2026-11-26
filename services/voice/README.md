@@ -247,8 +247,10 @@ não identificadas. Mesmo uma sugestão forte exige escuta. O operador pode ouvi
 o trecho e confirmar/corrigir seu falante; essa revisão fica separada da evidência
 automática. JSON exporta os tempos, a sugestão e a revisão, e SRT distingue
 nomes possíveis dos nomes conferidos. Edições do texto completo não alteram os
-trechos reconhecidos nem as legendas. Nada desse resultado é salvo no servidor;
-recarregar a página descarta as revisões. Contrato: `contracts/voice_speakers_v1.json`.
+trechos reconhecidos nem as legendas. O resultado original de trabalhos acompanhados
+fica em **Transcrições salvas** até exclusão manual; revisões humanas na página
+precisam ser exportadas para não se perderem ao recarregar.
+Contrato: `contracts/voice_speakers_v1.json`.
 
 Referência técnica do modelo e da dependência dos limiares ao conjunto de dados:
 [Microsoft WavLM para verificação de locutor](https://huggingface.co/microsoft/wavlm-base-plus-sv).
@@ -256,7 +258,8 @@ Referência técnica do modelo e da dependência dos limiares ao conjunto de dad
 A revisão mostra contagens de sugestões, trechos não identificados e revisões
 humanas, com filtros por voz/situação e busca no texto. Blocos de leitura e
 paginação reduzem a fragmentação sem inferir turnos de fala. Clique em uma frase
-para ouvi-la; abra **Conferir trechos** para corrigir seu falante e consultar a
+para ouvi-la; use **Indicar / corrigir autor** para escrever um nome livre por
+trecho, sem exigir perfil cadastrado, ou selecionar um perfil e consultar a
 comparação original. A reprodução destaca a frase, e **Ir ao trecho em
 reprodução** encontra sua página. As exportações incluem todos os trechos,
 independentemente dos filtros; **Baixar revisão em TXT** inclui tempos e rótulos.
@@ -280,7 +283,7 @@ para comparação, com orientação para cadastrar uma nova amostra. Nenhum nome
 de pessoa é inferido a partir de um rótulo legado. Relatórios antigos conservam
 seus nomes originais. Contrato: `contracts/voice_profile_v1.json`.
 
-Marque **Separar falantes em Voz 1, Voz 2…** para estimar grupos sem referências
+**Separar falantes em Voz 1, Voz 2…** vem marcada para estimar grupos sem referências
 cadastradas. O agrupamento C++ usa similaridade entre janelas vocais, não nomes
 ou texto; não são turnos exatos e grupos podem misturar/dividir pessoas. Ouça as
 falas e informe um nome no cartão do grupo. **Aplicar nome às falas do grupo**
@@ -289,11 +292,72 @@ correções individuais. JSON guarda separadamente grupos, comparação automát
 e revisão humana; SRT/TXT usam os nomes conferidos. Grupos não identificam pessoas
 por si só, e sua numeração só vale para aquela gravação.
 
+Se souber a quantidade de pessoas, preencha **Pessoas esperadas** (1 a 12).
+Isso seleciona agrupamento global esférico em C++20, em vez da estimativa online.
+A tela e o JSON registram que a quantidade veio do operador: não é uma contagem
+detectada nem confirmação de identidades. Evidência idêntica ou insuficiente pode
+produzir menos grupos. Deixe o campo vazio para estimativa automática. O botão
+**Refazer com separação de falantes** solicita novamente o áudio original.
+
 A transcrição agora mostra etapa, tempo decorrido e botão **Cancelar transcrição**.
 Durante o Whisper, a barra é indeterminada e informa os blocos já processados;
 na análise vocal, mostra o percentual dos trechos dessa etapa. Atualizar a página
-recupera o trabalho e o relatório concluído, mantidos localmente por 24 horas.
-O áudio precisa ser anexado novamente para escuta após recarregar. Cancelar
+recupera trabalhos em andamento. **Transcrições salvas → Abrir resultado** reabre
+resultados concluídos, mantidos até exclusão manual. Trabalhos falhos/cancelados
+expiram após 24 horas. A lista também permite excluir trabalhos encerrados.
+Trabalhos novos guardam uma cópia normalizada para escuta, eliminada com o resultado.
+Os cartões permitem ouvir a primeira fala e outros trechos antes de atribuir autor.
+Trabalhos antigos sem cópia permitem anexar o áudio original uma vez. Cancelar
 interrompe cooperativamente o decoder e as janelas vocais; carregar pesos pode
 atrasar a resposta. Execuções iniciadas pela interface antiga não recebem
 acompanhamento retroativo. Contrato: `contracts/transcription_jobs_v1.json`.
+
+
+### Diarização por turnos e revisão por voz
+
+Instale o runtime nativo e modelos públicos com `scripts/setup_diarization.sh`
+(na raiz do workspace; Linux x86_64). O script fixa sherpa-onnx 2.0.3 e verifica
+SHA-256 dos downloads. Inferência e alinhamento são C++20, locais; não exigem
+Python adicional ou token de provedor. Modelos/runtime ficam exclusivamente em
+`var/`. Os links oficiais estão no instalador. A segmentação detecta turnos antes
+de agrupar texto, substituindo o agrupamento legado por janelas arbitrárias.
+
+Na revisão, ouça **amostras representativas** de cada voz e use **Aplicar nome às
+falas consistentes**. **Revisar exceções** reúne trocas/sobreposição, falta de
+alinhamento, turnos curtos e silhueta não positiva. Grupos continuam sendo
+estimativas; silhueta não é probabilidade de identidade. Amostras representativas
+vêm de pontos distintos e não são escolhidas entre as exceções quando há
+segmentos consistentes. Correções individuais ficam protegidas da nomeação em lote.
+
+**Melhorar separação por turnos** reanalisa um resultado salvo com áudio e tempos
+por palavra, reutilizando ASR e criando nova entrada. O resultado anterior continua
+acessível. A numeração de vozes pode mudar; nomes antigos precisam ser conferidos
+antes de reutilizar. Novas revisões humanas ainda exigem exportação JSON. Falta do
+runtime/modelos causa falha explícita, sem fingir equivalência com o método antigo.
+
+### Identificar participantes sem serviço externo
+
+Execute `scripts/setup_diarization.sh` na raiz do workspace para instalar runtime
+C++ sherpa-onnx e modelos locais de segmentação/CAM++ com hashes fixados. Não exige
+conta Hugging Face. Downloads contêm somente pesos públicos; áudio permanece local.
+
+Abra transcrição salva com turnos e áudio. Em **Identificar participantes por
+amostras confirmadas**, ouça e adicione duas falas separadas de cada pessoa, com
+2 a 30 segundos, marcando a confirmação de voz única. Use o mesmo nome para a
+mesma pessoa. **Salvar revisão e referências** mantém revisão no servidor;
+**Identificar usando referências salvas** salva e inicia nova análise, sem refazer
+texto. Abra o novo resultado na lista. Confira exemplos e confirme sugestões por
+pessoa; use **Revisar exceções** para ausências/conflitos. Salve novamente.
+
+Identidade por referência independe do número do grupo acústico. Dois grupos podem
+conter a mesma pessoa e um grupo pode conter pessoas diferentes. Referências
+inconsistentes/confundíveis e evidência insuficiente ficam pendentes. Limiares
+experimentais não certificam identidade ou cobertura dos participantes. Alterar
+amostras exige recalcular sugestões. Revisões individuais são preservadas.
+
+Revisão fica separada do resultado original, com controle de versão entre abas.
+Excluir transcrição remove áudio e referências juntos. JSON exporta revisão e
+intervalos, sem áudio ou vetores. Resultados antigos sem áudio/turnos precisam de
+nova separação antes de usar referências da reunião.
+
+Modelo selecionado: [CAM++ VoxCeleb](https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k), licença Apache 2.0 declarada pelo distribuidor. A contagem informada de participantes também exige referências para todos antes de atribuir nomes automaticamente.

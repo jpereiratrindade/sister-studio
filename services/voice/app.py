@@ -1213,17 +1213,25 @@ def gerar_srt(chunks: list[dict]) -> str:
     return "\n".join(linhas)
 
 
-def transcription_job(action, owner, job_id="", result=None):
+def transcription_job(action, owner, job_id="", result=None, audio_path=None):
     args = [str(VOICE_JOBS_TOOL), str(TRANSCRIPTION_JOBS), str(validar_id(str(owner))), action]
     if job_id:
         args.append(str(validar_id(job_id)))
     if action == "start":
         args.append(str(os.getpid()))
+    if action == "attach-audio":
+        args.extend([str(audio_path), str(VOICES)])
     try:
         response = subprocess.run(args, input=json.dumps(result) if result is not None else None,
                                   capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise HTTPException(503, "Controle de transcrição indisponível.") from exc
+    if response.returncode == 74:
+        raise HTTPException(400, "Revisão inválida. Confira nomes, trechos e referências de 2 a 30 segundos.")
+    if response.returncode == 75:
+        raise HTTPException(409, "Outra aba salvou uma revisão mais recente. Exporte sua revisão antes de reabrir a transcrição.")
+    if response.returncode == 76:
+        raise HTTPException(404, "Transcrição concluída não encontrada.")
     if response.returncode == 73:
         raise HTTPException(409, "Já existe uma transcrição em execução. Acompanhe ou cancele a atual.")
     if response.returncode:
@@ -1236,6 +1244,16 @@ def active_transcription_job(actor: dict = Depends(current_user)):
     return transcription_job("active", actor["user_id"])
 
 
+@app.get("/api/transcription-jobs")
+def list_transcription_jobs(actor: dict = Depends(current_user)):
+    return transcription_job("list", actor["user_id"])
+
+
+@app.delete("/api/transcription-jobs/{job_id}")
+def delete_transcription_job(job_id: str, actor: dict = Depends(current_user)):
+    return transcription_job("delete", actor["user_id"], job_id)
+
+
 @app.get("/api/transcription-jobs/{job_id}")
 def get_transcription_job(job_id: str, actor: dict = Depends(current_user)):
     return transcription_job("status", actor["user_id"], job_id)
@@ -1244,6 +1262,15 @@ def get_transcription_job(job_id: str, actor: dict = Depends(current_user)):
 @app.post("/api/transcription-jobs/{job_id}/cancel")
 def cancel_transcription_job(job_id: str, actor: dict = Depends(current_user)):
     return transcription_job("cancel", actor["user_id"], job_id)
+
+
+@app.get("/api/transcription-jobs/{job_id}/audio")
+def transcription_job_audio(job_id: str, actor: dict = Depends(current_user)):
+    state = transcription_job("status", actor["user_id"], job_id)
+    if not state or not state.get("audio_available"):
+        raise HTTPException(404, "Áudio desta transcrição indisponível.")
+    audio = TRANSCRIPTION_JOBS / str(validar_id(str(actor["user_id"]))) / str(validar_id(job_id)) / "audio.wav"
+    return FileResponse(audio, media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
 
 
 def tracked_transcription(function):
@@ -1273,6 +1300,56 @@ def tracked_transcription(function):
     return execute
 
 
+@app.put("/api/transcription-jobs/{job_id}/review")
+def save_transcription_review(job_id: str, payload: dict, actor: dict = Depends(current_user)):
+    return transcription_job("save-review", actor["user_id"], job_id, payload)
+
+
+@app.post("/api/transcription-jobs/{source_job_id}/identify")
+@tracked_transcription
+def identify_transcription_references(source_job_id: str, job_id: str = Form(...), actor: dict = Depends(current_user)):
+    owner = str(actor["user_id"])
+    source_job_id = str(validar_id(source_job_id))
+    source = transcription_job("status", owner, source_job_id)
+    if not source or source.get("status") != "completed" or not source.get("audio_available"):
+        raise HTTPException(404, "Transcrição com áudio salvo não encontrada.")
+    if not source.get("result", {}).get("speaker_analysis", {}).get("confirmed_references"):
+        raise HTTPException(400, "Salve amostras confirmadas antes de identificar os participantes.")
+    (VOICES / owner).mkdir(exist_ok=True)
+    transcription_job("attach-audio", owner, job_id, audio_path=TRANSCRIPTION_JOBS / owner / source_job_id / "audio.wav")
+    result = subprocess.run([str(VOICE_SPEAKERS_TOOL), str(VOICES), owner, str(WORKSPACE / "var/run/voice_worker.sock"), str(BASE / "var/voices")],
+        input=json.dumps({"source_job_id": source_job_id, "jobs_root": str(TRANSCRIPTION_JOBS), "identify_references": True,
+            "diarization_models": str(Path(os.getenv("SISTER_STUDIO_MODEL_DIR", WORKSPACE / "var/models")) / "diarization"),
+            "cancel_file": _TRANSCRIBE_CANCEL.get()}), capture_output=True, text=True)
+    if result.returncode:
+        raise HTTPException(503, "Identificação não concluída. Verifique o motor local e as referências salvas.")
+    return json.loads(result.stdout)
+
+
+@app.post("/api/transcription-jobs/{source_job_id}/reanalyze")
+@tracked_transcription
+def reanalyze_transcription(source_job_id: str, job_id: str = Form(...), expected_speakers: int = Form(0),
+                           actor: dict = Depends(current_user)):
+    if not isinstance(expected_speakers, int) or not 0 <= expected_speakers <= 12:
+        raise HTTPException(400, "Informe de 1 a 12 pessoas esperadas ou deixe a contagem automática.")
+    source_job_id = str(validar_id(source_job_id))
+    owner = str(actor["user_id"])
+    source = transcription_job("status", owner, source_job_id)
+    if not source or source.get("status") != "completed" or not source.get("audio_available"):
+        raise HTTPException(404, "Transcrição com áudio salvo não encontrada.")
+    if source.get("result", {}).get("timestamp_granularity") != "word":
+        raise HTTPException(400, "Esta transcrição precisa ser refeita com tempos por palavra antes de separar falantes.")
+    (VOICES / owner).mkdir(exist_ok=True)
+    transcription_job("attach-audio", owner, job_id, audio_path=TRANSCRIPTION_JOBS / owner / source_job_id / "audio.wav")
+    result = subprocess.run([str(VOICE_SPEAKERS_TOOL), str(VOICES), owner, str(WORKSPACE / "var/run/voice_worker.sock"), str(BASE / "var/voices")],
+        input=json.dumps({"source_job_id": source_job_id, "jobs_root": str(TRANSCRIPTION_JOBS), "profiles": [], "diarize": True,
+            "expected_speakers": expected_speakers, "diarization_models": str(Path(os.getenv("SISTER_STUDIO_MODEL_DIR", WORKSPACE / "var/models")) / "diarization"),
+            "cancel_file": _TRANSCRIBE_CANCEL.get()}), capture_output=True, text=True)
+    if result.returncode:
+        raise HTTPException(503, "Não foi possível concluir a separação por turnos. Verifique instalação do motor de diarização.")
+    return json.loads(result.stdout)
+
+
 @app.post("/api/transcribe")
 @tracked_transcription
 def transcrever_audio(
@@ -1296,6 +1373,8 @@ def transcrever_audio(
                 destino.write(chunk)
         normalized_path.touch(mode=0o600, exist_ok=False)
         normalizar_amostra_voz(raw_path, normalized_path, allow_long=True)
+        if isinstance(job_id, str) and job_id:
+            transcription_job("attach-audio", actor["user_id"], job_id, audio_path=normalized_path)
         info = transcrever_via_worker(normalized_path, language=language)
         if not info or not info.get("text"):
             raise HTTPException(
@@ -1326,10 +1405,14 @@ def transcrever_com_vozes(
     job_id: str = Form(""),
     speaker_names: str = Form("{}"),
     diarize: bool = Form(False),
+    expected_speakers: int = Form(0),
 ):
     """Owner-scoped upload bridge. C++ orchestrates ASR and speaker matching."""
     try:
         diarize = diarize.default if hasattr(diarize, "default") else diarize
+        expected_speakers = expected_speakers.default if hasattr(expected_speakers, "default") else expected_speakers
+        if not isinstance(expected_speakers, int) or not 0 <= expected_speakers <= 12 or (expected_speakers and not diarize):
+            raise HTTPException(400, "Informe de 1 a 12 pessoas esperadas com separação de falantes ativada.")
         selected = json.loads(profile_ids)
         if not isinstance(selected, list) or not (0 if diarize else 1) <= len(selected) <= 12 or not all(isinstance(item, str) for item in selected):
             raise ValueError()
@@ -1375,17 +1458,20 @@ def transcrever_com_vozes(
         normalized.chmod(0o600)
         if sf.info(normalized).duration > 3600:
             raise HTTPException(status_code=400, detail="A comparação de falantes aceita até uma hora de áudio.")
+        if isinstance(job_id, str) and job_id:
+            transcription_job("attach-audio", actor["user_id"], job_id, audio_path=normalized)
         try:
             result = subprocess.run(
                 [str(VOICE_SPEAKERS_TOOL), str(VOICES), str(actor["user_id"]),
                  str(WORKSPACE / "var/run/voice_worker.sock"), str(BASE / "var/voices")],
-                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles, "diarize": diarize, "cancel_file": _TRANSCRIBE_CANCEL.get()}),
+                input=json.dumps({"audio_path": str(normalized), "language": language, "profiles": profiles, "diarize": diarize, "expected_speakers": expected_speakers,
+                    "diarization_models": str(Path(os.getenv("SISTER_STUDIO_MODEL_DIR", WORKSPACE / "var/models")) / "diarization"), "cancel_file": _TRANSCRIBE_CANCEL.get()}),
                 capture_output=True, text=True,
             )
         except OSError as exc:
             raise HTTPException(status_code=503, detail="Comparação de falantes indisponível. Compile o módulo de áudio.") from exc
         if result.returncode != 0:
-            raise HTTPException(status_code=503, detail="Não foi possível transcrever com comparação vocal. Verifique se o motor está livre.")
+            raise HTTPException(status_code=503, detail="Não foi possível concluir análise vocal. Verifique estado do trabalho e instalação do motor de diarização.")
         info = json.loads(result.stdout)
         return info
     finally:

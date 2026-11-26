@@ -403,3 +403,192 @@ são segregadas por proprietário, sem compartilhamento externo ou novas portas.
 O operador pode cancelar e exportar; exclusão antecipada pode ser feita removendo
 o diretório local do trabalho. Aplicam-se a classificação restrita e as
 responsabilidades sobre vozes de terceiros já definidas neste documento.
+
+
+## Lista de transcrições salvas
+
+Por solicitação do operador nesta sessão, resultados concluídos da transcrição
+local passam a ser mantidos até exclusão explícita pelo proprietário, substituindo
+o prazo anterior de 24 horas somente para esses resultados. A finalidade é listar
+e reabrir texto, tempos e evidências vocais sem repetir a inferência após sair da
+página. O responsável pela decisão local é o operador solicitante; a definição da
+base legal aplicável a vozes de terceiros continua a cargo do controlador.
+
+O contrato `contracts/transcription_jobs_v1.json` acrescenta listagem de resumos
+por data, UUID e estado, sem conteúdo textual, e exclusão de trabalhos terminados.
+C++20 controla listagem, retenção e exclusão no mesmo diretório privado sob `var/`.
+Estados falhos/cancelados continuam expirando após 24 horas. A leitura do resultado
+mantém escopo por proprietário, sem caminhos internos, áudio ou embeddings. Não há
+novo consumidor externo. Revisões humanas na página continuam exigindo exportação
+explícita; não sobrescrevem o relatório salvo. A lista permite abrir/exportar e
+excluir resultados; trabalhos em execução devem ser cancelados antes de excluir.
+A fronteira LAN e a classificação restrita existentes permanecem aplicáveis.
+
+
+## Autoria manual por trecho e recuperação de tempos
+
+A correção do fluxo solicitada pelo operador nesta sessão acrescenta nome livre
+do autor em cada trecho, sem exigir perfil vocal cadastrado. Trata-se de revisão
+humana na página, não inferência de identidade: a sugestão original é preservada.
+Os nomes seguem a classificação pessoal/restrita, permanecem na memória da página
+e são guardados somente por exportação explícita JSON/SRT/TXT; reabrir o resultado
+original salvo não recupera revisões não exportadas. O contrato
+`contracts/voice_speakers_v1.json` registra o comportamento. Não há novo consumidor,
+log de nomes ou compartilhamento. O responsável local é o operador solicitante;
+a base aplicável a terceiros continua sob responsabilidade do controlador.
+
+A importação SRT preserva texto de intervalos invertidos ou sem duração com tempos
+nulos, sem inventar posições de escuta, e ignora legendas vazias. Resultados salvos
+sem análise vocal podem ser apresentados para revisão manual usando seu SRT, sem
+criar agrupamentos ou identidades automáticas. A separação anônima vem marcada na
+interface de nova transcrição, com limites experimentais explícitos; não afirma
+que a contagem estimada corresponde a todas as pessoas presentes.
+
+
+O mesmo operador informou seis pessoas no áudio e solicitou refazer a análise.
+A quantidade esperada pode ser declarada explicitamente por solicitação (1 a 12)
+para orientar agrupamento global de embeddings em C++20. O relatório registra
+`expected_speakers`, `count_source=operator` e o método; essa contagem não é
+apresentada como detecção automática nem confirmação de identidades. Evidência
+insuficiente ou idêntica pode produzir menos grupos. A quantidade é metadado
+restrito vinculado ao relatório, com a mesma retenção/exclusão. Vetores continuam
+temporários, sem exportação, persistência ou compartilhamento. O modo automático
+sem quantidade declarada permanece disponível. Nomes continuam sendo revisão
+humana explícita, independente dos agrupamentos e da contagem informada.
+
+
+## Escuta vinculada à transcrição salva
+
+Por solicitação explícita do operador nesta sessão, ouvir vários trechos e então
+atribuir autor passa a funcionar diretamente ao reabrir a transcrição. Trabalhos
+acompanhados retêm uma cópia WAV normalizada para escuta no diretório privado do
+trabalho sob `var/run/transcription_jobs/<owner>/<uuid>/audio.wav`, com permissão
+0600. Isso substitui a eliminação de todo áudio para esses trabalhos concluídos;
+o upload original e os temporários de inferência continuam sendo eliminados.
+A finalidade é revisar por escuta os grupos/trechos da transcrição já solicitada.
+O responsável local é o operador solicitante; a base aplicável a vozes de terceiros
+permanece sob responsabilidade do controlador.
+
+C++20 confina a origem ao diretório vocal do proprietário, aceita WAV normalizado,
+limita tamanho, copia em diretório privado e controla retenção/exclusão. A cópia
+fica até exclusão manual do trabalho, junto ao relatório; falha ou cancelamento
+remove o áudio retido. A rota privada de escuta exige o mesmo proprietário,
+retorna 404 para ausência/outro proprietário e usa Cache-Control private/no-store.
+Não há caminhos internos nas respostas, nova porta, embeddings persistidos ou
+compartilhamento externo. Aplicam-se a classificação restrita da voz e a fronteira
+LAN existente. O contrato `contracts/transcription_jobs_v1.json` registra a rota.
+JSON exportado pode incluir somente UUID local do trabalho para reabrir esse
+áudio autorizado; não incorpora mídia e não concede acesso a outro proprietário.
+A importação de arquivos continua sem upload de conteúdo. Trabalhos antigos sem
+áudio permitem selecionar o original uma vez no navegador. A reunião indicada
+explicitamente pelo operador pode ter sua cópia de escuta vinculada ao resultado
+já existente, sem repetir inferência nem alterar a evidência vocal.
+
+
+## Correção de autoria dentro de um trecho misto
+
+O operador informou explicitamente que, no trecho contendo a pergunta sobre a
+Embrapa, Marcos Borba fala até a interrogação e Carla continua em seguida. Essa
+revisão humana autoriza registrar as duas partes textuais, separadas da sugestão
+vocal original. O navegador permite declarar o ponto textual da troca e os nomes,
+sem atribuir um tempo acústico que não foi conferido. Texto e intervalo ASR são
+preservados; as partes precisam concatenar exatamente o texto original.
+
+`human_review.parts` segue a classificação pessoal/restrita dos nomes e a mesma
+retenção em memória/exportação explícita da revisão. JSON preserva partes, SRT/TXT
+indicam os dois autores dentro do intervalo original; nomear um grupo preserva
+essa correção individual. Não há nova inferência, compartilhamento, consumidor,
+embedding ou modificação da identidade automática. O responsável local é o
+operador que declarou a correção; base aplicável a terceiros permanece sob
+responsabilidade do controlador. A revisão solicitada pode ser preparada como
+artefato privado sob `var/recovery/` para importação explícita pelo operador,
+incluindo sua marcação já declarada de Carla no primeiro grupo. Esse artefato
+permanece até exclusão manual e pode ser consultado, exportado ou eliminado.
+
+
+## Diarização acústica nativa e revisão por grupos
+
+O operador solicitou nesta sessão separar falantes de forma consistente antes de
+nomear Voz 1, Voz 2 etc., revisando grupos e somente as exceções. A implementação
+C++20 passa a detectar turnos acústicos com sherpa-onnx 2.0.3, segmentação
+pyannote/segmentation-3.0 e embeddings WeSpeaker VoxCeleb ResNet34. Runtime e pesos
+públicos são instalados sob `var/tools/diarization/` e `var/models/diarization/`
+por `scripts/setup_diarization.sh`, com versões e SHA-256 fixados. Download recebe
+somente pesos/código públicos; áudio, texto, nomes e vetores não são enviados.
+O responsável local é o operador solicitante, permanecendo com o controlador a
+base aplicável a vozes de terceiros. Não há autenticação, porta ou consumidor novo.
+
+Processo C++ local usa WAV temporário privado 16 kHz e mantém embeddings somente
+em memória do runtime. O alinhamento C++ usa tempos ASR existentes, separa janelas
+em mudanças de falante e se abstém em sobreposição, cobertura insuficiente,
+tempo ausente, turno curto ou consistência não positiva. Silhueta positiva é
+indicador geométrico de agrupamento, não probabilidade de identidade nem limiar
+calibrado para PT-BR. Amostras representativas são selecionadas entre segmentos
+consistentes, em pontos distintos da gravação. Nomeação em lote exclui exceções
+e preserva revisões individuais. Ausência do runtime falha explicitamente, sem
+retornar ao agrupamento legado como se tivesse a mesma qualidade.
+
+Tempos de turnos, índices locais, escores de silhueta, motivos de exceção e índices
+de amostras são derivados vocais restritos, incorporados ao relatório existente
+com mesma retenção até exclusão manual. Um cache local opcional de turnos por
+versão/quantidade esperada pode ficar no diretório privado do trabalho de origem;
+contém somente esses derivados, nunca vetores, e é eliminado com o trabalho.
+Cópias de diagnóstico desta investigação podem ficar em `var/recovery/` até
+exclusão manual pelo operador. Temporários são removidos ao concluir/falhar;
+interrupção abrupta pode exigir limpeza local sob `var/`, como já documentado.
+
+Reanálise exige proprietário, trabalho concluído, áudio retido e tempos por
+palavra. C++ verifica escopo antes de ler os artefatos; uma nova entrada registra
+`source_job_id` e `transcription_reused`, com relatório e cópia de áudio próprios.
+Texto ASR não é refeito nem recebe nomes como sugestão. O relatório de origem e
+suas revisões permanecem independentes; nomes não são transferidos automaticamente
+entre numerações novas. A interface mantém a revisão aberta enquanto reanalisa.
+Cancelamento do processo de inferência nativa verifica sinal local entre blocos,
+sem encerrar o worker de voz; cancelamento prevalece sobre publicação do resultado.
+Consulta, escuta, exportação JSON/SRT/TXT, correção humana e exclusão seguem o
+mesmo proprietário. As rotas e campos são registrados nos contratos versionados
+de falantes e trabalhos, sem exposição de caminhos internos.
+
+## Referências confirmadas e revisão persistente da reunião
+
+O operador solicitou solução autônoma no produto e escolheu modelos livres locais,
+sem serviço pago ou cadastro obrigatório. O fluxo acrescenta intervalos de áudio
+confirmados explicitamente por pessoa, exclusivamente na gravação já autorizada.
+Não usa o PDF ou nomes de participantes como confirmação acústica, não cria perfil
+clonado, não consulta catálogo global e não envia conteúdo externamente. O operador
+solicitante é o responsável pela decisão local; cabe ao controlador definir a base
+aplicável às vozes de terceiros. Nomes, intervalos, sugestões e revisões são dados
+pessoais/derivados vocais restritos, potencialmente biométricos pela finalidade.
+
+C++20 salva `review.json` separado do `result.json` original, em diretório privado
+existente do trabalho. Contém somente revisões humanas, nomes de grupos, versão
+para concorrência e até 60 referências confirmadas de 2 a 30 segundos para até
+12 pessoas. A validação impede alteração do texto ASR por partes humanas e exige
+que intervalos caibam na gravação. Escrita privada e bloqueio por proprietário
+impedem sobrescrita concorrente silenciosa; versão antiga retorna conflito.
+O resultado reaberto combina revisão e evidência sem alterar o original.
+
+Inferência de referências usa CAM++ VoxCeleb via sherpa-onnx C++ local; pesos
+públicos têm SHA-256 fixado no instalador. Vetores trafegam somente em memória e
+pipe privado, sem arquivo, exportação ou log. WAV 16 kHz temporário e pedido com
+intervalos ficam em diretório 0700 sob `var/`, removido ao concluir/falhar. Morte
+abrupta pode deixar esses temporários privados, sujeitos à limpeza pelo operador.
+A diarização de novos trabalhos também usa CAM++, com cache separado daquele do
+modelo anterior. Limiares experimentais são registrados; similaridade não é
+probabilidade nem identificação confirmada.
+
+Comparação requer duas amostras independentes por pessoa e concorrentes distintos;
+referências incompatíveis/confundíveis e áudio insuficiente causam abstenção.
+Sobreposição não é separada em faixas. Nova análise conserva evidência original e
+revisões individuais. Conflitos com nomes aplicados anteriormente a grupos são
+expostos para conferência. Alterar referências invalida sugestões anteriores até
+recalcular. Confirmar sugestões em lote é ação humana explícita que pode substituir
+nomeações de grupo e preserva correções individuais.
+
+Os contratos `transcription_jobs_v1.json` e `voice_speakers_v1.json` registram rotas,
+campos e limites. Salvamento e leitura exigem o mesmo proprietário técnico; nenhum
+caminho interno ou vetor é retornado. Revisão/referências persistem até exclusão
+do trabalho, junto ao áudio retido; a exclusão elimina o conjunto. O operador pode
+consultar, escutar, corrigir/remover amostras, salvar, exportar e excluir. Exportações
+ficam sob responsabilidade do destino. Não há porta, autenticação ou consumidor
+externo novo; aplica-se a fronteira LAN já documentada.

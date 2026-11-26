@@ -72,6 +72,63 @@ int main() {
         require(anonymous["segments"][1]["diarization"]["label"] == "Voz 2", "Second distinct voice gets another group");
         require(anonymous["segments"][2]["diarization"]["cluster_id"].is_null(), "Missing times cannot acquire a guessed voice group");
         require(anonymous.dump().find("embedding") == std::string::npos, "Anonymous grouping must not export embeddings");
+        json six_windows = json::array(), six_features = json::array();
+        for (unsigned repeat = 0; repeat < 3; ++repeat) {
+            for (unsigned i = 0; i < 6; ++i) {
+                std::vector<double> embedding(6, .3); embedding[i] = 1.;
+                six_windows.push_back({{"text", "fala"}, {"start_seconds", six_windows.size()*3}, {"end_seconds", six_windows.size()*3+2}});
+                six_features.push_back(feature(embedding));
+            }
+        }
+        const auto guided = sister_audio::diarize_speakers(six_windows, {{"windows", six_features}}, 6);
+        require(guided["diarization"]["clusters"].size() == 6, "Guided clustering must recover six distinct repeated features");
+        require(guided["diarization"]["count_source"] == "operator", "Expected count must never be presented as automatic detection");
+        for (unsigned i = 0; i < 6; ++i) {
+            require(guided["segments"][i]["diarization"]["cluster_id"] == guided["segments"][i+6]["diarization"]["cluster_id"], "Repeated evidence must keep its group");
+        }
+        const auto duplicate = sister_audio::diarize_speakers(windows, {{"windows", {feature({1, 0}), feature({1, 0}), feature({1, 0})}}}, 6);
+        require(duplicate["diarization"]["clusters"].size() == 1, "Identical evidence must not fabricate six groups");
+        const auto by_turns = sister_audio::align_speaker_turns({{"audio_seconds",12},{"timestamp_granularity","word"},
+            {"chunks", {{{"text","Marcos?"},{"timestamp",{0,2}}},{{"text"," Carla."},{"timestamp",{2,4}}},
+                        {{"text"," mistura"},{"timestamp",{4,6}}},{{"text"," fraca"},{"timestamp",{8,10}}},
+                        {{"text"," sem tempo"},{"timestamp",{nullptr,nullptr}}}}}},
+            {{"turns", {{{"start_seconds",0},{"end_seconds",2},{"speaker",10},{"confidence",.9}},
+                        {{"start_seconds",2},{"end_seconds",5},{"speaker",20},{"confidence",.9}},
+                        {{"start_seconds",4.5},{"end_seconds",6},{"speaker",10},{"confidence",.9}},
+                        {{"start_seconds",8},{"end_seconds",11},{"speaker",20},{"confidence",-.1}}}}});
+        require(by_turns["segments"].size()==5,"Speaker change must split contiguous text before reference comparison");
+        require(by_turns["segments"][0]["diarization"]["cluster_id"]=="voice-1" && by_turns["segments"][1]["diarization"]["cluster_id"]=="voice-2","Turns must keep different speakers separate at a question boundary");
+        require(by_turns["segments"][2]["diarization"]["cluster_id"].is_null(),"Overlapping/change-crossing words cannot contaminate a group");
+        require(by_turns["segments"][3]["diarization"]["review_recommended"].get<bool>(),"Weak acoustic consistency must be an exception");
+        require(by_turns["segments"][4]["start_seconds"].is_null(),"Missing alignment must not acquire invented timings");
+        require(by_turns["diarization"]["clusters"][1]["consistent_segment_count"]==1,"Bulk naming eligibility excludes weak turns");
+        require(by_turns.dump().find("embedding")==std::string::npos,"Turn reports cannot persist embeddings");
+        const json refs={{{"label","Ana"},{"start_seconds",0},{"end_seconds",3},{"confirmed",true}},
+                         {{"label","Ana"},{"start_seconds",4},{"end_seconds",7},{"confirmed",true}},
+                         {{"label","Bruno"},{"start_seconds",10},{"end_seconds",13},{"confirmed",true}},
+                         {{"label","Bruno"},{"start_seconds",14},{"end_seconds",17},{"confirmed",true}}};
+        json identity_source={{"speaker_analysis",report}};
+        const json plan={{"reference_count",4},{"ranges",json::array({nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr})},{"segment_indices",{4,5,6}}};
+        const json vectors={{1,0},{1,0},{0,1},{0,1},{1,0},{0,1},{1,1}};
+        const auto identified=sister_audio::identify_references(identity_source,refs,plan,vectors);
+        require(identified["speaker_analysis"]["segments"][0]["reference_identity"]["label"]=="Ana","Confirmed references must identify independently of anonymous groups");
+        require(identified["speaker_analysis"]["segments"][1]["reference_identity"]["label"]=="Bruno","Different confirmed reference must keep distinct identity");
+        require(identified["speaker_analysis"]["segments"][2]["reference_identity"]["status"]=="unidentified","Ambiguous evidence must abstain");
+        require(identified["speaker_analysis"]["segments"][0]["speaker"]==report["segments"][0]["speaker"],"Reference suggestions must not rewrite original evidence");
+        require(identified["speaker_analysis"]["segments"][0]["human_review"]==report["segments"][0]["human_review"],"Reference suggestions must preserve human review");
+        auto incomplete_roster=identity_source;incomplete_roster["speaker_analysis"]["diarization"]={{"expected_speakers",6}};
+        const auto incomplete=sister_audio::identify_references(incomplete_roster,refs,plan,vectors);
+        require(incomplete["speaker_analysis"]["reference_identification"]["suggested_segments"]==0,"Declared participants without references cannot be silently excluded from identification");
+        auto confused_vectors=vectors;confused_vectors[2]={1,0};confused_vectors[3]={1,0};
+        const auto confused=sister_audio::identify_references(identity_source,refs,plan,confused_vectors);
+        require(confused["speaker_analysis"]["reference_identification"]["suggested_segments"]==0,"Confusable people cannot receive confident names");
+        auto duplicate_refs=refs;duplicate_refs[1]=duplicate_refs[0];
+        const auto duplicate_identity=sister_audio::identify_references(identity_source,duplicate_refs,plan,vectors);
+        require(duplicate_identity["speaker_analysis"]["segments"][0]["reference_identity"]["status"]=="unidentified","Duplicate or overlapping sample cannot count as independent confirmation");
+        json window_source={{"audio_seconds",12},{"speaker_analysis",by_turns}};
+        const auto bounded=sister_audio::reference_windows(window_source,json::array());
+        require(bounded["segment_indices"][2].is_null()&&bounded["segment_indices"][4].is_null(),"Overlapping speech and missing times cannot acquire voice samples");
+        for(const auto& range:bounded["ranges"])require(range["end_seconds"].get<double>()-range["start_seconds"].get<double>()>=2,"Short turns cannot borrow a neighbouring voice");
         std::cout << "Speaker matching checks passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

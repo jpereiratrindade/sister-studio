@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import uuid
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socketserver import UnixStreamServer
@@ -65,11 +66,52 @@ class TranscriptionTests(unittest.TestCase):
                  patch('app.normalizar_amostra_voz',side_effect=normalize), \
                  patch('app.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='{"text":"teste"}')) as run:
                 result=app.transcrever_com_vozes(UploadFile(filename='audio.wav',file=io.BytesIO(b'fixture')),
-                    language='portuguese',profile_ids='[]',diarize=True,actor={'user_id':OWNER})
+                    language='portuguese',profile_ids='[]',diarize=True,expected_speakers=6,actor={'user_id':OWNER})
             lookup.assert_not_called()
             self.assertEqual(result['text'],'teste')
             self.assertEqual(json.loads(run.call_args.kwargs['input'])['profiles'],[])
             self.assertTrue(json.loads(run.call_args.kwargs['input'])['diarize'])
+            self.assertEqual(json.loads(run.call_args.kwargs['input'])['expected_speakers'],6)
+
+    def test_expected_count_requires_valid_range_and_separation(self):
+        for expected, separate in [(13, True), (-1, True), (6, False)]:
+            with patch('app.authdb.voice_for') as lookup, self.assertRaises(HTTPException) as error:
+                app.transcrever_com_vozes(UploadFile(filename='audio.wav',file=io.BytesIO(b'fixture')),
+                    language='portuguese',profile_ids='[]',diarize=separate,expected_speakers=expected,actor={'user_id':OWNER})
+            self.assertEqual(error.exception.status_code,400)
+            lookup.assert_not_called()
+
+    def test_reanalysis_reuses_owner_scoped_word_report_without_sending_names_to_asr(self):
+        source_id=str(uuid.uuid4());job_id=str(uuid.uuid4())
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary, patch('app.VOICES',Path(temporary)), \
+             patch('app.transcription_job',return_value={'status':'completed','audio_available':True,'result':{'timestamp_granularity':'word'}}) as jobs, \
+             patch('app.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='{"text":"fixture"}')) as run:
+            result=app.reanalyze_transcription.__wrapped__(source_id,job_id=job_id,expected_speakers=6,actor={'user_id':OWNER})
+            self.assertEqual(result['text'],'fixture')
+            self.assertEqual([c.args[0] for c in jobs.call_args_list],['status','attach-audio'])
+            self.assertEqual(jobs.call_args_list[0].args[1],OWNER)
+            request=json.loads(run.call_args.kwargs['input']);self.assertEqual(request['source_job_id'],source_id)
+            self.assertEqual(request['profiles'],[]);self.assertNotIn('speaker_names',request)
+
+    def test_reanalysis_rejects_absent_or_foreign_source_before_reading_audio(self):
+        with patch('app.transcription_job',return_value=None),patch('app.subprocess.run') as run:
+            with self.assertRaises(HTTPException) as error:
+                app.reanalyze_transcription.__wrapped__(str(uuid.uuid4()),job_id=str(uuid.uuid4()),expected_speakers=6,actor={'user_id':OWNER})
+            self.assertEqual(error.exception.status_code,404);run.assert_not_called()
+
+    def test_reference_identification_only_uses_saved_owner_source(self):
+        source_id=str(uuid.uuid4());job_id=str(uuid.uuid4())
+        source={'status':'completed','audio_available':True,'result':{'speaker_analysis':{'confirmed_references':[{'label':'Person'}]}}}
+        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary,patch('app.VOICES',Path(temporary)),patch('app.transcription_job',return_value=source) as jobs,patch('app.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='{"text":"fixture"}')) as run:
+            app.identify_transcription_references.__wrapped__(source_id,job_id=job_id,actor={'user_id':OWNER})
+            request=json.loads(run.call_args.kwargs['input'])
+            self.assertTrue(request['identify_references']);self.assertEqual(request['source_job_id'],source_id)
+            self.assertNotIn('references',request);self.assertNotIn('profiles',request)
+            self.assertEqual([c.args[0] for c in jobs.call_args_list],['status','attach-audio'])
+        with patch('app.transcription_job',return_value=None),patch('app.subprocess.run') as run:
+            with self.assertRaises(HTTPException) as error:
+                app.identify_transcription_references.__wrapped__(source_id,job_id=job_id,actor={'user_id':OWNER})
+            self.assertEqual(error.exception.status_code,404);run.assert_not_called()
 
     def test_invalid_speaker_names_are_rejected_before_lookup(self):
         for names in ({'unselected':'Pessoa'},{PROFILE:'A'*161},{PROFILE:7}):

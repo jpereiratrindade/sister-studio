@@ -559,6 +559,8 @@ let currentTranscribeFileName = "transcricao";
 document.addEventListener("transcript-imported",event=>{
   currentTranscribedSrt=event.detail.srt;
   currentTranscribeFileName=event.detail.name.replace(/\.[^/.]+$/,"");
+  displayedTranscriptionJob=null;
+  $("#reanalyzeTranscriptBtn").hidden=true;
 });
 
 $("#transcribeFileInput")?.addEventListener("change", (e) => {
@@ -575,12 +577,23 @@ let transcriptionPoll = null;
 let transcriptionFile = null;
 let transcriptionSelection = null;
 let transcriptionMissing = 0;
+let transcriptionKeepCurrentResult = false;
+let displayedTranscriptionJob = null;
 function displayTranscription(data, file, speakerRequest) {
+    displayedTranscriptionJob = data.saved_job_id || null;
+    $("#reanalyzeTranscriptBtn").hidden = !displayedTranscriptionJob || data.timestamp_granularity !== "word";
+    if (!data.speaker_analysis && data.srt && window.SpeakerTranscript) {
+      const recovered = window.SpeakerTranscript.parseSrt(data.srt);
+      data = {...data,speaker_analysis:recovered.speaker_analysis};
+    }
+    const metaBox = $("#transcribeStatusMeta");
+    const resultArea = $("#transcribeResultArea");
     const fullTextArea = $("#transcribedFullText");
     if (fullTextArea) {
       fullTextArea.value = data.text || "";
     }
     currentTranscribedSrt = data.srt || "";
+    window.SpeakerTranscript?.clear();
     $("#transcriptTextEditor").open = !data.speaker_analysis;
     if (data.speaker_analysis) window.SpeakerTranscript.render(data, file, speakerRequest?.profiles || data.speaker_analysis.compared_profiles || [],
       srt => { currentTranscribedSrt = srt; });
@@ -589,12 +602,107 @@ function displayTranscription(data, file, speakerRequest) {
       const audioSec = data.audio_seconds ? `${data.audio_seconds}s de áudio` : "";
       const transSec = data.transcription_seconds ? `processado em ${data.transcription_seconds}s` : "";
       const rtf = data.realtime_factor ? `(fator RTF: ${data.realtime_factor}x)` : "";
-      metaBox.textContent = `Transcrição concluída: ${[audioSec, transSec, rtf].filter(Boolean).join(" · ")}`;
+      metaBox.textContent = data.speaker_analysis?.reference_identification ? `Comparação por referências concluída · texto e revisões preservados · ${audioSec}` : data.transcription_reused ? `Separação por turnos concluída · texto reaproveitado · ${audioSec}` : `Transcrição concluída: ${[audioSec, transSec, rtf].filter(Boolean).join(" · ")}`;
       metaBox.hidden = false;
     }
 
     if (resultArea) resultArea.hidden = false;
 }
+let transcriptionHistoryRequest = 0;
+async function refreshTranscriptions() {
+  const request = ++transcriptionHistoryRequest;
+  const message = $("#transcriptionHistoryStatus");
+  try {
+    const response = await fetch("/api/transcription-jobs", {cache:"no-store"});
+    if (!response.ok) throw new Error(await errorMessage(response));
+    const jobs = await response.json();
+    if (request !== transcriptionHistoryRequest) return;
+    const list = $("#transcriptionHistory");
+    list.replaceChildren();
+    message.textContent = jobs.length ? "" : "Nenhuma transcrição salva.";
+    const labels = {running:"Em execução",cancelling:"Cancelando",completed:"Concluída",cancelled:"Cancelada",failed:"Falhou"};
+    for (const job of jobs) {
+      const row = document.createElement("div"), title = document.createElement("span");
+      title.textContent = `${new Date(job.started_at*1000).toLocaleString("pt-BR")} · ${labels[job.status] || job.status} · ${job.id.slice(0,8)} `;
+      row.append(title);
+      const active = ["running","cancelling"].includes(job.status);
+      if (job.status === "completed" || active) {
+        const open = document.createElement("button");
+        open.type = "button"; open.className = "outline-button";
+        open.textContent = active ? "Acompanhar" : "Abrir resultado";
+        open.addEventListener("click", async () => {
+          open.disabled = true;
+          try {
+            if (active) {
+              clearTimeout(transcriptionPoll);
+              transcriptionJobId = job.id;
+              sessionStorage.setItem("sisterTranscriptionJob",job.id);
+              await monitorTranscription(job.id);
+            } else {
+              const response = await fetch(`/api/transcription-jobs/${job.id}`,{cache:"no-store"});
+              if (!response.ok) throw new Error(await errorMessage(response));
+              const saved = await response.json();
+              if (!saved?.result) throw new Error("Resultado não disponível. Atualize a lista.");
+              currentTranscribeFileName = `transcricao-${job.id.slice(0,8)}`;
+              displayTranscription({...saved.result,...(saved.audio_available ? {saved_job_id:job.id} : {})},null,null);
+              $("#transcribeResultArea").scrollIntoView({block:"start"});
+            }
+          } catch (error) { message.textContent = `Não foi possível abrir: ${error.message}`; }
+          finally { open.disabled = false; }
+        });
+        row.append(open);
+      }
+      if (!active) {
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.className = "outline-button"; remove.textContent = "Excluir";
+        remove.addEventListener("click",async () => {
+          if (!confirm("Excluir permanentemente esta transcrição salva? Exporte o resultado antes se quiser manter uma cópia.")) return;
+          remove.disabled = true;
+          try {
+            const response = await fetch(`/api/transcription-jobs/${job.id}`,{method:"DELETE"});
+            if (!response.ok) throw new Error(await errorMessage(response));
+            await refreshTranscriptions();
+          } catch (error) { message.textContent = `Não foi possível excluir: ${error.message}`; remove.disabled = false; }
+        });
+        row.append(remove);
+      }
+      list.append(row);
+    }
+  } catch (error) { if (request === transcriptionHistoryRequest) message.textContent = `Lista indisponível: ${error.message}`; }
+}
+$("#refreshTranscriptions")?.addEventListener("click",refreshTranscriptions);
+document.addEventListener("transcript-identify",async event=>{
+  if(transcriptionJobId){notify("Aguarde a análise atual terminar.","error");return;}
+  const source=event.detail.job_id,id=crypto.randomUUID(),form=new FormData();form.append("job_id",id);
+  transcriptionJobId=id;transcriptionFile=null;transcriptionSelection=null;transcriptionKeepCurrentResult=true;
+  sessionStorage.setItem("sisterTranscriptionJob",id);monitorTranscription(id);
+  notify("Comparação local iniciada. Revisão e referências foram salvas; novo resultado aparecerá na lista de transcrições.");
+  try{const response=await fetch(`/api/transcription-jobs/${source}/identify`,{method:"POST",body:form});if(!response.ok)throw new Error(await errorMessage(response));}
+  catch(error){notify(`Identificação por referências: ${error.message}`,"error");}
+});
+$("#reanalyzeTranscriptBtn")?.addEventListener("click",async () => {
+  if (!displayedTranscriptionJob || transcriptionJobId) { notify("Aguarde o trabalho atual terminar.","error"); return; }
+  const count = $("#expectedTranscriptSpeakers").value.trim();
+  if (count && (!Number.isInteger(Number(count)) || Number(count)<1 || Number(count)>12)) { notify("Informe de 1 a 12 pessoas esperadas ou deixe vazio.","error"); return; }
+  const source = displayedTranscriptionJob, id = crypto.randomUUID(),form=new FormData();
+  form.append("job_id",id);form.append("expected_speakers",count || "0");
+  transcriptionJobId=id;transcriptionFile=null;transcriptionSelection=null;
+  transcriptionKeepCurrentResult=true;
+  sessionStorage.setItem("sisterTranscriptionJob",id);monitorTranscription(id);
+  notify("Nova separação iniciada. Resultado anterior e suas revisões nesta página foram preservados; exporte o JSON para guardar os nomes antes de abrir o novo resultado.");
+  try {
+    const response=await fetch(`/api/transcription-jobs/${source}/reanalyze`,{method:"POST",body:form});
+    if(!response.ok)throw new Error(await errorMessage(response));
+  } catch(error) { notify(`Separação por turnos: ${error.message}`,"error"); }
+});
+$("#redoTranscriptBtn")?.addEventListener("click",() => {
+  if (transcriptionJobId) { notify("Há uma transcrição em andamento. Acompanhe ou cancele antes de refazer.","error"); return; }
+  $("#separateTranscriptSpeakers").checked = true;
+  $("#transcribeFileInput").scrollIntoView({block:"center"});
+  notify("Selecione o áudio original e clique em Transcrever áudio. A separação de falantes está ativada.");
+  $("#transcribeFileInput").click();
+});
+refreshTranscriptions();
 async function monitorTranscription(id) {
   if (id !== transcriptionJobId) return;
   const panel = $("#transcriptionProgressPanel");
@@ -607,12 +715,24 @@ async function monitorTranscription(id) {
     if (!job) {
       if (++transcriptionMissing > 30) throw new Error("Execução não localizada. Verifique a conexão.");
     } else if (!["running", "cancelling"].includes(job.status)) {
+      refreshTranscriptions();
       transcriptionJobId = null;
       sessionStorage.removeItem("sisterTranscriptionJob");
       $("#startTranscribeBtn").disabled = !$("#transcribeFileInput").files[0];
       $("#cancelTranscription").disabled = true;
       if (job.status === "completed" && job.result) {
-        displayTranscription(job.result, transcriptionFile, transcriptionSelection);
+        if (transcriptionKeepCurrentResult) {
+          transcriptionKeepCurrentResult=false;
+          $("#transcriptionProgressLabel").textContent="Análise de falantes concluída. Abra o novo resultado na lista de transcrições salvas; sua revisão anterior continua nesta página.";
+          $("#transcriptionProgress").value=100;
+          return;
+        }
+        try {
+          displayTranscription({...job.result,...(job.audio_available ? {saved_job_id:id} : {})}, transcriptionFile, transcriptionSelection);
+        } catch (error) {
+          $("#transcriptionProgressLabel").textContent = `Transcrição concluída e salva. Falha ao exibir: ${error.message}. Use Abrir resultado na lista de transcrições salvas.`;
+          return;
+        }
         $("#transcriptionProgressLabel").textContent = "Transcrição concluída.";
         $("#transcriptionProgress").value = 100;
       } else {
@@ -626,6 +746,8 @@ async function monitorTranscription(id) {
       const cancelling = job.status === "cancelling";
       $("#cancelTranscription").disabled = cancelling;
       const label = cancelling ? "Cancelamento solicitado. Aguardando o motor interromper…" :
+        p?.phase === "identifying" ? `Comparando referências: ${p.completed}/${p.total} amostras (${p.percent}%)` :
+        p?.phase === "diarizing" ? `Separando turnos de fala: ${p.completed}/${p.total} blocos (${p.percent}%)` :
         p?.phase === "speakers" ? `Analisando vozes: ${p.completed}/${p.total} trechos (${p.percent}%)` :
         p?.phase === "transcribing" ? `Reconhecendo texto · ${p.completed || 0} blocos processados` :
         p?.phase === "finalizing" ? "Finalizando a transcrição…" : "Preparando áudio e modelo…";
@@ -673,10 +795,12 @@ $("#startTranscribeBtn")?.addEventListener("click", async () => {
     form.append("profile_ids", JSON.stringify(speakerRequest.ids));
     form.append("speaker_names", JSON.stringify(speakerRequest.names || {}));
     form.append("diarize", String(speakerRequest.diarize || false));
+    form.append("expected_speakers", String(speakerRequest.expected_speakers || 0));
   }
   const id = crypto.randomUUID();
   form.append("job_id", id);
   transcriptionJobId = id;
+  transcriptionKeepCurrentResult = false;
   transcriptionFile = file;
   transcriptionSelection = speakerRequest;
   sessionStorage.setItem("sisterTranscriptionJob", id);

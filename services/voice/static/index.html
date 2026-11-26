@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
-  <link rel="stylesheet" href="/static/style.css?v=transcription-progress-1">
+  <link rel="stylesheet" href="/static/style.css?v=transcription-references-1">
 </head>
 <body>
   <div class="app-shell">
@@ -304,13 +304,23 @@
 
             <section id="transcriptionProgressPanel" hidden aria-label="Andamento da transcrição"><p id="transcriptionProgressLabel" role="status"></p><progress id="transcriptionProgress" max="100" aria-label="Progresso da etapa"></progress><p id="transcriptionElapsed"></p><button id="cancelTranscription" class="outline-button" type="button">Cancelar transcrição</button></section>
             <div id="transcribeStatusMeta" style="font-size: 0.72rem; color: var(--muted);" hidden></div>
+            <section aria-label="Transcrições salvas">
+              <strong>Transcrições salvas</strong>
+              <button id="refreshTranscriptions" class="outline-button" type="button">Atualizar lista</button>
+              <p>Resultados e áudio para escuta ficam salvos até você excluir a transcrição. Revisões feitas na página precisam ser exportadas.</p>
+              <p id="transcriptionHistoryStatus" role="status"></p>
+              <div id="transcriptionHistory"></div>
+            </section>
             <div class="transcript-import">
               <label class="outline-button" for="importTranscriptFile">Abrir transcrição existente (SRT ou JSON)</label>
               <input id="importTranscriptFile" type="file" accept=".srt,.json" hidden>
               <span>Reabra uma exportação para revisar sem transcrever novamente.</span>
             </div>
 
-            <label><input id="separateTranscriptSpeakers" type="checkbox"> Separar falantes em Voz 1, Voz 2… (experimental)</label>
+            <label><input id="separateTranscriptSpeakers" type="checkbox" checked> Separar falantes em Voz 1, Voz 2… (experimental)</label>
+            <label>Pessoas esperadas (opcional) <input id="expectedTranscriptSpeakers" type="number" min="1" max="12" step="1" placeholder="Estimar automaticamente"></label>
+            <p>Se você sabe que há 6 pessoas, informe 6. Essa quantidade orienta os grupos; não comprova que cada grupo corresponde a uma pessoa distinta. Confira por escuta antes de indicar autores.</p>
+            <p>A separação estima grupos de voz. Depois, indique os nomes dos autores nos grupos ou trechos. Não é necessário cadastrar ou clonar vozes. Falas curtas, vozes parecidas e sobreposição podem impedir encontrar todas as pessoas.</p>
             <label><input id="identifyTranscriptSpeakers" type="checkbox"> Comparar falantes com vozes cadastradas (experimental)</label>
             <div id="transcriptSpeakerOptions" hidden>
               <label for="transcriptSpeakerProfiles">Selecione as referências que deseja comparar nesta gravação (até 12):</label>
@@ -319,7 +329,7 @@
               <div id="transcriptSpeakerNames" class="transcript-speaker-names"></div>
               <p>Se dois perfis são da mesma pessoa, escreva o mesmo nome nos dois campos. Assim, eles serão referências de um único falante.</p>
               <p id="transcriptSpeakerHelp">Comparação local dos perfis selecionados. As sugestões exigem conferência: os limiares não foram calibrados para PT-BR. Intervalos podem conter mais de uma pessoa; falas simultâneas não são separadas.</p>
-              <p>Áudio, transcrição e características vocais temporárias são eliminados ao concluir. O resultado fica nesta página até você exportá-lo ou sair.</p>
+              <p>O resultado e uma cópia do áudio para escuta ficam na lista de transcrições salvas até exclusão manual. Características vocais temporárias são eliminadas ao concluir.</p>
             </div>
 
             <div id="transcribeResultArea" hidden style="display: grid; gap: 10px;">
@@ -339,6 +349,25 @@
                   <div id="transcriptSpeakerStats" class="transcript-stats"></div>
                   <p id="transcriptComparedProfiles"></p>
                   <div id="transcriptSpeakerVoices" class="transcript-voices"></div>
+                  <section id="transcriptReferencePanel" class="transcript-reference-panel" aria-label="Referências dos participantes">
+                    <h4>Identificar participantes por amostras confirmadas</h4>
+                    <p>Ouça e marque duas amostras separadas de cada pessoa, com 2 a 30 segundos e somente uma voz. Use o mesmo nome nas duas. Referências ficam nesta transcrição; não criam voz clonada.</p>
+                    <div class="transcript-reference-fields">
+                      <label>Pessoa<input id="transcriptReferenceName" maxlength="160" placeholder="Nome do participante"></label>
+                      <label>Início<input id="transcriptReferenceStart" placeholder="21:40" aria-label="Início da amostra"></label>
+                      <label>Fim<input id="transcriptReferenceEnd" placeholder="21:48" aria-label="Fim da amostra"></label>
+                      <button id="transcriptReferenceNow" type="button" class="chip-button">Usar posição do áudio</button>
+                      <button id="transcriptReferenceListen" type="button" class="chip-button">Ouvir intervalo</button>
+                    </div>
+                    <label><input id="transcriptReferenceConfirmed" type="checkbox"> Ouvi o intervalo e confirmei que somente esta pessoa fala.</label>
+                    <button id="transcriptReferenceAdd" type="button" class="chip-button">Adicionar referência</button>
+                    <div id="transcriptReferenceList"></div>
+                    <p id="transcriptReferenceMatches" role="status"></p>
+                    <div id="transcriptIdentityGroups"></div>
+                    <button id="saveTranscriptReview" type="button" class="chip-button">Salvar revisão e referências</button>
+                    <button id="identifyTranscriptReferences" type="button" class="chip-button">Identificar usando referências salvas</button>
+                    <p id="transcriptReviewSaveStatus" role="status"></p>
+                  </section>
                   <div id="transcriptAnonymousGroups" class="transcript-anonymous-groups"></div>
                   <details class="transcript-diagnostics"><summary>Entender o resultado da comparação</summary><p id="transcriptSpeakerDiagnostics"></p></details>
                 </section>
@@ -350,7 +379,7 @@
                 </div>
                 <div class="transcript-review-tools">
                   <label>Buscar no texto<input id="transcriptSearch" type="search" placeholder="Palavra ou expressão"></label>
-                  <label>Mostrar<select id="transcriptStatusFilter"><option value="all">Todos os trechos</option><option value="suggested">Com sugestão automática</option><option value="unidentified">Sem identificação automática</option><option value="pending">Pendentes de revisão</option><option value="reviewed">Revisados</option></select></label>
+                  <label>Mostrar<select id="transcriptStatusFilter"><option value="all">Todos os trechos</option><option value="needs_review">Exceções para revisar</option><option value="suggested">Com sugestão automática</option><option value="unidentified">Sem identificação automática</option><option value="pending">Pendentes de revisão</option><option value="reviewed">Revisados</option></select></label>
                   <label>Voz sugerida<select id="transcriptVoiceFilter"><option value="all">Todas as vozes</option></select></label>
                   <label>Grupo de voz<select id="transcriptGroupFilter"><option value="all">Todos os grupos</option></select></label>
                   <label>Apresentação<select id="transcriptViewMode"><option value="reading">Blocos de leitura</option><option value="segments">Trechos individuais</option></select></label>
@@ -358,10 +387,13 @@
                 <div class="transcript-review-actions">
                   <button id="transcriptFollowAudio" class="chip-button" type="button">Ir ao trecho em reprodução</button>
                   <button id="transcriptRefreshView" class="chip-button" type="button">Atualizar blocos</button>
+                  <button id="reviewTranscriptExceptions" class="chip-button" type="button">Revisar exceções</button>
+                  <button id="reanalyzeTranscriptBtn" class="chip-button" type="button" hidden>Melhorar separação por turnos</button>
                   <button id="downloadTranscriptReviewBtn" class="chip-button" type="button">Baixar revisão em TXT</button>
                   <button id="downloadTranscriptJsonBtn" class="chip-button" type="button">Baixar JSON com tempos e falantes</button>
+                  <button id="redoTranscriptBtn" class="chip-button" type="button">Refazer com separação de falantes</button>
                 </div>
-                <p class="transcript-review-note">Clique em uma frase para ouvi-la. Os blocos facilitam a leitura e podem conter mais de um falante. O intervalo do bloco usa apenas os trechos com tempo disponível. Abra “Conferir trechos” para atribuir uma voz. Exporte o JSON antes de sair: a revisão fica apenas nesta página.</p>
+                <p class="transcript-review-note">Comece pelos cartões de voz: ouça as amostras e aplique o nome às falas consistentes. Use “Revisar exceções” para trocas, sobreposição ou evidência insuficiente. Correções individuais ficam preservadas. Salve revisão e referências para retomar depois. JSON permite guardar uma cópia.</p>
                 <p id="transcriptReviewResults" role="status"></p>
                 <div id="transcriptSpeakerSegments"></div>
                 <nav class="transcript-pagination" aria-label="Páginas da transcrição"><button id="transcriptPrevPage" type="button" class="chip-button">Anterior</button><span id="transcriptPageLabel"></span><button id="transcriptNextPage" type="button" class="chip-button">Próxima</button></nav>
@@ -389,8 +421,8 @@
     <div><button id="cancelVoiceMetadata" type="button" class="outline-button">Cancelar</button><button id="saveVoiceMetadata" type="submit" class="primary-button">Salvar alterações</button></div>
   </form></dialog>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=transcription-progress-1" defer></script>
-  <script src="/static/speakers.js?v=3" defer></script>
+  <script src="/static/app.js?v=transcription-references-1" defer></script>
+  <script src="/static/speakers.js?v=references-1" defer></script>
   <script src="/static/fidelity.js?v=approval-1" defer></script>
 </body>
 </html>

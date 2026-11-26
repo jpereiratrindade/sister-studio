@@ -103,6 +103,9 @@
 .transcript-phrase:disabled{color:inherit;opacity:1;cursor:text}.transcript-phrase:hover:not(:disabled){background:#eaf4f3}.transcript-phrase.active{background:#d0eee5;outline:1px solid #72baa5}.transcript-phrase[data-reviewed="true"]{text-decoration:underline;text-decoration-color:#78b7a8;text-underline-offset:4px}
 .transcript-block-review>summary{display:inline-block;font-size:.8rem;color:#21716c;cursor:pointer;padding:5px 0}
 .transcript-review-row{display:grid;grid-template-columns:auto minmax(120px,1fr) minmax(180px,260px);gap:10px;align-items:start;padding:14px;background:#f7fafc;border-top:1px solid #e3ebf1;font-size:.85rem;line-height:1.6}
+.transcript-author-name{grid-column:2/-1;min-width:0;padding:9px 10px;font:inherit;color:var(--ink);background:#fff;border:1px solid #c8d7e2;border-radius:6px}.transcript-apply-author{grid-column:2/-1;justify-self:start}
+.transcript-group-samples{flex-basis:100%;font-size:.85rem}.transcript-group-samples summary{cursor:pointer;padding:8px 0;color:#176a5a}.transcript-group-sample{display:flex;gap:10px;align-items:start;padding:8px 0;border-top:1px solid #e3ebf1}.transcript-group-sample button{flex-shrink:0}.transcript-group-sample span{line-height:1.6}
+.transcript-group-sample{flex-wrap:wrap}.transcript-group-sample>.transcript-review-row{flex-basis:100%;min-width:0}.transcript-split-author{grid-column:1/-1}.transcript-split-author summary{cursor:pointer}.transcript-split-author input{display:block;width:100%;box-sizing:border-box;padding:8px;margin:8px 0;font:inherit}
 .transcript-review-row>.chip-button{font-size:.8rem;padding:6px;font-variant-numeric:tabular-nums}.transcript-score-details{grid-column:2/-1;color:#526b80;font-size:.8rem}.transcript-score-details summary{cursor:pointer}
 #transcriptSpeakersResult .transcript-score-details p{font-size:.8rem;line-height:1.6}
 .transcript-pagination{display:flex;gap:16px;justify-content:center;align-items:center;padding:20px 0;font-size:.85rem}.transcript-pagination button:disabled{opacity:.4;cursor:default}
@@ -116,3 +119,9 @@
 #transcriptionProgressPanel { padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, white); }
 #transcriptionProgressPanel[hidden] { display: none; }
 #transcriptionProgress { width: 100%; height: 18px; accent-color: #087d91; }
+
+.transcript-reference-panel {margin: 20px 0; padding: 16px; border: 1px solid #acd8db; border-radius: 8px; background: #fff;}
+.transcript-reference-fields {display:flex; flex-wrap:wrap; gap:8px; align-items:end; margin-bottom:12px;}
+.transcript-reference-fields label {display:grid; gap:4px;}
+.transcript-reference-fields input {max-width:220px;}
+.transcript-reference-item {display:flex; flex-wrap:wrap; gap:8px; margin:8px 0;}
