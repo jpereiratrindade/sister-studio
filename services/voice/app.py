@@ -1330,8 +1330,8 @@ def identify_transcription_references(source_job_id: str, job_id: str = Form(...
 @tracked_transcription
 def reanalyze_transcription(source_job_id: str, job_id: str = Form(...), expected_speakers: int = Form(0),
                            actor: dict = Depends(current_user)):
-    if not isinstance(expected_speakers, int) or not 0 <= expected_speakers <= 12:
-        raise HTTPException(400, "Informe de 1 a 12 pessoas esperadas ou deixe a contagem automática.")
+    if not isinstance(expected_speakers, int) or not 0 <= expected_speakers <= 8:
+        raise HTTPException(400, "Informe de 1 a 8 pessoas esperadas ou deixe a contagem automática.")
     source_job_id = str(validar_id(source_job_id))
     owner = str(actor["user_id"])
     source = transcription_job("status", owner, source_job_id)
@@ -1411,8 +1411,8 @@ def transcrever_com_vozes(
     try:
         diarize = diarize.default if hasattr(diarize, "default") else diarize
         expected_speakers = expected_speakers.default if hasattr(expected_speakers, "default") else expected_speakers
-        if not isinstance(expected_speakers, int) or not 0 <= expected_speakers <= 12 or (expected_speakers and not diarize):
-            raise HTTPException(400, "Informe de 1 a 12 pessoas esperadas com separação de falantes ativada.")
+        if not isinstance(expected_speakers, int) or not 0 <= expected_speakers <= 8 or (expected_speakers and not diarize):
+            raise HTTPException(400, "Informe de 1 a 8 pessoas esperadas com separação de falantes ativada.")
         selected = json.loads(profile_ids)
         if not isinstance(selected, list) or not (0 if diarize else 1) <= len(selected) <= 12 or not all(isinstance(item, str) for item in selected):
             raise ValueError()

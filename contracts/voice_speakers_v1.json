@@ -1,6 +1,6 @@
 {
   "contract_id": "sister.voice-speakers",
-  "version": "1.6.0",
+  "version": "1.8.0",
   "scope": "private_local_owner_only",
   "endpoint": "POST /api/transcribe-speakers",
   "request": {
@@ -10,7 +10,7 @@
     "profile_ids": "JSON array of 1 to 12 explicitly selected, owner-authorized profile UUIDs, or empty when diarize=true",
     "speaker_names": "optional JSON map of selected profile UUID to operator-declared speaker name; overrides profile metadata for this request only; same nonempty name means one speaker with several references",
     "diarize": "optional boolean, default false at API; UI checked by default; native acoustic turn detection then global speaker clustering",
-    "expected_speakers": "optional integer 0..12, default 0 automatic; positive count guides native clustering, not confirmed identity count"
+    "expected_speakers": "optional integer 0..8; comparison target only for native neural diarization; never forces speaker slots or supplies identity hints"
   },
   "response": {
     "text": "independent ASR text; references/names are never supplied as ASR hints",
@@ -64,9 +64,17 @@
             "review_recommended": "boolean; ambiguous/missing/short/weak evidence excluded from bulk naming",
             "review_reason": "consistent|low_turn_consistency|speaker_change_or_overlap|outside_speech_turn|missing_time|short_turn",
             "turn_id": "index of estimated acoustic turn or null"
+          },
+          "context_suggestion": {
+            "label": "existing reviewed name from both surrounding anchors",
+            "cluster_id": "same acoustic group as both reviewed anchors; does not change original segment cluster",
+            "reason": "same_speaker_surrounding_context",
+            "review_required": true,
+            "acoustic_identification": false
           }
         }
-      ]
+      ],
+      "contextual_attribution": "optional derived bounded_continuity_v1 summary: maximum_gap_seconds=3, maximum_words=6, suggested_segments, human_review_unchanged=true; regenerated when opening a saved result after overlaying human review"
     }
   },
   "policy": {
@@ -80,7 +88,7 @@
     "pt_br_calibration": false,
     "identity_confirmed": false,
     "automatic_speaker_turn_diarization": true,
-    "anonymous_voice_grouping": "C++20 sherpa-onnx 2.0.3, pyannote segmentation-3.0 + CAM++ VoxCeleb; estimated acoustic turns aligned to existing ASR words before text windows are built; legacy cosine/kmeans reports remain readable",
+    "anonymous_voice_grouping": "C++20 Nemotron 3 Diarization, continuous neural speaker memory; no mandatory reference enrollment; old reports remain readable",
     "anonymous_group_order": "first valid occurrence in this audio only; numbering is not stable across recordings",
     "group_naming": "apply human name only to consistent group segments; preserve all ambiguous and individual corrections; name never confirms acoustic identity",
     "overlapping_speakers_separated": false,
@@ -91,14 +99,15 @@
     "manual_author_names": "browser-only free-text author name per segment, no enrolled profile required; explicit human correction preserves automatic speaker evidence; export JSON to retain",
     "guided_voice_grouping": "expected_speakers optionally guides native clustering; returned count_source=operator when supplied; no production fallback to legacy forced-kmeans grouping",
     "turn_consistency": "positive silhouette coefficient (closer on average to own group than competing group), turn >=1 second and word coverage >=60%; cross-speaker/overlap contribution >30ms and >=10% marks exception; uncalibrated diagnostic, never identity probability",
-    "representative_samples": "up to five consistent segments >=1.5s, ranked by silhouette and spaced >=15s apart; no representative is fabricated when unavailable"
+    "representative_samples": "up to five consistent segments >=1.5s, ranked by silhouette and spaced >=15s apart; no representative is fabricated when unavailable",
+    "contextual_attribution": "Tentative display/export only for pending missing_time or outside_speech_turn runs of <=6 words, <=3 seconds, bounded by consistent reviewed anchors with identical human name and acoustic group, and no competing raw speaker turn. Never confirms a review, invents timing or overwrites evidence. Browser invalidates suggestions after changes to human reviews; reopening saved result derives them again."
   },
   "formats": {
     "plain_transcription": "POST /api/transcribe also accepts MP4 without speaker comparison",
     "mp4": "extract first audio track only; reject files without audio; pad delayed audio start to retain source timing",
     "exports": "TXT text; SRT possible/reviewed speaker labels; explicit JSON export with evidence and separate human review",
     "manual_text_edits": "do not rewrite word alignment, segment text or SRT",
-    "review_txt": "explicit export of readable blocks with times and possible or human-reviewed speaker labels",
+    "review_txt": "explicit export of readable blocks with times and possible or human-reviewed speaker labels; context suggestions are prefixed Possível and remain pending",
     "browser_import": "explicit local SRT or JSON selection, up to 8 MB and 4000 segments; original audio may be attached separately for listening; no upload or inference",
     "srt_import_provenance": "source=imported_srt; labels preserved as imported_label where recognized, never promoted to verified ASR identity or human approval; absent scores remain absent",
     "browser_presentation": "visual reading blocks up to 30 seconds; adjacent compatible segments only; no inferred speaker turns; 12 blocks per page; filters never truncate exports; anonymous voice group and suggested identity have separate filters",
@@ -141,5 +150,21 @@
     "preservation": "original speaker and diarization evidence remain intact; human corrections retained; group-label conflicts explicitly reviewable; bulk acceptance only on operator action preserves individual corrections",
     "stale": "changing confirmed samples disables previous suggestions until recalculated",
     "count": "number of registered reference people is not number automatically detected"
+  },
+  "automatic_diarization": {
+    "method": "nemotron3_native_v1",
+    "runtime": "native C++20 helper using NeMo-Speech.cpp 0.3.0 C ABI, CPU, no external service",
+    "model": "NVIDIA Nemotron 3 Diarization Q8_0; pinned public revision 52a432672732425e4c19765b9fec9b5810e6f4ba",
+    "sha256": "08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1",
+    "capacity": 8,
+    "reference_samples_required": false,
+    "named_inputs": false,
+    "streaming": "v3-offline geometry with continuous speaker cache; not stateless chunk-by-chunk identity resets",
+    "confidence_measure": "speaker_activity_posterior; never silhouette or identity probability",
+    "review_policy": "mean activity <0.65, mean activity margin <0.15, missing timing/coverage, overlap, or short turn require review",
+    "expected_count": "observed count is not forced; count_matches_expected boolean is diagnostic only",
+    "output": "existing word-aligned speaker analysis, stable anonymous local groups, representative samples and exceptions; no names inferred",
+    "cancellation": "cooperative between 30-second input blocks; no global worker termination",
+    "retention": "existing job/report/audio/cache lifecycle; frame probabilities and neural memory are temporary only"
   }
 }

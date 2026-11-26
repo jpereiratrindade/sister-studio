@@ -178,11 +178,11 @@ int main(int argc, char** argv) {
         }
         Work work(owner);
         if(request.value("diarize",false)) {
-            const auto binary=fs::canonical(argv[0]).parent_path()/"sister_voice_diarization";
-            const auto models=fs::path(request.at("diarization_models").get<std::string>());
-            if(access(binary.c_str(),X_OK)!=0 || !fs::is_regular_file(models/"identity-campplus.onnx") ||
-               !fs::is_regular_file(models/"sherpa-onnx-pyannote-segmentation-3-0/model.onnx"))
-                throw std::runtime_error("Install local speaker-turn runtime before transcription");
+            const auto binary=fs::canonical(argv[0]).parent_path()/"sister_voice_neural_diarization";
+            const auto model=fs::path(request.at("diarization_models").get<std::string>()).parent_path()/"nemotron-diarization/model.gguf";
+            if(access(binary.c_str(),X_OK)!=0 || !fs::is_regular_file(model))
+                throw std::runtime_error("Install native neural diarization before transcription");
+            if(request.value("expected_speakers",0u)>8)throw std::runtime_error("Native model supports up to eight speakers");
         }
         if(asr.is_null())asr = infer(work, argv[3], "transcribe", {{"audio_path", audio.string()},
             {"language", request.value("language", "portuguese")}, {"word_timestamps", true}, {"cancel_file", request.value("cancel_file", std::string{})}});
@@ -191,15 +191,15 @@ int main(int argc, char** argv) {
         json separated;
         json windows;
         if(request.value("diarize",false)) {
-            const auto binary=fs::canonical(argv[0]).parent_path()/"sister_voice_diarization";
-            const auto models=fs::path(request.at("diarization_models").get<std::string>());
+            const auto binary=fs::canonical(argv[0]).parent_path()/"sister_voice_neural_diarization";
+            const auto models=fs::path(request.at("diarization_models").get<std::string>()).parent_path()/"nemotron-diarization/model.gguf";
             const auto expected=request.value("expected_speakers",0u);
-            if(expected>12)throw std::runtime_error("Invalid expected count");
+            if(expected>8)throw std::runtime_error("Invalid expected count");
             json turns;
-            const auto cached=source_job/("turns-"+std::to_string(expected)+"-campplus-2.0.3.json");
+            const auto cached=source_job/("turns-"+std::to_string(expected)+"-nemotron3-0.3.0.json");
             if(!source_job.empty()&&fs::is_regular_file(cached)&&!fs::is_symlink(cached)) {
                 std::ifstream input(cached);turns=json::parse(read(input,16*1048576));
-                if(turns.value("runtime_version",std::string{})!="2.0.3" || turns.value("method",std::string{})!="sherpa_onnx_pyannote_campplus" || turns.value("expected_speakers",0u)!=expected)
+                if(turns.value("runtime_version",std::string{})!="nemo-speech-0.3.0" || turns.value("method",std::string{})!="nemotron3_native_v1" || turns.value("expected_speakers",0u)!=expected)
                     throw std::runtime_error("Incompatible cached speaker turns");
             } else turns=native_diarization(work,binary,audio,models,expected,cancel);
             separated=sister_audio::align_speaker_turns(asr,turns);windows=separated["segments"];

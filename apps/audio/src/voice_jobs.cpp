@@ -65,10 +65,14 @@ std::string status(const fs::path& directory, const std::string& id, bool includ
     }
     const auto progress = read(directory / "progress.json");
     auto result = include_result && state == "completed" ? read(directory / "result.json") : "";
-    if(!result.empty() && !fs::is_symlink(directory/"review.json") && fs::is_regular_file(directory/"review.json")) {
+    if(!result.empty()) {
         auto data=nlohmann::json::parse(result);
-        sister_audio::apply_review(data,nlohmann::json::parse(read(directory/"review.json")));
-        data["srt"]=sister_audio::speaker_srt(data["speaker_analysis"]);
+        if(!fs::is_symlink(directory/"review.json") && fs::is_regular_file(directory/"review.json"))
+            sister_audio::apply_review(data,nlohmann::json::parse(read(directory/"review.json")));
+        if(data.contains("speaker_analysis")) {
+            sister_audio::suggest_speaker_context(data["speaker_analysis"]);
+            data["srt"]=sister_audio::speaker_srt(data["speaker_analysis"]);
+        }
         result=data.dump();
     }
     return "{\"id\":\"" + id + "\",\"status\":\"" + state + "\",\"started_at\":" +

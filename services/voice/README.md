@@ -313,51 +313,56 @@ atrasar a resposta. Execuções iniciadas pela interface antiga não recebem
 acompanhamento retroativo. Contrato: `contracts/transcription_jobs_v1.json`.
 
 
-### Diarização por turnos e revisão por voz
+### Separação automática de vozes
 
-Instale o runtime nativo e modelos públicos com `scripts/setup_diarization.sh`
-(na raiz do workspace; Linux x86_64). O script fixa sherpa-onnx 2.0.3 e verifica
-SHA-256 dos downloads. Inferência e alinhamento são C++20, locais; não exigem
-Python adicional ou token de provedor. Modelos/runtime ficam exclusivamente em
-`var/`. Os links oficiais estão no instalador. A segmentação detecta turnos antes
-de agrupar texto, substituindo o agrupamento legado por janelas arbitrárias.
+A inicialização canônica `scripts/run_all.sh` instala/verifica esse motor automaticamente. Para instalar separadamente, execute `scripts/setup_neural_diarization.sh` na raiz do workspace (Linux x86_64).
+O instalador fixa Nemotron 3 Diarization Q8_0 e NeMo-Speech.cpp 0.3.0 por revisão e
+SHA-256. Executa C++ local em CPU; não exige conta, serviço pago ou amostras nomeadas.
+Runtime/pesos ficam em `var/`. Áudio, texto e nomes não são enviados a provedores.
+Licenças e tratamento dos derivados estão registrados no contrato de falantes e
+na governança de dados.
 
-Na revisão, ouça **amostras representativas** de cada voz e use **Aplicar nome às
-falas consistentes**. **Revisar exceções** reúne trocas/sobreposição, falta de
-alinhamento, turnos curtos e silhueta não positiva. Grupos continuam sendo
-estimativas; silhueta não é probabilidade de identidade. Amostras representativas
-vêm de pontos distintos e não são escolhidas entre as exceções quando há
-segmentos consistentes. Correções individuais ficam protegidas da nomeação em lote.
+Na transcrição, mantenha **Separar falantes** ativado. Studio processa o áudio com
+memória vocal contínua e gera grupos anônimos. Modelo suporta até oito falantes;
+a quantidade informada serve como conferência e não força a criação de canais.
+ASR não recebe nomes ou referências como pistas. Em resultado já salvo com áudio
+e tempos por palavra, **Separar vozes automaticamente** executa nova análise sem
+refazer texto. Nenhuma seleção manual de referências é necessária.
 
-**Melhorar separação por turnos** reanalisa um resultado salvo com áudio e tempos
-por palavra, reutilizando ASR e criando nova entrada. O resultado anterior continua
-acessível. A numeração de vozes pode mudar; nomes antigos precisam ser conferidos
-antes de reutilizar. Novas revisões humanas ainda exigem exportação JSON. Falta do
-runtime/modelos causa falha explícita, sem fingir equivalência com o método antigo.
+Ouça exemplos de cada cartão, informe o nome e use **Aplicar nome às falas
+consistentes**. **Salvar nomes e revisão** mantém nomes/revisões no servidor para
+retomar depois. **Revisar exceções** reúne sobreposição, evidência neural fraca,
+turnos curtos e tempos ausentes. Correções individuais são preservadas. Escore
+neural mede ativação do canal, não probabilidade de identidade; relatórios antigos
+podem registrar silhueta acústica. Não há separação de vozes simultâneas em faixas.
 
-### Identificar participantes sem serviço externo
+Ao reabrir resultado salvo, lacunas curtas entre falas consistentes já nomeadas
+podem mostrar **Possível: nome (continuidade; conferir)**. Limites: seis palavras,
+três segundos, mesmo nome/grupo nos dois lados e nenhum outro falante detectado
+no intervalo. Sugestão não confirma autor nem inventa horário; permanece pendente.
+Alterar revisão invalida essas sugestões na página; salvar e reabrir recalcula.
+Sobreposição e demais casos sem evidência suficiente continuam sem nome confirmado.
 
-Execute `scripts/setup_diarization.sh` na raiz do workspace para instalar runtime
-C++ sherpa-onnx e modelos locais de segmentação/CAM++ com hashes fixados. Não exige
-conta Hugging Face. Downloads contêm somente pesos públicos; áudio permanece local.
+Nova análise mantém resultado/áudio próprios e preserva origem. A numeração pode
+mudar; nomes não são transferidos automaticamente entre grupos novos. Ausência de
+modelo/runtime falha explicitamente, sem usar silenciosamente agrupamento legado.
+Cancelamento ocorre entre blocos de áudio; carga inicial/bloco ativo pode atrasar.
 
-Abra transcrição salva com turnos e áudio. Em **Identificar participantes por
-amostras confirmadas**, ouça e adicione duas falas separadas de cada pessoa, com
-2 a 30 segundos, marcando a confirmação de voz única. Use o mesmo nome para a
-mesma pessoa. **Salvar revisão e referências** mantém revisão no servidor;
-**Identificar usando referências salvas** salva e inicia nova análise, sem refazer
-texto. Abra o novo resultado na lista. Confira exemplos e confirme sugestões por
-pessoa; use **Revisar exceções** para ausências/conflitos. Salve novamente.
+### Referências opcionais para dúvidas
 
-Identidade por referência independe do número do grupo acústico. Dois grupos podem
-conter a mesma pessoa e um grupo pode conter pessoas diferentes. Referências
-inconsistentes/confundíveis e evidência insuficiente ficam pendentes. Limiares
-experimentais não certificam identidade ou cobertura dos participantes. Alterar
-amostras exige recalcular sugestões. Revisões individuais são preservadas.
+`scripts/setup_diarization.sh` instala também CAM++ VoxCeleb/sherpa-onnx para a
+comparação opcional com referências. Modelo CAM++ tem licença Apache 2.0 declarada
+pelo [distribuidor](https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k).
 
-Revisão fica separada do resultado original, com controle de versão entre abas.
-Excluir transcrição remove áudio e referências juntos. JSON exporta revisão e
-intervalos, sem áudio ou vetores. Resultados antigos sem áudio/turnos precisam de
-nova separação antes de usar referências da reunião.
+Abra **Referências manuais (opcional, para corrigir dúvidas)**. É possível buscar
+falas pelo texto, escolher uma parte da reunião e ouvir contextos mesmo quando
+texto está dividido entre grupos. Esses contextos são para escuta, podem conter
+troca de pessoa e não definem novas identidades. Ajuste de tempo fica opcional.
+Para usar comparação por referências, confirme duas amostras separadas por pessoa,
+com 2 a 30 segundos e somente uma voz, e clique **Identificar usando referências
+salvas**. Nesse modo, todos os participantes informados precisam de referências.
 
-Modelo selecionado: [CAM++ VoxCeleb](https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k), licença Apache 2.0 declarada pelo distribuidor. A contagem informada de participantes também exige referências para todos antes de atribuir nomes automaticamente.
+Referências incompatíveis/confundíveis ou evidência insuficiente causam abstenção.
+Alterar amostras exige recalcular sugestões. Revisão tem controle de versão entre
+abas e fica separada da evidência original. Excluir transcrição elimina áudio e
+referências juntos. JSON exporta revisão/intervalos sem áudio ou vetores.

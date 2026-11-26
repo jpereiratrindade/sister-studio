@@ -3,7 +3,8 @@
   const get = id => document.getElementById(id), player = get("transcriptSpeakerPlayer"), pageSize = 12;
   let report = null, profiles = [], catalog = [], url = null, stopAt = null, seek = null, pendingListen = null;
   let updateSrt = () => {}, page = 0, groups = [], visible = new Map(), epoch = 0;
-  let saveInFlight = false, editVersion = 0;
+  let contextReviewSignature = null;
+  let saveInFlight = false, editVersion = 0, referencePage = 0, referenceExcerpts = [];
   const speakerNames = new Map();
   const suggestion = s => s.reference_identity ? identityActive() ? s.reference_identity : {status:"unidentified"} : s.speaker;
   const speakerId = s => s.reference_identity ? identityActive() && s.reference_identity.status === "suggested" ? `reference:${s.reference_identity.label}` : null : s.speaker.speaker_id || s.speaker.profile_id;
@@ -21,7 +22,10 @@
   }
   function label(s) {
     if (reviewed(s)) return s.human_review.label || "Voz não identificada";
-    return suggestion(s).status === "suggested" ? `Possível: ${suggestion(s).label}` : s.imported_label || (s.diarization?.cluster_id ? `${s.diarization.label} (não identificada)` : "Voz não identificada");
+    if(suggestion(s).status === "suggested")return `Possível: ${suggestion(s).label}`;
+    if(s.context_suggestion)return `Possível: ${s.context_suggestion.label} (continuidade; conferir)`;
+    if(s.diarization?.cluster_id && report.speaker_analysis.group_reviews?.[s.diarization.cluster_id]?.label && s.diarization.review_recommended)return `Possível: ${report.speaker_analysis.group_reviews[s.diarization.cluster_id].label} (conferir)`;
+    return s.imported_label || (s.diarization?.cluster_id ? `${s.diarization.label} (não identificada)` : "Voz não identificada");
   }
   function node(tag,text,className) {
     const element = document.createElement(tag);
@@ -38,8 +42,13 @@
     return s.human_review.parts ? s.human_review.parts.map(p => `${p.label}: ${p.text.trim()}`).join(" ") : s.text.trim();
   }
   function refreshSrt() {
+    const signature=JSON.stringify(segments().map(s=>s.human_review));
+    if(contextReviewSignature!==null && contextReviewSignature!==signature) {
+      segments().forEach(s=>{delete s.context_suggestion;});delete report.speaker_analysis.contextual_attribution;
+    }
+    contextReviewSignature=signature;
     editVersion++;
-    get("transcriptReviewSaveStatus").textContent = report.saved_job_id ? "Alterações nesta página. Use Salvar revisão e referências antes de sair." : "Resultado sem vínculo salvo. Exporte JSON para guardar revisão.";
+    get("transcriptReviewSaveStatus").textContent = report.saved_job_id ? "Alterações nesta página. Use Salvar nomes e revisão antes de sair." : "Resultado sem vínculo salvo. Exporte JSON para guardar revisão.";
     report.srt = segments().filter(timed).map((s,i) => `${i+1}\n${format(s.start_seconds,true)} --> ${format(s.end_seconds,true)}\n${s.human_review.parts ? reviewedText(s) : `${label(s).replace(/[\r\n]/g," ")}: ${s.text.trim()}`}\n`).join("\n");
     updateSrt(report.srt);
   }
@@ -53,7 +62,7 @@
     get("transcriptAudioHint").textContent = file ? `Áudio: ${file.name}` : "Selecione o áudio original para ouvir os trechos.";
   }
   function clear() {
-    epoch++; pendingListen = null; attach(null); report = null; profiles = []; visible.clear(); groups = []; page = 0;
+    epoch++; contextReviewSignature=null;pendingListen = null; attach(null); report = null; profiles = []; visible.clear(); groups = []; page = 0; referencePage = 0; referenceExcerpts = [];
     get("transcriptSpeakersResult").hidden = true; get("transcriptSpeakerSegments").replaceChildren();
   }
   function listen(s) {
@@ -85,7 +94,7 @@
   const reasons = {low_similarity:"abaixo do limiar de similaridade",ambiguous:"sem diferença suficiente entre as referências",
     too_short:"fala curta para comparar",missing_time:"tempo indisponível",reference_unavailable:"referência indisponível",
     features_unavailable:"características vocais indisponíveis",invalid_features:"características vocais inválidas",not_recorded:"motivo não registrado",not_requested:"comparação com vozes cadastradas não solicitada"};
-  const turnReasons = {consistent:"fala mais próxima do próprio grupo",low_turn_consistency:"sem preferência acústica pelo próprio grupo",speaker_change_or_overlap:"troca de falante ou sobreposição",outside_speech_turn:"palavra fora de turno vocal confiável",missing_time:"tempo indisponível",short_turn:"turno curto para nomeação em lote"};
+  const turnReasons = {low_activity_confidence:"ativação vocal ou diferença entre canais insuficiente",consistent:"fala mais próxima do próprio grupo",low_turn_consistency:"sem preferência acústica pelo próprio grupo",speaker_change_or_overlap:"troca de falante ou sobreposição",outside_speech_turn:"palavra fora de turno vocal confiável",missing_time:"tempo indisponível",short_turn:"turno curto para nomeação em lote"};
   function summary() {
     const all = segments(), suggestions = all.filter(s => suggestion(s).status === "suggested"), voices = new Map();
     suggestions.forEach(s => { const id = speakerId(s); if (!voices.has(id)) voices.set(id,{label:suggestion(s).label,count:0}); voices.get(id).count++; });
@@ -109,12 +118,16 @@
     });
     const byTurns = report.speaker_analysis.diarization?.speaker_turn_boundaries === true;
     if (byTurns) get("transcriptSpeakersStatus").textContent = `${clusters.length} grupos acústicos; ${authors.size} autores distintos indicados por você${report.speaker_analysis.diarization.expected_speakers ? ` de ${report.speaker_analysis.diarization.expected_speakers} participantes informados` : ""}. Grupos podem repetir a mesma pessoa ou misturar pessoas; as amostras não comprovam que todos os participantes foram separados. ${all.filter(needsReview).length} trechos pendentes de conferência.`;
+    const neural=report.speaker_analysis.diarization?.consistency_measure === "speaker_activity_posterior";
+    if(neural)get("transcriptSpeakersStatus").textContent=`${clusters.length} vozes separadas automaticamente pelo modelo · ${authors.size} nomes informados por você. Ouça exemplos e nomeie cada voz. ${all.filter(needsReview).length} trechos pendentes de conferência.${report.speaker_analysis.diarization.count_matches_expected === false ? " A quantidade detectada difere da quantidade informada; confira possíveis vozes ausentes ou repetidas." : ""}`;
     const referenceResult=report.speaker_analysis.reference_identification;
     if(referenceResult && !referenceResult.stale)get("transcriptSpeakersStatus").textContent=`${referenceResult.people.length} participantes com referências informadas · ${referenceResult.suggested_segments} sugestões por semelhança vocal · ${all.filter(needsReview).length} trechos pendentes ou em conflito. Confira amostras antes de confirmar os nomes.`;
-    const stats = [[all.length,"trechos"],[byTurns ? clusters.length : suggestions.length,byTurns ? "grupos acústicos (não pessoas)" : "com sugestão automática"],[byTurns ? all.filter(needsReview).length : all.length-suggestions.length,byTurns ? "exceções pendentes" : "sem identificação automática"],[all.filter(reviewed).length,"revisados por você"]];
+    if(report.speaker_analysis.contextual_attribution?.suggested_segments)get("transcriptSpeakersStatus").textContent+=` ${report.speaker_analysis.contextual_attribution.suggested_segments} sugestões por continuidade, ainda pendentes.`;
+    const stats = [[all.length,"trechos"],[byTurns ? clusters.length : suggestions.length,byTurns ? neural ? "vozes separadas (estimativa)" : "grupos acústicos (não pessoas)" : "com sugestão automática"],[byTurns ? all.filter(needsReview).length : all.length-suggestions.length,byTurns ? "exceções pendentes" : "sem identificação automática"],[all.filter(reviewed).length,"revisados por você"]];
     get("transcriptSpeakerStats").replaceChildren(...stats.map(([count,title]) => { const tile = node("div"); tile.append(node("strong",String(count)),node("span",title)); return tile; }));
     const compared = report.speaker_analysis.compared_profiles || report.selected_profiles || profiles;
     get("transcriptComparedProfiles").textContent = compared.length ? `Referências comparadas: ${compared.map(p => `${p.speaker_name ? `${p.speaker_name} (${p.label})` : p.label}${p.available === false ? " (indisponível)" : ""}`).join(" · ")}` : "Nenhuma referência cadastrada informada. Você pode escrever o nome do autor em cada trecho, sem clonar uma voz.";
+    if(byTurns)get("transcriptComparedProfiles").textContent="Separação automática não exige referências cadastradas. Ouça exemplos de cada voz e informe os nomes. Referências manuais são opcionais para dúvidas.";
     get("transcriptSpeakerVoices").replaceChildren(...[...voices].map(([id,voice]) => {
       const button = node("button",`${voice.label} · ${voice.count} trechos`,"transcript-voice-pill"); button.type = "button";
       button.onclick = () => { get("transcriptVoiceFilter").value = id; get("transcriptStatusFilter").value = "all"; page = 0; draw(); }; return button;
@@ -128,7 +141,7 @@
     if (clusters.length) get("transcriptSpeakerDiagnostics").textContent += " Os grupos Voz 1, Voz 2… são estimativas por semelhança vocal, não identidades confirmadas nem separação de fala simultânea. Um falante pode ser dividido ou misturado com outro.";
     if (byTurns) {
       const counts = new Map();all.filter(needsReview).forEach(s => { const title=turnReasons[s.diarization.review_reason] || "evidência insuficiente";counts.set(title,(counts.get(title)||0)+1); });
-      get("transcriptSpeakerDiagnostics").textContent = `Exceções pendentes: ${[...counts].map(([title,count])=>`${count}: ${title}`).join("; ") || "nenhuma"}. A consistência mede preferência acústica pelo grupo e não é probabilidade de identidade. Sobreposição não é separada em faixas. Nomeação em lote preserva exceções e correções individuais.`;
+      get("transcriptSpeakerDiagnostics").textContent = `Exceções pendentes: ${[...counts].map(([title,count])=>`${count}: ${title}`).join("; ") || "nenhuma"}. ${report.speaker_analysis.diarization.consistency_measure === "speaker_activity_posterior" ? "Escore mede ativação do canal vocal pelo modelo neural" : "A consistência mede preferência acústica pelo grupo"} e não é probabilidade de identidade. Sobreposição não é separada em faixas. Nomeação em lote preserva exceções e correções individuais.`;
     }
     renderReferences(); renderGroups();
   }
@@ -141,7 +154,50 @@
     if (!Number.isFinite(start)||!Number.isFinite(end)||start<0||end-start<2||end-start>30||(Number.isFinite(report?.audio_seconds)&&end>report.audio_seconds)) throw new Error("Escolha intervalo de 2 a 30 segundos dentro do áudio.");
     return {start_seconds:start,end_seconds:end};
   }
+  function chooseReference(s) {
+    get("transcriptReferencePanel").open=true;
+    if(!timed(s) || s.end_seconds-s.start_seconds<2 || s.end_seconds-s.start_seconds>30) {
+      notify("Esta fala é curta ou longa demais. Escolha uma amostra da lista ou ajuste o intervalo após ouvir.","error");return;
+    }
+    get("transcriptReferenceStart").value=String(s.start_seconds);
+    get("transcriptReferenceEnd").value=String(s.end_seconds);
+    get("transcriptReferenceConfirmed").checked=false;
+    if(!get("transcriptReferenceName").value.trim() && reviewed(s) && !s.human_review.parts && !s.human_review.group_id)get("transcriptReferenceName").value=s.human_review.label || "";
+    get("transcriptReferenceSelection").textContent=`Amostra escolhida: ${format(s.start_seconds)}–${format(s.end_seconds)} · ${s.text.trim()}`;
+    get("transcriptReferenceName").scrollIntoView({block:"center"});listen(s);
+  }
+  function prepareReferenceExcerpts() {
+    referenceExcerpts=[];
+    // Listening contexts only: grouping text does not assert a speaker boundary or identity.
+    segments().filter(timed).slice().sort((a,b)=>a.start_seconds-b.start_seconds).forEach(s=>{
+      const previous=referenceExcerpts.at(-1);
+      if(previous && s.start_seconds-previous.end_seconds<=1.5 && Math.max(previous.end_seconds,s.end_seconds)-previous.start_seconds<=12) {
+        previous.end_seconds=Math.max(previous.end_seconds,s.end_seconds);previous.text+=(/\s$/.test(previous.text)||/^\s/.test(s.text) ? "" : " ")+s.text;
+      } else referenceExcerpts.push({start_seconds:s.start_seconds,end_seconds:s.end_seconds,text:s.text,human_review:{status:"pending",label:null}});
+    });
+    referenceExcerpts=referenceExcerpts.filter(s=>s.end_seconds-s.start_seconds>=2&&s.end_seconds-s.start_seconds<=30);
+    const duration=report.audio_seconds || referenceExcerpts.at(-1)?.end_seconds || 0;
+    get("transcriptReferencePeriod").replaceChildren(new Option("Toda a reunião","all"),...Array.from({length:Math.ceil(duration/300)},(_,i)=>new Option(`${i*5}–${Math.min((i+1)*5,Math.ceil(duration/60))} min`,String(i*300))));
+    get("transcriptReferencePeriod").value="all";
+  }
+  function renderReferenceCandidates() {
+    const text=normalize(get("transcriptReferenceSearch").value.trim().replace(/\s+/g," "));
+    const refs=report.speaker_analysis.confirmed_references || [],period=get("transcriptReferencePeriod").value;
+    const choices=referenceExcerpts.filter(s=>(!text||normalize(s.text.replace(/\s+/g," ")).includes(text))
+      && (period==="all" || (s.end_seconds>Number(period)&&s.start_seconds<Number(period)+300))
+      && !refs.some(r=>Math.min(r.end_seconds,s.end_seconds)>Math.max(r.start_seconds,s.start_seconds)))
+      .sort((a,b)=>a.start_seconds-b.start_seconds);
+    const pages=Math.max(1,Math.ceil(choices.length/6));referencePage=Math.min(referencePage,pages-1);
+    get("transcriptReferenceCandidates").replaceChildren(...choices.slice(referencePage*6,referencePage*6+6).map(s=>{
+      const row=node("div",undefined,"transcript-reference-candidate"),play=node("button",`Ouvir e escolher ${format(s.start_seconds)}`,"chip-button");play.type="button";play.onclick=()=>chooseReference(s);
+      row.append(play,node("span",s.text.trim()));return row;
+    }));
+    if(!choices.length)get("transcriptReferenceCandidates").append(node("p","Nenhuma fala disponível com esse texto e duração. Altere a busca ou ajuste um intervalo no reprodutor."));
+    get("transcriptReferencePage").textContent=`${choices.length} falas disponíveis · página ${referencePage+1} de ${pages}`;
+    get("transcriptReferencePrev").disabled=referencePage===0;get("transcriptReferenceNext").disabled=referencePage>=pages-1;
+  }
   function renderReferences() {
+    renderReferenceCandidates();
     const refs=report.speaker_analysis.confirmed_references || [];
     get("transcriptReferenceList").replaceChildren(...refs.map((ref,index)=>{
       const row=node("div",undefined,"transcript-reference-item"),play=node("button",`${ref.label} · ${format(ref.start_seconds)}–${format(ref.end_seconds)}`,"chip-button");play.type="button";play.onclick=()=>listen(ref);
@@ -286,6 +342,7 @@
     else if (Number.isFinite(s.speaker.cosine_similarity)) explanation += ` Maior similaridade: ${s.speaker.cosine_similarity.toFixed(3)}.`;
     else explanation += " Escore não disponível.";
     if (Number.isFinite(s.speaker.margin)) explanation += ` Diferença entre referências: ${s.speaker.margin.toFixed(3)}.`;
+    if(s.context_suggestion)details.append(node("p","Sugestão pelo contexto: mesma pessoa nos dois lados de uma lacuna curta, sem concorrente detectado. Não é identificação acústica deste trecho e continua pendente de conferência."));
     if(identityConflict(s)) details.append(node("p",`Conflito: grupo foi nomeado ${s.human_review.label}, mas referências sugerem ${s.reference_identity.label}. Confira por escuta.`));
     if(s.reference_identity) details.append(node("p",`Comparação com amostras confirmadas: ${s.reference_identity.status === "suggested" ? `possível ${s.reference_identity.label}` : "sem atribuição"}. Motivo: ${{insufficient_audio:"áudio curto, sem tempo ou sobreposto",need_competing_people:"adicione referências de pelo menos duas pessoas",missing_participant_references:"faltam referências de participantes informados",invalid_references:"confira as referências",low_similarity:"sem semelhança suficiente",ambiguous:"diferença insuficiente entre pessoas",matched_reference:"semelhança e margem atingidas"}[s.reference_identity.reason] || "evidência insuficiente"}. Similaridade não comprova identidade.`));
     details.append(node("p",`${explanation} Similaridade não é probabilidade de identidade.`));
@@ -322,7 +379,7 @@
     };
     split.append(applySplit);
     const reference=node("button","Preparar referência deste trecho","chip-button");reference.type="button";reference.disabled=!timed(s);
-    reference.onclick=()=>{get("transcriptReferenceName").value=reviewed(s) ? s.human_review.label || "" : "";get("transcriptReferenceStart").value=String(s.start_seconds);get("transcriptReferenceEnd").value=String(s.end_seconds);get("transcriptReferenceConfirmed").checked=false;get("transcriptReferenceName").scrollIntoView({block:"center"});listen(s);};
+    reference.onclick=()=>chooseReference(s);
     row.append(play,node("span",reviewedText(s)),review,details,author,applyAuthor,split,reference); return row;
   }
   function highlight() { visible.forEach((element,index) => { const s = segments()[index]; element.classList.toggle("active",Boolean(url) && timed(s) && player.currentTime >= s.start_seconds && player.currentTime < s.end_seconds); }); }
@@ -362,6 +419,7 @@
     attach(file || (savedId ? {name:"Áudio salvo com a transcrição",savedUrl:`/api/transcription-jobs/${savedId}/audio`} : null));
     get("transcriptReferencePanel").hidden = !data.speaker_analysis.diarization?.turns;
     get("transcriptSpeakersResult").hidden = false; get("transcriptTextEditor").open = false;
+    get("transcriptReferenceSearch").value="";get("transcriptReferenceSelection").textContent="Escolha uma fala para começar.";get("transcriptReferenceStart").value="";get("transcriptReferenceEnd").value="";get("transcriptReferenceName").value="";get("transcriptReferenceConfirmed").checked=false;
     get("transcriptSearch").value = ""; get("transcriptStatusFilter").value = "all"; get("transcriptViewMode").value = "reading";
     const voices = new Map(); segments().forEach(s => { if (suggestion(s).status === "suggested") voices.set(speakerId(s),suggestion(s).label); });
     get("transcriptVoiceFilter").replaceChildren(new Option("Todas as vozes","all"),...[...voices].map(([id,name]) => new Option(name,id)));
@@ -369,7 +427,7 @@
     const clusters = report.speaker_analysis.diarization?.clusters || [];
     get("transcriptGroupFilter").replaceChildren(new Option("Todos os grupos","all"),...clusters.map(c => new Option(c.label,c.cluster_id)));
     get("transcriptGroupFilter").value = "all"; get("transcriptGroupFilter").disabled = !clusters.length;
-    summary(); draw(); refreshSrt();
+    prepareReferenceExcerpts();summary(); draw(); refreshSrt();
     if(data.review_version) get("transcriptReviewSaveStatus").textContent="Revisão salva recuperada. Novas alterações precisam ser salvas.";
   }
   function parseSrt(content) {
@@ -402,6 +460,7 @@
           || parts.some(p => typeof p?.text !== "string" || !p.text.trim() || typeof p.label !== "string" || !p.label.trim() || p.label.length > 160)
           || parts.map(p => p.text).join("") !== s.text)) throw new Error("Divisão de autoria inválida.");
       if (s.diarization?.review_recommended !== undefined && typeof s.diarization.review_recommended !== "boolean") throw new Error("Indicação de revisão inválida.");
+      if(s.context_suggestion && (typeof s.context_suggestion.label!=="string"||!s.context_suggestion.label.trim()||s.context_suggestion.label.length>160||s.context_suggestion.review_required!==true||s.context_suggestion.acoustic_identification!==false))throw new Error("Sugestão contextual inválida.");
       const confidence=s.diarization?.confidence;
       if (confidence !== undefined && confidence !== null && (!Number.isFinite(confidence) || confidence < -1 || confidence > 1)) throw new Error("Consistência vocal inválida.");
       const identity=s.reference_identity;
@@ -466,6 +525,11 @@
     notify("Não foi possível abrir o áudio selecionado. Confira o arquivo e tente WAV ou MP3 se o navegador não aceitar o MP4.","error");
   });
   get("importTranscriptFile").addEventListener("change",event => { importFile(event.target.files[0]); event.target.value = ""; });
+  get("transcriptReferencePeriod").addEventListener("change",()=>{referencePage=0;if(report)renderReferenceCandidates();});
+  get("transcriptReferenceSearch").addEventListener("input",()=>{referencePage=0;if(report)renderReferenceCandidates();});
+  get("transcriptReferencePrev").addEventListener("click",()=>{referencePage=Math.max(0,referencePage-1);renderReferenceCandidates();});
+  get("transcriptReferenceNext").addEventListener("click",()=>{referencePage++;renderReferenceCandidates();});
+  get("transcriptReferenceMarkEnd").addEventListener("click",()=>{get("transcriptReferenceEnd").value=player.currentTime.toFixed(2);get("transcriptReferenceConfirmed").checked=false;});
   get("transcriptReferenceNow").addEventListener("click",()=>{get("transcriptReferenceStart").value=player.currentTime.toFixed(2);get("transcriptReferenceEnd").value=Math.min(player.currentTime+6,report?.audio_seconds || player.currentTime+6).toFixed(2);get("transcriptReferenceConfirmed").checked=false;});
   ["transcriptReferenceName","transcriptReferenceStart","transcriptReferenceEnd"].forEach(id=>get(id).addEventListener("input",()=>{get("transcriptReferenceConfirmed").checked=false;}));
   get("transcriptReferenceListen").addEventListener("click",()=>{try{listen(referenceRange());}catch(error){notify(error.message,"error");}});
@@ -520,7 +584,7 @@
       const diarize = Boolean(get("separateTranscriptSpeakers").checked);
       const rawCount = get("expectedTranscriptSpeakers").value.trim();
       const expected_speakers = rawCount ? Number(rawCount) : 0;
-      if (rawCount && (!Number.isInteger(expected_speakers) || expected_speakers < 1 || expected_speakers > 12 || !diarize)) return {error:"Informe de 1 a 12 pessoas esperadas com separação de falantes ativada."};
+      if (rawCount && (!Number.isInteger(expected_speakers) || expected_speakers < 1 || expected_speakers > 8 || !diarize)) return {error:"Informe de 1 a 8 pessoas esperadas com separação de falantes ativada."};
       if (!get("identifyTranscriptSpeakers").checked) return diarize ? {ids:[],names:{},profiles:[],diarize:true,expected_speakers} : null;
       const selected = [...get("transcriptSpeakerProfiles").selectedOptions];
       if (!selected.length || selected.length > 12) return {error:"Selecione de 1 a 12 referências vocais para comparar."};

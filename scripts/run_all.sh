@@ -38,6 +38,7 @@ trap rollback ERR INT TERM
 # Garante que um processo legado da antiga arquitetura não permaneça ativo.
 "$ROOT_DIR/scripts/stop_gateway.sh"
 "$ROOT_DIR/services/voice/scripts/bootstrap.sh"
+"$ROOT_DIR/scripts/setup_neural_diarization.sh"
 "$ROOT_DIR/services/video/scripts/bootstrap.sh"
 if [[ "${SKIP_QUALITY:-false}" != "true" && "${1:-}" != "--fast" && "${1:-}" != "--quick" ]]; then
   "$ROOT_DIR/scripts/run_quality.sh"

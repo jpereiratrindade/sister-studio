@@ -592,3 +592,51 @@ do trabalho, junto ao áudio retido; a exclusão elimina o conjunto. O operador 
 consultar, escutar, corrigir/remover amostras, salvar, exportar e excluir. Exportações
 ficam sob responsabilidade do destino. Não há porta, autenticação ou consumidor
 externo novo; aplica-se a fronteira LAN já documentada.
+
+## Separação neural automática sem referências obrigatórias
+
+O operador reiterou que Studio deve separar todas as vozes antes da atribuição de
+nomes, sem transferir o trabalho para seleção manual de referências. Novas análises
+passam a usar Nemotron 3 Diarization Q8_0, revisão pública
+`52a432672732425e4c19765b9fec9b5810e6f4ba`, via ABI C do runtime C++ NeMo-Speech.cpp
+0.3.0. A licença declarada dos pesos é OpenMDW-1.1, e a do runtime é Apache-2.0.
+Downloads públicos não exigem cadastro nem envio de áudio. O instalador
+`scripts/setup_neural_diarization.sh` fixa SHA-256, usa somente subprocesso local
+CPU e mantém pesos/runtime sob `var/`. Não há nova porta, serviço ou consumidor.
+
+Responsável local é o operador solicitante; base aplicável a vozes de terceiros
+permanece sob responsabilidade do controlador. Mesma finalidade e classificação
+restrita/biométrica já documentadas. C++20 normaliza WAV temporário privado,
+processa gravação em fluxo contínuo com memória dos canais vocais e alinha turnos
+ao ASR existente. Modelo tem capacidade de oito falantes; quantidade esperada não
+força a criação de grupos nem recebe nomes, PDF ou referências como pistas.
+Comparação com a quantidade informada fica registrada como consistência de contagem,
+sem certificar identidades ou qualidade. Referências CAM++ continuam opcionais.
+
+Probabilidades por quadro e memória neural permanecem no processo e são liberadas
+ao terminar. Relatório/cache por versão retém somente turnos, índices dos canais,
+escore médio de ativação, diferença entre canais e flags de revisão. Ativação não
+é silhueta nem probabilidade de identidade. Sobreposição continua marcada para
+conferência e não é separada em faixas de áudio. Cancelamento é verificado entre
+blocos de 30 segundos de áudio; carga inicial ou bloco em execução pode atrasá-lo.
+Falha é explícita, sem retorno silencioso ao agrupamento antigo.
+
+Resultado novo e áudio de escuta seguem retenção até exclusão do trabalho pelo
+proprietário; origem e revisão anterior são preservadas. Cache neural fica no mesmo
+escopo privado, sem vetores ou probabilidades por quadro. Temporários C++ são
+removidos ao concluir/falhar, ressalvada morte abrupta como já documentado.
+Artefatos de comparação local desta investigação ficam sob `var/recovery/`, até
+exclusão pelo operador. Consulta, exportação, correção e eliminação usam os mesmos
+controles por proprietário. Logs não recebem texto ou nomes. Contratos existentes
+registram método, capacidade e semântica dos escores. A fronteira LAN permanece.
+
+Ao abrir resultado salvo, C++ pode derivar sugestão nominal por continuidade para
+pequenas lacunas do ASR: até seis palavras em três segundos entre duas falas
+consistentes já revisadas com mesmo nome e grupo, sem outro canal vocal no intervalo.
+Finalidade é explicitar contexto para revisão; não equivale a reconhecimento
+acústico. Campo `context_suggestion` identifica origem e exige conferência; tempos,
+evidências e revisão humana permanecem intactos. Sugestões são recalculadas após
+carregar revisão, sem reescrever resultado/revisão persistidos; edição humana no
+navegador as invalida até reabertura. JSON/TXT/SRT podem exportar esses derivados
+com rótulo de possibilidade. Mesma classificação restrita, escopo local, controles
+de acesso e eliminação do relatório; nenhum novo consumidor ou envio externo.

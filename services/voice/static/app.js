@@ -602,7 +602,7 @@ function displayTranscription(data, file, speakerRequest) {
       const audioSec = data.audio_seconds ? `${data.audio_seconds}s de áudio` : "";
       const transSec = data.transcription_seconds ? `processado em ${data.transcription_seconds}s` : "";
       const rtf = data.realtime_factor ? `(fator RTF: ${data.realtime_factor}x)` : "";
-      metaBox.textContent = data.speaker_analysis?.reference_identification ? `Comparação por referências concluída · texto e revisões preservados · ${audioSec}` : data.transcription_reused ? `Separação por turnos concluída · texto reaproveitado · ${audioSec}` : `Transcrição concluída: ${[audioSec, transSec, rtf].filter(Boolean).join(" · ")}`;
+      metaBox.textContent = data.speaker_analysis?.reference_identification ? `Comparação por referências concluída · texto e revisões preservados · ${audioSec}` : data.transcription_reused ? `Separação automática de falantes concluída · texto reaproveitado · ${audioSec}` : `Transcrição concluída: ${[audioSec, transSec, rtf].filter(Boolean).join(" · ")}`;
       metaBox.hidden = false;
     }
 
@@ -683,7 +683,7 @@ document.addEventListener("transcript-identify",async event=>{
 $("#reanalyzeTranscriptBtn")?.addEventListener("click",async () => {
   if (!displayedTranscriptionJob || transcriptionJobId) { notify("Aguarde o trabalho atual terminar.","error"); return; }
   const count = $("#expectedTranscriptSpeakers").value.trim();
-  if (count && (!Number.isInteger(Number(count)) || Number(count)<1 || Number(count)>12)) { notify("Informe de 1 a 12 pessoas esperadas ou deixe vazio.","error"); return; }
+  if (count && (!Number.isInteger(Number(count)) || Number(count)<1 || Number(count)>8)) { notify("Informe de 1 a 8 pessoas esperadas ou deixe vazio.","error"); return; }
   const source = displayedTranscriptionJob, id = crypto.randomUUID(),form=new FormData();
   form.append("job_id",id);form.append("expected_speakers",count || "0");
   transcriptionJobId=id;transcriptionFile=null;transcriptionSelection=null;

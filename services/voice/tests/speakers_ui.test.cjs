@@ -275,3 +275,33 @@ test('saving review uses versioned local endpoint and identification waits for a
   await p.get('identifyTranscriptReferences').listeners.get('click')();
   assert.equal(p.events.filter(e=>e.type==='transcript-identify').length,0);assert.match(p.notifications.at(-1),/Outra aba/);
 });
+
+test('reference listening contexts find words split across acoustic groups without naming a voice',()=>{
+  const p=page(),data=report([
+    segment(0,{text:'carbono',start_seconds:1309.9,end_seconds:1310.6,diarization:{cluster_id:'voice-1',label:'Voz 1'}}),
+    segment(1,{text:' nativo, né?',start_seconds:1311.1,end_seconds:1312.9,diarization:{cluster_id:'voice-2',label:'Voz 2'}}),
+    segment(2,{text:'Outra fala',start_seconds:1600,end_seconds:1604})
+  ]);data.audio_seconds=1700;data.saved_job_id='00000000-0000-4000-8000-000000000001';
+  p.api.render(data,null,[]);
+  select(p,'transcriptReferenceSearch','carbono nativo','input');
+  const candidate=p.get('transcriptReferenceCandidates').children[0];assert.match(candidate.children[1].textContent,/carbono nativo/);
+  candidate.children[0].onclick();
+  assert.equal(p.get('transcriptSpeakerPlayer').currentTime,1309.9);
+  assert.equal(p.get('transcriptReferenceStart').value,'1309.9');assert.equal(p.get('transcriptReferenceEnd').value,'1312.9');
+  assert.equal(p.get('transcriptReferenceName').value,'');assert.equal(p.get('transcriptReferenceConfirmed').checked,false);
+  const saved=exported(p);assert.equal(saved.speaker_analysis.confirmed_references,undefined);
+  assert.equal(saved.speaker_analysis.segments[0].diarization.cluster_id,'voice-1');
+  assert.equal(saved.speaker_analysis.segments[1].diarization.cluster_id,'voice-2');
+  select(p,'transcriptReferencePeriod','1500');assert.match(p.get('transcriptReferenceCandidates').children[0].textContent,/Nenhuma/);
+});
+
+test('context suggestions remain tentative in TXT and never confirm an author',()=>{
+  const p=page(),original=segment(0,{start_seconds:null,end_seconds:null,context_suggestion:{label:'Carla',cluster_id:'voice-1',review_required:true,acoustic_identification:false}});
+  p.api.render(report([original]),null,[]);
+  p.get('downloadTranscriptReviewBtn').listeners.get('click')();
+  assert.match(p.blobs.at(-1).parts[0],/Possível: Carla \(continuidade; conferir\)/);
+  const saved=exported(p).speaker_analysis.segments[0];assert.equal(saved.human_review.status,'pending');assert.equal(saved.start_seconds,null);
+  const card=p.get('transcriptSpeakerSegments').children[0];card.children[0].children[2].onclick();
+  const row=card.children[2].children[1];row.children[4].value='Marcos';row.children[5].onclick();
+  assert.equal(exported(p).speaker_analysis.segments[0].context_suggestion,undefined);
+});

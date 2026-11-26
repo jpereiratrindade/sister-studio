@@ -129,6 +129,27 @@ int main() {
         const auto bounded=sister_audio::reference_windows(window_source,json::array());
         require(bounded["segment_indices"][2].is_null()&&bounded["segment_indices"][4].is_null(),"Overlapping speech and missing times cannot acquire voice samples");
         for(const auto& range:bounded["ranges"])require(range["end_seconds"].get<double>()-range["start_seconds"].get<double>()>=2,"Short turns cannot borrow a neighbouring voice");
+        const auto neural=sister_audio::align_speaker_turns({{"audio_seconds",10},{"timestamp_granularity","word"},{"chunks",{{{"text","Uma voz"},{"timestamp",{0,3}}},{{"text"," dúvida"},{"timestamp",{4,7}}}}}},
+            {{"method","nemotron3_native_v1"},{"confidence_measure","speaker_activity_posterior"},{"count_source","estimated"},{"expected_speakers",6},{"count_matches_expected",false},
+             {"turns",{{{"start_seconds",0},{"end_seconds",3},{"speaker",1},{"confidence",.9},{"review_recommended",false}},
+                        {{"start_seconds",4},{"end_seconds",7},{"speaker",2},{"confidence",.99},{"review_recommended",true}}}}});
+        require(neural["diarization"]["clusters"].size()==2,"Expected count cannot invent speakers in neural output");
+        require(neural["diarization"]["count_source"]=="estimated","Neural count is observed, not forced by operator");
+        require(neural["segments"][1]["diarization"]["review_reason"]=="low_activity_confidence","Ambiguous neural channels must be reviewed even with high activation");
+        require(neural["diarization"]["consistency_measure"]=="speaker_activity_posterior","Neural activation must not be mislabeled as silhouette or identity probability");
+        json context_report={{"segments",{
+            {{"text","Antes"},{"start_seconds",0},{"end_seconds",1},{"human_review",{{"status","corrected"},{"label","Carla"}}},{"diarization",{{"cluster_id","voice-1"},{"turn_id",0},{"review_recommended",false}}}},
+            {{"text"," a"},{"start_seconds",nullptr},{"end_seconds",nullptr},{"human_review",{{"status","pending"},{"label",nullptr}}},{"diarization",{{"cluster_id",nullptr},{"review_reason","missing_time"}}}},
+            {{"text","Depois"},{"start_seconds",2},{"end_seconds",3},{"human_review",{{"status","corrected"},{"label","Carla"}}},{"diarization",{{"cluster_id","voice-1"},{"turn_id",1},{"review_recommended",false}}}}
+        }},{"diarization",{{"turns",{{{"start_seconds",0},{"end_seconds",1},{"speaker",10}},{{"start_seconds",2},{"end_seconds",3},{"speaker",10}}}}}}};
+        sister_audio::suggest_speaker_context(context_report);
+        require(context_report["segments"][1]["context_suggestion"]["label"]=="Carla","Short bounded same-speaker gap can have a tentative context suggestion");
+        require(context_report["segments"][1]["start_seconds"].is_null()&&context_report["segments"][1]["human_review"]["status"]=="pending"&&context_report["segments"][1]["diarization"]["cluster_id"].is_null(),"Context must never invent time, rewrite acoustic attribution, or confirm a name");
+        auto interrupted=context_report;interrupted["diarization"]["turns"].push_back({{"start_seconds",1.2},{"end_seconds",1.8},{"speaker",20}});
+        sister_audio::suggest_speaker_context(interrupted);
+        require(!interrupted["segments"][1].contains("context_suggestion"),"Competing speech must invalidate same-speaker context");
+        auto changed=context_report;changed["segments"][2]["human_review"]["label"]="Marcos";sister_audio::suggest_speaker_context(changed);
+        require(!changed["segments"][1].contains("context_suggestion"),"Different authors cannot be bridged");
         std::cout << "Speaker matching checks passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

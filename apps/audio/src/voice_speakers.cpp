@@ -286,6 +286,12 @@ std::string speaker_srt(const json& report) {
             !segment["diarization"]["cluster_id"].is_null()) {
             label = segment["diarization"]["label"].get<std::string>() + " (não identificada)";
         }
+        const auto cluster=segment.value("diarization",json::object()).value("cluster_id",json());
+        const auto groups=report.value("group_reviews",json::object());
+        if(cluster.is_string()&&groups.contains(cluster.get<std::string>())&&segment["diarization"].value("review_recommended",false))
+            label="Possível: "+groups[cluster.get<std::string>()].at("label").get<std::string>()+" (conferir)";
+        if(segment.contains("context_suggestion"))
+            label="Possível: "+segment["context_suggestion"].at("label").get<std::string>()+" (continuidade; conferir)";
         if(!report.value("reference_identification",json::object()).value("stale",false)&&segment.contains("reference_identity")&&segment["reference_identity"]["status"]=="suggested")label="Possível: "+segment["reference_identity"]["label"].get<std::string>();
         std::string text=segment["text"].get<std::string>();
         if(segment.contains("human_review")&&segment["human_review"].value("status",std::string("pending"))!="pending") {

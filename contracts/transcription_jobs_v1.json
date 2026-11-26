@@ -11,7 +11,7 @@
     "GET /api/transcription-jobs": "owner-scoped job summaries, newest first; excludes result content",
     "DELETE /api/transcription-jobs/{id}": "delete terminal job and report; refuses running/cancelling with 409",
     "GET /api/transcription-jobs/{id}/audio": "owner-scoped retained normalized WAV for listening; private no-store, 404 for absent or foreign audio",
-    "POST /api/transcription-jobs/{id}/reanalyze": "owner-scoped completed report with retained audio and word timestamps; multipart new job_id and optional expected_speakers; native reanalysis reuses ASR; original remains unchanged",
+    "POST /api/transcription-jobs/{id}/reanalyze": "owner-scoped completed report/audio/word timestamps; multipart new job_id and expected_speakers 0..8 as diagnostic target, not forced count; native Nemotron diarization without named inputs or enrollment",
     "PUT /api/transcription-jobs/{id}/review": "owner-scoped completed report; JSON version, segments human_review, group_reviews, references; C++ validates against immutable original; 409 stale version; 400 invalid; 404 foreign/absent",
     "POST /api/transcription-jobs/{id}/identify": "multipart new job_id; uses only saved confirmed references of source job; creates independent report/audio; preserves original automatic evidence and individual human reviews; vectors only in private pipes"
   },
@@ -39,7 +39,7 @@
     "Backend restart may interrupt requests"
   ],
   "audio": "tracked uploads retain a private normalized WAV in the job directory, served only for completed jobs; deletion removes report and audio together; legacy jobs may lack audio",
-  "reanalysis": "creates independent result/audio copy; source_job_id and transcription_reused=true record provenance; existing human labels are not blindly transferred to new group numbering",
+  "reanalysis": "Native neural diarization creates independent report/audio and reuses ASR. No manual reference samples required. Original and human review remain independent; names are not transferred across changed group numbering.",
   "review": {
     "storage": "separate private review.json; retained until job deletion; immutable result.json remains unchanged",
     "version": "optimistic unsigned version starting at 0; successful save increments under owner lock",

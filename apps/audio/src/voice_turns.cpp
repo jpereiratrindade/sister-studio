@@ -11,7 +11,8 @@ json align_speaker_turns(const json& asr, const json& native) {
     const auto duration = asr.at("audio_seconds").get<double>();
     if (asr.value("timestamp_granularity", "") != "word" || !std::isfinite(duration) || duration <= 0 || duration > 3600)
         throw std::runtime_error("Word-aligned ASR required");
-    struct Turn { double start, end; int speaker; json confidence; };
+    struct Turn { double start, end; int speaker; json confidence; bool model_review; };
+    const bool neural=native.value("confidence_measure",std::string{})=="speaker_activity_posterior";
     std::vector<Turn> turns;
     std::map<int, unsigned> numbering;
     for (const auto& t : native.at("turns")) {
@@ -22,7 +23,7 @@ json align_speaker_turns(const json& asr, const json& native) {
         const auto confidence = t.value("confidence", json(nullptr));
         if (!confidence.is_null() && (!confidence.is_number() || !std::isfinite(confidence.get<double>()) || confidence.get<double>() < -1 || confidence.get<double>() > 1))
             throw std::runtime_error("Invalid turn confidence");
-        turns.push_back({a, std::min(b,duration), speaker, confidence});
+        turns.push_back({a, std::min(b,duration), speaker, confidence, t.value("review_recommended",false)});
     }
     std::stable_sort(turns.begin(),turns.end(),[](const auto& a,const auto& b){return a.start<b.start;});
     for (const auto& t : turns) if (!numbering.contains(t.speaker)) numbering[t.speaker] = numbering.size()+1;
@@ -58,7 +59,8 @@ json align_speaker_turns(const json& asr, const json& native) {
                         assigned=t.speaker;confidence=t.confidence;reason="consistent";
                         // Sherpa reports a silhouette coefficient, not a probability.
                         // Non-positive means no preference for this group over its competitor.
-                        if (confidence.is_null() || confidence.get<double>() <= 0) reason="low_turn_consistency";
+                        if(neural && (t.model_review || confidence.is_null() || confidence.get<double>()<.65))reason="low_activity_confidence";
+                        else if (!neural && (confidence.is_null() || confidence.get<double>() <= 0)) reason="low_turn_consistency";
                         else if (t.end-t.start < 1.) reason="short_turn";
                     }
                 } else reason="outside_speech_turn";
@@ -109,7 +111,8 @@ json align_speaker_turns(const json& asr, const json& native) {
     json policy={{"available",!clusters.empty()},{"method",native.value("method", "speaker_turn_alignment")},{"runtime_version",native.value("runtime_version", "")},
         {"clusters",clusters},{"turns",native.at("turns")},{"count_source",native.value("count_source","estimated")},
         {"expected_speakers",native.value("expected_speakers",0)},{"speaker_turn_boundaries",true},{"overlapping_speech_separated",false},
-        {"minimum_turn_consistency",0},{"consistency_measure","silhouette_positive"},{"pt_br_calibration",false},{"maximum_clusters",12}};
+        {"minimum_turn_consistency",neural? .65:0},{"consistency_measure",neural?"speaker_activity_posterior":"silhouette_positive"},{"pt_br_calibration",false},{"maximum_clusters",12}};
+    if(neural){policy["speaker_capacity"]=8;policy["count_matches_expected"]=native.value("count_matches_expected",json(nullptr));}
     return {{"segments",segments},{"diarization",policy}};
 }
 }

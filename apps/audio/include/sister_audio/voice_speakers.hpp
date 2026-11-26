@@ -10,6 +10,7 @@ nlohmann::json speaker_windows(const nlohmann::json& asr);
 nlohmann::json align_speaker_turns(const nlohmann::json& asr, const nlohmann::json& turns);
 nlohmann::json match_speakers(const nlohmann::json& windows, const nlohmann::json& features,
                               const nlohmann::json& profiles);
+void suggest_speaker_context(nlohmann::json& analysis);
 std::string speaker_srt(const nlohmann::json& report);
 nlohmann::json diarize_speakers(const nlohmann::json& segments, const nlohmann::json& features, unsigned expected_speakers = 0);
 }

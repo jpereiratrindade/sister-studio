@@ -125,3 +125,11 @@
 .transcript-reference-fields label {display:grid; gap:4px;}
 .transcript-reference-fields input {max-width:220px;}
 .transcript-reference-item {display:flex; flex-wrap:wrap; gap:8px; margin:8px 0;}
+
+.transcript-reference-candidate {display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);}
+.transcript-reference-candidate button {flex-shrink:0;}
+.transcript-reference-navigation {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;}
+#transcriptReferenceSelection {padding:12px;background:#edf7f8;border-radius:6px;}
+#transcriptReferenceTiming {margin:12px 0;}
+#transcriptReferenceSearch {width:100%;box-sizing:border-box;margin:6px 0;}
+@media(max-width:760px){.transcript-reference-candidate{flex-direction:column;gap:6px;}}

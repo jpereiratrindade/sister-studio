@@ -27,4 +27,5 @@ tar -xjf "$RUNTIME_DIR/runtime.tar.bz2" -C "$RUNTIME_DIR" --strip-components=1
 tar -xjf "$MODEL_DIR/segmentation.tar.bz2" -C "$MODEL_DIR"
 cmake -S "$ROOT_DIR/apps/audio" -B "$ROOT_DIR/apps/audio/build" -G Ninja
 cmake --build "$ROOT_DIR/apps/audio/build" --target sister_voice_speakers -j2
-echo "Diarização local por turnos instalada. Nenhum áudio é enviado externamente."
+"$ROOT_DIR/scripts/setup_neural_diarization.sh"
+echo "Motores locais instalados. Referências CAM++ permanecem opcionais."
