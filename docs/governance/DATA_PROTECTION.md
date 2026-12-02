@@ -640,3 +640,18 @@ carregar revisão, sem reescrever resultado/revisão persistidos; edição human
 navegador as invalida até reabertura. JSON/TXT/SRT podem exportar esses derivados
 com rótulo de possibilidade. Mesma classificação restrita, escopo local, controles
 de acesso e eliminação do relatório; nenhum novo consumidor ou envio externo.
+
+
+## Entrada de vídeo na transcrição
+
+Por solicitação do operador nesta sessão, a seção passa a apresentar explicitamente
+áudio e vídeo e aceita MP4, MKV, MOV, AVI e WEBM. A finalidade é transcrever
+a fala da primeira faixa sonora, preservando seu início na linha de tempo.
+Não há análise de imagens ou OCR; vídeos sem áudio são recusados. Aplicam-se
+a mesma classificação restrita, autorização por proprietário, retenção e
+exclusão da transcrição e de seu WAV de escuta já descritas acima. O vídeo
+original permanece temporário e é eliminado ao concluir ou falhar; não é
+retido para reprodução. Não há novo consumidor ou compartilhamento externo.
+Os contratos de trabalhos e falantes registram formatos e limites existentes.
+Responsável pela decisão local é o operador solicitante; a base aplicável a
+conteúdo de terceiros continua sob responsabilidade do controlador.

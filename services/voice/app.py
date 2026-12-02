@@ -108,7 +108,8 @@ RECOMMENDED_VOICE_DURATION_MIN = 5.0
 RECOMMENDED_VOICE_DURATION_MAX = 30.0
 VOICE_SAMPLE_RATE = 24_000
 SUPPORTED_VOICE_EXTENSIONS = {".wav", ".mp3", ".webm", ".ogg", ".oga", ".flac", ".m4a"}
-SUPPORTED_TRANSCRIPTION_EXTENSIONS = SUPPORTED_VOICE_EXTENSIONS | {".mp4"}
+SUPPORTED_VIDEO_TRANSCRIPTION_EXTENSIONS = {".mp4", ".mkv", ".mov", ".avi", ".webm"}
+SUPPORTED_TRANSCRIPTION_EXTENSIONS = SUPPORTED_VOICE_EXTENSIONS | SUPPORTED_VIDEO_TRANSCRIPTION_EXTENSIONS
 PAUSE_MARKER = re.compile(r"\[\[pausa:(\d{1,4})\]\]", re.IGNORECASE)
 
 app = FastAPI(title="Sister-Studio · Voz", version="0.1.0")
@@ -460,7 +461,7 @@ def normalizar_amostra_voz(source: Path, destination: Path, allow_long: bool = F
         ]
         if not allow_long:
             ffmpeg_cmd.extend(["-t", str(MAX_VOICE_DURATION + 1)])
-        elif source.suffix.lower() == ".mp4":
+        elif source.suffix.lower() in SUPPORTED_VIDEO_TRANSCRIPTION_EXTENSIONS:
             # Retain an audio track's delayed start on the source media timeline.
             ffmpeg_cmd.extend(["-af", "aresample=async=1:first_pts=0"])
         ffmpeg_cmd.extend([
@@ -1360,7 +1361,7 @@ def transcrever_audio(
 ):
     extensao = Path(audio_file.filename or "audio.wav").suffix.lower()
     if extensao not in SUPPORTED_TRANSCRIPTION_EXTENSIONS:
-        raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
+        raise HTTPException(status_code=400, detail="Formato de áudio ou vídeo não suportado.")
 
     user_voice = VOICES / str(actor["user_id"])
     user_voice.mkdir(exist_ok=True)
@@ -1439,7 +1440,7 @@ def transcrever_com_vozes(
             profiles[-1]["speaker_name"] = declared_name.strip()
     extension = Path(audio_file.filename or "audio.wav").suffix.lower()
     if extension not in SUPPORTED_TRANSCRIPTION_EXTENSIONS:
-        raise HTTPException(status_code=400, detail="Formato de áudio não suportado.")
+        raise HTTPException(status_code=400, detail="Formato de áudio ou vídeo não suportado.")
     owner = VOICES / str(actor["user_id"])
     owner.mkdir(exist_ok=True)
     raw = owner / f"transcribe_{uuid.uuid4()}{extension}"
@@ -1451,7 +1452,7 @@ def transcrever_com_vozes(
             while chunk := audio_file.file.read(1024 * 1024):
                 size += len(chunk)
                 if size > MAX_VOICE_SIZE:
-                    raise HTTPException(status_code=413, detail="O áudio deve ter até 50 MB.")
+                    raise HTTPException(status_code=413, detail="O arquivo de áudio ou vídeo deve ter até 50 MB.")
                 target.write(chunk)
         normalized.touch(mode=0o600, exist_ok=False)
         normalizar_amostra_voz(raw, normalized, allow_long=True)

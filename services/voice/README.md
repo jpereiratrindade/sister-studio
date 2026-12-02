@@ -228,7 +228,7 @@ Consulte [a licença do monorepo](../../LICENSE).
 
 ## Transcrição com referências vocais (experimental)
 
-Em **Transcrição de áudio**, arquivos MP4 também são aceitos: o FFmpeg extrai a
+Em **Transcrição de áudio e vídeo**, arquivos MP4, MKV, MOV, AVI e WEBM são aceitos: o FFmpeg extrai a
 primeira faixa de áudio, preservando o início atrasado dessa faixa, e recusa
 vídeos sem áudio. A imagem não é analisada. A transcrição simples continua em
 `POST /api/transcribe`.

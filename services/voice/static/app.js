@@ -565,7 +565,7 @@ document.addEventListener("transcript-imported",event=>{
 
 $("#transcribeFileInput")?.addEventListener("change", (e) => {
   const file = e.target.files[0];
-  $("#transcribeFileLabel").textContent = file ? file.name : "Selecionar áudio";
+  $("#transcribeFileLabel").textContent = file ? file.name : "Selecionar áudio ou vídeo";
   $("#startTranscribeBtn").disabled = !!transcriptionJobId || !file;
   if (file) {
     currentTranscribeFileName = file.name.replace(/\.[^/.]+$/, "");
@@ -699,7 +699,7 @@ $("#redoTranscriptBtn")?.addEventListener("click",() => {
   if (transcriptionJobId) { notify("Há uma transcrição em andamento. Acompanhe ou cancele antes de refazer.","error"); return; }
   $("#separateTranscriptSpeakers").checked = true;
   $("#transcribeFileInput").scrollIntoView({block:"center"});
-  notify("Selecione o áudio original e clique em Transcrever áudio. A separação de falantes está ativada.");
+  notify("Selecione o áudio ou vídeo original e clique em Transcrever arquivo. A separação de falantes está ativada.");
   $("#transcribeFileInput").click();
 });
 refreshTranscriptions();

@@ -45,5 +45,25 @@
     "version": "optimistic unsigned version starting at 0; successful save increments under owner lock",
     "references": "maximum 60 confirmed intervals of 2..30 seconds, at most 12 named participants; at least two independent non-overlapping samples/person and two competing people needed for suggestions",
     "reopen": "status overlays separately saved human reviews/references and regenerates SRT; stale reference identity suggestions disabled after changed references"
+  },
+  "input": {
+    "audio_extensions": [
+      "wav",
+      "mp3",
+      "webm",
+      "ogg",
+      "oga",
+      "flac",
+      "m4a"
+    ],
+    "video_extensions": [
+      "mp4",
+      "mkv",
+      "mov",
+      "avi",
+      "webm"
+    ],
+    "video_processing": "first audio track only; preserve delayed audio start; reject missing audio; no image analysis or OCR",
+    "speaker_limits": "50 MB per uploaded audio/video file; one hour of normalized audio"
   }
 }

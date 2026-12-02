@@ -32,7 +32,7 @@
           <span class="nav-section-title">Voz</span>
           <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
           <a class="context-link subitem" href="#voiceLab">Laboratório de voz</a>
-          <a class="context-link subitem" href="#transcription">Transcrição de áudio</a>
+          <a class="context-link subitem" href="#transcription">Transcrição de áudio e vídeo</a>
           <a class="context-link subitem" href="#tips">Boas práticas</a>
         </div>
       </nav>
@@ -265,24 +265,24 @@
 
       <section class="voice-lab" id="transcription">
         <div class="section-heading">
-          <span class="eyebrow">TRANSCRIÇÃO DE ÁUDIO · ASR LOCAL</span>
+          <span class="eyebrow">TRANSCRIÇÃO DE ÁUDIO E VÍDEO · ASR LOCAL</span>
           <h2>Transcrever gravações em texto</h2>
-          <p>Converta áudios curtos ou longos (reuniões, podcasts, palestras, notas de voz) em texto e legendas sincronizadas (SRT).</p>
+          <p>Converta a fala de áudios e vídeos (reuniões, podcasts, palestras, notas de voz) em texto e legendas sincronizadas (SRT).</p>
         </div>
         <article class="lab-card" style="grid-column: 1 / -1;">
           <span class="lab-icon alt"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg></span>
           <div>
             <span class="tag">WHISPER LOCAL</span>
-            <h3>Arquivo de áudio para transcrição</h3>
-            <p>Selecione um áudio ou vídeo MP4. Formatos: WAV, MP3, WEBM, OGG, FLAC, M4A e MP4. Em vídeos, transcrevemos a primeira faixa de áudio. A comparação de falantes aceita até 50 MB e uma hora.</p>
+            <h3>Arquivo de áudio ou vídeo para transcrição</h3>
+            <p>Selecione um áudio ou vídeo. Áudio: WAV, MP3, OGG, OGA, FLAC e M4A. Vídeo: MP4, MKV, MOV, AVI e WEBM. Transcrevemos a primeira faixa de áudio; imagens e textos na tela não são analisados. Vídeos sem áudio não podem ser transcritos. A comparação de falantes aceita até 50 MB e uma hora.</p>
           </div>
           <div style="grid-column: 1 / -1; display: grid; gap: 14px;">
             <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
               <label class="outline-button" for="transcribeFileInput" style="cursor: pointer; display: inline-flex; align-items: center; padding: 0 16px;">
                 <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; margin-right: 6px;"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>
-                <span id="transcribeFileLabel">Selecionar áudio</span>
+                <span id="transcribeFileLabel">Selecionar áudio ou vídeo</span>
               </label>
-              <input id="transcribeFileInput" type="file" accept=".wav,.mp3,.webm,.ogg,.flac,.m4a,.mp4,audio/*,video/mp4" hidden>
+              <input id="transcribeFileInput" type="file" accept=".wav,.mp3,.webm,.ogg,.oga,.flac,.m4a,.mp4,.mkv,.mov,.avi,audio/*,video/mp4,video/webm,video/x-matroska,video/quicktime,video/x-msvideo" hidden>
               
               <div style="display: flex; align-items: center; gap: 8px;">
                 <label for="transcribeLangSelect" style="font-size: 0.75rem; font-weight: 700; color: var(--ink);">Idioma:</label>
@@ -298,7 +298,7 @@
               </div>
 
               <button id="startTranscribeBtn" class="primary-button" type="button" disabled style="min-width: 160px; height: 38px;">
-                <span>Transcrever áudio</span>
+                <span>Transcrever arquivo</span>
               </button>
             </div>
 
@@ -346,8 +346,8 @@
                 <div class="transcript-review-player">
                   <audio id="transcriptSpeakerPlayer" controls preload="metadata" aria-label="Áudio da transcrição"></audio>
                   <span id="transcriptAudioHint">Selecione o áudio original para ouvir os trechos.</span>
-                  <label class="chip-button" for="attachTranscriptAudio">Selecionar áudio original</label>
-                  <input id="attachTranscriptAudio" type="file" accept="audio/*,.mp4,video/mp4" hidden>
+                  <label class="chip-button" for="attachTranscriptAudio">Selecionar áudio ou vídeo original</label>
+                  <input id="attachTranscriptAudio" type="file" accept="audio/*,.mp4,.mkv,.mov,.avi,.webm,video/mp4,video/webm,video/x-matroska,video/quicktime,video/x-msvideo" hidden>
                 </div>
                 <section class="transcript-overview" aria-label="Resumo dos falantes">
                   <span class="transcript-eyebrow">REVISÃO DA TRANSCRIÇÃO</span>
@@ -432,7 +432,7 @@
     <div><button id="cancelVoiceMetadata" type="button" class="outline-button">Cancelar</button><button id="saveVoiceMetadata" type="submit" class="primary-button">Salvar alterações</button></div>
   </form></dialog>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=neural-diarization-1" defer></script>
+  <script src="/static/app.js?v=video-transcription-1" defer></script>
   <script src="/static/speakers.js?v=neural-diarization-context-1" defer></script>
   <script src="/static/fidelity.js?v=approval-1" defer></script>
 </body>

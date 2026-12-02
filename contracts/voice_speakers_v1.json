@@ -105,6 +105,7 @@
   "formats": {
     "plain_transcription": "POST /api/transcribe also accepts MP4 without speaker comparison",
     "mp4": "extract first audio track only; reject files without audio; pad delayed audio start to retain source timing",
+    "video_input": "MP4, MKV, MOV, AVI and WEBM follow the same first-audio-track extraction, timing and missing-audio policy; no image analysis or OCR",
     "exports": "TXT text; SRT possible/reviewed speaker labels; explicit JSON export with evidence and separate human review",
     "manual_text_edits": "do not rewrite word alignment, segment text or SRT",
     "review_txt": "explicit export of readable blocks with times and possible or human-reviewed speaker labels; context suggestions are prefixed Possível and remain pending",

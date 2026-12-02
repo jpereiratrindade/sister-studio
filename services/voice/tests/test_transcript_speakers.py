@@ -127,37 +127,45 @@ class TranscriptionTests(unittest.TestCase):
                     language="portuguese", profile_ids=json.dumps(selected), actor={"user_id": OWNER})
             self.assertEqual(error.exception.status_code, 400)
 
-    def test_mp4_audio_extraction_and_missing_audio_error(self):
-        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
-            root = Path(temporary)
-            media, normalized = root / "recording.mp4", root / "normalized.wav"
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=32x32:r=10:d=3",
-                            "-itsoffset", "0.5", "-f", "lavfi", "-i", "sine=frequency=330:duration=2",
-                            "-c:v", "mpeg4", "-c:a", "aac", str(media)], check=True)
-            metadata = app.normalizar_amostra_voz(media, normalized, allow_long=True)
-            self.assertEqual(metadata["source_codec"], "aac")
-            audio, rate = sf.read(normalized)
-            self.assertGreater(len(audio) / rate, 2.4)
-            self.assertLess(float(np.max(np.abs(audio[:int(rate * .35)]))), .001)
-            silent = root / "no-audio.mp4"
-            subprocess.run(["ffmpeg", "-v", "error", "-i", str(media), "-an", "-c:v", "copy", str(silent)], check=True)
-            with self.assertRaises(HTTPException) as error:
-                app.normalizar_amostra_voz(silent, normalized, allow_long=True)
-            self.assertEqual(error.exception.status_code, 400)
-            self.assertIn("faixa de áudio", error.exception.detail)
-            self.assertFalse(normalized.exists())
+    def test_video_audio_extraction_and_missing_audio_error(self):
+        for extension in (".mp4", ".mkv", ".mov", ".avi", ".webm"):
+            with self.subTest(extension=extension):
+                with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+                    root = Path(temporary)
+                    media, normalized = root / f"recording{extension}", root / "normalized.wav"
+                    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=32x32:r=10:d=3",
+                                    *([] if extension == ".avi" else ["-itsoffset", "0.5"]),
+                                    "-f", "lavfi", "-i", "sine=frequency=330:duration=2",
+                                    # AVI cannot represent this delayed start; encode leading silence.
+                                    *(["-af", "adelay=500:all=1"] if extension == ".avi" else []),
+                                    "-c:v", "libvpx" if extension == ".webm" else "mpeg4",
+                                    "-c:a", "libopus" if extension == ".webm" else "aac", str(media)], check=True)
+                    metadata = app.normalizar_amostra_voz(media, normalized, allow_long=True)
+                    self.assertEqual(metadata["source_codec"], "opus" if extension == ".webm" else "aac")
+                    audio, rate = sf.read(normalized)
+                    self.assertGreater(len(audio) / rate, 2.4)
+                    self.assertLess(float(np.max(np.abs(audio[:int(rate * .35)]))), .001)
+                    silent = root / f"no-audio{extension}"
+                    subprocess.run(["ffmpeg", "-v", "error", "-i", str(media), "-an", "-c:v", "copy", str(silent)], check=True)
+                    with self.assertRaises(HTTPException) as error:
+                        app.normalizar_amostra_voz(silent, normalized, allow_long=True)
+                    self.assertEqual(error.exception.status_code, 400)
+                    self.assertIn("faixa de áudio", error.exception.detail)
+                    self.assertFalse(normalized.exists())
 
-    def test_mp4_is_accepted_by_plain_transcription(self):
-        with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary, patch("app.VOICES", Path(temporary)):
-            def normalize(source, target, **kwargs):
-                self.assertEqual(source.suffix, ".mp4")
-                target.write_bytes(b"fixture")
-            with patch("app.normalizar_amostra_voz", side_effect=normalize), \
-                 patch("app.transcrever_via_worker", return_value={"text": "Olá", "chunks": []}):
-                result = app.transcrever_audio(UploadFile(filename="recording.mp4", file=io.BytesIO(b"fixture")),
-                    language="portuguese", actor={"user_id": OWNER})
-            self.assertEqual(result["text"], "Olá")
-            self.assertEqual(list((Path(temporary) / OWNER).iterdir()), [])
+    def test_video_is_accepted_by_plain_transcription(self):
+        for extension in (".mp4", ".mkv", ".mov", ".avi", ".webm"):
+            with self.subTest(extension=extension):
+                with tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary, patch("app.VOICES", Path(temporary)):
+                    def normalize(source, target, **kwargs):
+                        self.assertEqual(source.suffix, extension)
+                        target.write_bytes(b"fixture")
+                    with patch("app.normalizar_amostra_voz", side_effect=normalize), \
+                         patch("app.transcrever_via_worker", return_value={"text": "Olá", "chunks": []}):
+                        result = app.transcrever_audio(UploadFile(filename=f"recording{extension}", file=io.BytesIO(b"fixture")),
+                            language="portuguese", actor={"user_id": OWNER})
+                    self.assertEqual(result["text"], "Olá")
+                    self.assertEqual(list((Path(temporary) / OWNER).iterdir()), [])
 
 
 class UnixHTTPServer(UnixStreamServer):
