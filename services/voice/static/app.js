@@ -139,6 +139,7 @@ function updateEngineState(){
     const firstActive=[...engine.options].find(o=>!o.disabled);
     if(firstActive)engine.value=firstActive.value;
   }
+  $("#activeVoiceModel").textContent=engine.selectedOptions[0]?.textContent||"Nenhum modelo disponível";
   const isQwen=engine.value.startsWith("qwen3-tts-");
   const hw=window.systemHardware;
   const isGpu=hw&&hw.gpu&&hw.gpu.available;
@@ -193,6 +194,7 @@ async function loadSystem(){
 }
 
 function showGeneration(data){
+    openVoiceStudio();
     $("#fidelityBtn").hidden=!data.fidelity_available;
     $("#fidelityBtn").onclick=()=>showFidelity(data.id);
     $("#downloadExecution").hidden=!data.execution_url;
@@ -423,7 +425,7 @@ function fileRow(item,kind){
     }
     [["WAV",item.audio_download_url||item.audio_url,"wav"],["SRT",item.subtitle_url,"srt"],...(item.execution_url?[["Execução",item.execution_url,"json"]]:[])].forEach(([label,url,extension])=>{const link=document.createElement("a");link.href=url;link.download=`sister-studio-voz-${item.id}.${extension}`;link.textContent=label;link.onclick=event=>{event.preventDefault();downloadFile(url,link.download)};actions.append(link)});
   } else if(kind==="uploaded"&&item.reference_audio_url){
-    const refLink=document.createElement("a");refLink.href=item.reference_audio_url;refLink.textContent="Ouvir WAV";refLink.onclick=event=>{event.preventDefault();$("#audioPlayer").src=item.reference_audio_url;$("#resultMeta").textContent=`${item.name} · Amostra WAV original`;$("#resultPanel").hidden=false;$("#compareBtn").hidden=true;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});$("#audioPlayer").play().catch(()=>{});};actions.append(refLink);
+    const refLink=document.createElement("a");refLink.href=item.reference_audio_url;refLink.textContent="Ouvir WAV";refLink.onclick=event=>{event.preventDefault();openVoiceStudio();$("#audioPlayer").src=item.reference_audio_url;$("#resultMeta").textContent=`${item.name} · Amostra WAV original`;$("#resultPanel").hidden=false;$("#compareBtn").hidden=true;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});$("#audioPlayer").play().catch(()=>{});};actions.append(refLink);
   }
   const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
   row.append(copy,actions);return row;
@@ -458,6 +460,7 @@ async function loadFiles(){
 let currentComparisonId=null;
 let currentQualityReport=null;
 async function showComparison(generationId,neural=false){
+  openVoiceStudio();
   currentComparisonId=generationId;
   setLoading(true,"Comparando a locução",neural?"Calculando similaridade e transcrevendo localmente. O primeiro uso pode baixar os modelos de avaliação.":"Medindo duração, volume, saturação e silêncio...");
   try{
@@ -551,7 +554,6 @@ $("#useFile").addEventListener("click",()=>{
 const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging")}));
 ;["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging")}));
 dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;$("#autoTranscribeBtn").hidden=false;});
-document.querySelectorAll(".context-link").forEach(link=>link.addEventListener("click",()=>{document.querySelectorAll(".context-link").forEach(item=>item.classList.remove("active"));link.classList.add("active")}));
 const studioHost=location.hostname;$("#podcastLink").href=`http://${studioHost}:18013/podcast.html`;$("#compositionHome").href=`http://${studioHost}:18013/`;$("#compositionLink").href=`http://${studioHost}:18013/`;$("#videoLink").href=`http://${studioHost}:18014/`;
 
 let currentTranscribedSrt = "";

@@ -27,14 +27,7 @@ function updateFidelityApproval(report){
       renderFidelity(await response.json());
     }catch(error){updateFidelityApproval(report);$("#fidelityApprovalStatus").textContent=error.message;}
   };
-  button.onclick=async()=>{
-    button.disabled=true;
-    try{
-      const response=await fetch(`/api/generations/${report.generation_id}/fidelity/approve`,{method:"POST"});
-      if(!response.ok)throw new Error(await errorMessage(response));
-      renderFidelity(await response.json());
-    }catch(error){notify(error.message,"error");button.disabled=false;}
-  };
+
 }
 
 function renderFidelity(report){
@@ -48,6 +41,13 @@ function renderFidelity(report){
   player.src=url;
   const status={complete:"Comparação ASR concluída. Pronúncia exige revisão auditiva.",partial:"Análise parcial: alguns trechos ficaram indisponíveis.",unavailable:"ASR indisponível. O WAV foi preservado."};
   $("#fidelityStatus").textContent=status[report.status]||"Análise não concluída.";
+  const divergent=report.segments.filter(segment=>segment.differences?.length>0).length;
+  const summary=$("#fidelityStatus");
+  summary.className="fidelity-summary";
+  if(divergent){
+    summary.className+=" needs-review";
+    summary.textContent=`Atenção: o ASR encontrou divergências em ${divergent} de ${report.segments.length} trechos. Ouça e compare com o roteiro antes de aprovar.`;
+  }
   $("#downloadFidelity").hidden=false;
   $("#downloadFidelity").href=`/api/generations/${id}/fidelity?download=true`;
   $("#analyzeFidelity").hidden=report.status==="complete";
@@ -57,7 +57,7 @@ function renderFidelity(report){
   report.segments.forEach(segment=>{
     const card=fidelityNode("article","");card.className="fidelity-segment";
     card.append(fidelityNode("h3",`Trecho ${segment.segment_index+1} · ${segment.start_seconds.toFixed(2)}–${segment.end_seconds.toFixed(2)} s`));
-    card.append(listen("Ouvir trecho original",segment));
+    card.append(listen("Ouvir trecho gerado",segment));
     card.append(fidelityNode("p",`Roteiro: ${segment.expected_text}`));
     card.append(fidelityNode("p",`ASR: ${segment.recognized_text??"Não disponível"}`));
     if(segment.status==="asr_empty")card.append(fidelityNode("p","O ASR não reconheceu fala. Isso não demonstra que o WAV esteja sem palavras; confira o áudio."));
@@ -68,12 +68,16 @@ function renderFidelity(report){
     }else card.append(fidelityNode("p","Sem comparação disponível. Não significa ausência de erro."));
     const operations={substitution:"Possível substituição",deletion:"Possível omissão",insertion:"Possível inserção"};
     const localization={asr_word_estimate:"Tempo estimado pelo ASR",asr_neighbor_window:"Janela entre palavras vizinhas; omissão sem tempo exato",segment_only:"Localização limitada ao trecho completo"};
+    const differences=fidelityNode("details","");
+    differences.className="fidelity-differences";
+    differences.append(fidelityNode("summary",`Ver ${segment.differences?.length||0} divergências e ouvir intervalos`));
     (segment.differences||[]).forEach(diff=>{
       const row=fidelityNode("div","");row.className="fidelity-difference";
       row.append(fidelityNode("span",`${operations[diff.operation]}: ${diff.expected||"∅"} → ${diff.recognized||"∅"} `));
       row.append(listen("Ouvir intervalo",diff.interval));
-      row.append(fidelityNode("small",localization[diff.localization_basis]));card.append(row);
+      row.append(fidelityNode("small",localization[diff.localization_basis]));differences.append(row);
     });
+    if(segment.differences?.length)card.append(differences);
     const details=fidelityNode("details","");details.append(fidelityNode("summary","Ouvir palavras, inclusive as reconhecidas sem divergência"));
     const words=fidelityNode("div","");words.className="fidelity-words";
     (segment.alignment||[]).forEach(word=>{
@@ -105,6 +109,7 @@ function renderFidelity(report){
 }
 
 async function showFidelity(id){
+  openVoiceStudio();
   $("#fidelityPlayer").pause();
   $("#approveFidelity").disabled=true;
   $("#fidelityApprovalStatus").textContent="Aprovação por escuta pendente.";

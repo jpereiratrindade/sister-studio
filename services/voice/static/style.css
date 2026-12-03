@@ -133,3 +133,41 @@
 #transcriptReferenceTiming {margin:12px 0;}
 #transcriptReferenceSearch {width:100%;box-sizing:border-box;margin:6px 0;}
 @media(max-width:760px){.transcript-reference-candidate{flex-direction:column;gap:6px;}}
+
+/* Voice preparation and listening review. */
+.studio-grid{align-items:start}
+.composer>#text{flex:none;min-height:220px;resize:vertical}
+.composer .qwen-reference{margin:0 20px 20px;padding:20px;background:#f6f9fc}
+.qwen-reference h3{font-size:1.1rem;margin:6px 0 10px}
+.reference-guidance{color:var(--ink);border-left:3px solid #d49b32;padding-left:12px}
+.reference-review-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;margin-top:16px}
+.reference-review-grid>div{min-width:0}
+.reference-review-grid label{display:block;font-size:.8rem;font-weight:700;margin-bottom:8px}
+.reference-review-grid textarea{width:100%;min-height:210px;resize:vertical;background:white}
+.reference-check{font-size:.82rem;cursor:pointer}
+.reference-advanced{margin-top:14px;font-size:.8rem}
+.reference-advanced label{display:block;margin:12px 0 6px}
+.fidelity-summary{padding:16px;border:1px solid var(--line);border-radius:8px;background:#f6f9fc}
+.fidelity-body>.needs-review{background:#fff5e7;border-color:#e0b86d;color:#714800;font-weight:700}
+.fidelity-differences{margin:16px 0}
+.fidelity-segment summary,.reference-advanced summary{cursor:pointer;padding:10px 0;font-weight:700}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #218cc5;outline-offset:3px}
+@media(max-width:1100px){.reference-review-grid{grid-template-columns:1fr}}
+@media(max-width:580px){.composer .qwen-reference{margin:0 12px 12px;padding:14px}}
+
+.generation-options{margin:18px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.generation-options>summary{padding:14px;cursor:pointer;font-size:.85rem;font-weight:750;background:#f6f9fc}
+.generation-options>summary small{display:block;margin:5px 0 0 17px;font-size:.72rem;font-weight:400;color:var(--muted);line-height:1.5}
+.generation-options .direction-controls{margin-bottom:0}
+.generation-guidance{margin:18px;color:var(--muted);font-size:.8rem;line-height:1.6}
+
+[data-voice-view][hidden]{display:none!important}
+.voice-mobile-nav{display:none}
+[data-voice-view]>.voice-lab,[data-voice-view]>.file-library,[data-voice-view]>.tips{margin-top:0}
+@media(max-width:930px){.voice-mobile-nav{display:flex;gap:8px;overflow-x:auto;margin:0 0 22px;padding:4px 0 12px}.voice-mobile-nav a{white-space:nowrap;padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;font-size:.85rem}.voice-mobile-nav a.active{background:var(--teal);color:white;border-color:var(--teal)}}
+
+.active-voice-model{display:grid;gap:7px;margin:18px;padding:14px;border:1px solid var(--line);border-radius:8px;background:#f6f9fc;font-size:.8rem;line-height:1.5}
+.active-voice-model>span{color:var(--muted)}
+.active-voice-model>a{color:var(--teal);text-underline-offset:3px}
+.voice-settings-panel{max-width:720px}
+.voice-settings-panel>.download-button{margin:0 18px}

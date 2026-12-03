@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
-  <link rel="stylesheet" href="/static/style.css?v=transcription-references-2">
+  <link rel="stylesheet" href="/static/style.css?v=voice-settings-1">
 </head>
 <body>
   <div class="app-shell">
@@ -31,8 +31,10 @@
         <div class="context-nav">
           <span class="nav-section-title">Voz</span>
           <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
-          <a class="context-link subitem" href="#voiceLab">Laboratório de voz</a>
+          <a class="context-link subitem" href="#voiceLab">Perfis de voz</a>
           <a class="context-link subitem" href="#transcription">Transcrição de áudio e vídeo</a>
+          <a class="context-link subitem" href="#files">Biblioteca</a>
+          <a class="context-link subitem" href="#voiceSettings">Configurações de voz</a>
           <a class="context-link subitem" href="#tips">Boas práticas</a>
         </div>
       </nav>
@@ -44,11 +46,20 @@
     </aside>
 
     <main class="workspace">
+      <nav class="voice-mobile-nav" aria-label="Subseções de Voz">
+        <a class="context-link" href="#studio">Estúdio</a>
+        <a class="context-link" href="#voiceLab">Perfis de voz</a>
+        <a class="context-link" href="#files">Biblioteca</a>
+        <a class="context-link" href="#transcription">Transcrição</a>
+        <a class="context-link" href="#voiceSettings">Configurações</a>
+        <a class="context-link" href="#tips">Boas práticas</a>
+      </nav>
+      <div data-voice-view="studio">
       <section class="intro" id="studio">
         <div>
           <span class="eyebrow">NOVA NARRAÇÃO</span>
           <h1>Transforme texto em uma voz natural.</h1>
-          <p>Prepare a locução, escolha o idioma e produza áudio com legenda sincronizada em um único fluxo.</p>
+          <p>Escreva a locução, confira a referência vocal e ouça o resultado antes de aprovar.</p>
         </div>
         <div class="stat-card"><span>PERFIS LOCAIS</span><strong id="voiceCount">—</strong><small>vozes personalizadas disponíveis</small></div>
       </section>
@@ -70,15 +81,24 @@
             <button class="quiet-button" id="clearText" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14"/></svg>Limpar</button>
             <span id="wordCount">0 palavras</span>
           </div>
+          <div id="qwenReferencePanel" class="qwen-reference" hidden>
+            <span class="eyebrow">REFERÊNCIA VOCAL</span>
+            <h3>Confira a voz antes de gerar</h3>
+            <p class="reference-guidance">A transcrição precisa conter <strong>tudo o que é falado no áudio</strong>, do início ao fim. Uma frase para uma gravação com várias frases pode comprometer a geração.</p>
+            <div class="reference-review-grid"><div>
+            <p id="qwenReferenceStatus" role="status">Carregando referência original…</p>
+            <audio id="qwenReferenceAudio" controls preload="metadata"></audio>
+            </div><div><label for="qwenReferenceText">Transcrição completa do áudio de referência</label>
+            <textarea id="qwenReferenceText" maxlength="2000" rows="5" aria-describedby="qwenReferenceStatus" placeholder="Transcreva todas as frases da gravação, na mesma ordem."></textarea></div></div>
+            <label class="reference-check"><input id="qwenReferenceConfirmed" type="checkbox">Ouvi a referência inteira e conferi que a transcrição inclui todas as frases.</label>
+            <button id="reloadQwenReference" class="quiet-button" type="button">Recarregar referência</button>
+            <details class="reference-advanced"><summary>Opções de comparação do motor</summary><label for="qwenTextMode">Texto apresentado ao Qwen</label>
+            <select id="qwenTextMode"><option value="true" selected>Trecho completo · padrão</option><option value="false">Modo anterior · comparação</option></select></details>
+          </div>
         </article>
 
         <aside class="panel settings">
-          <div class="panel-heading compact"><div><span class="step">02</span><div><h2>Configuração</h2><p>Defina idioma e identidade vocal.</p></div></div></div>
-          <label for="engine">Motor de voz</label>
-          <div class="select-wrap"><select id="engine"><option value="qwen3-tts-1.7b-base">Qwen3-TTS 1.7B Base · PT-BR</option><option value="qwen3-tts-0.6b-base">Qwen3-TTS 0.6B Base · PT-BR / Adaptativo</option></select></div>
-          <p class="paragraph-tip" id="engineHint">Motor padrão local, otimizado para CPU.</p>
-          <label for="language">Idioma da locução</label>
-          <div class="select-wrap"><select id="language"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="french">Francês</option><option value="german">Alemão</option><option value="italian">Italiano</option></select></div>
+          <div class="panel-heading compact"><div><span class="step">02</span><div><h2>Escolha a voz</h2><p>Selecione o perfil para esta locução.</p></div></div></div>
           <label for="voice">Perfil de voz</label>
           <div class="select-wrap"><select id="voice"><option value="rafael">Rafael · voz padrão</option></select></div>
           <div class="profile-actions" id="profileActions" hidden>
@@ -86,17 +106,10 @@
             <button id="suppressVoice" type="button">Suprimir padrão</button>
           </div>
           <div class="voice-note"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2"/></svg><p><strong>Voz compatível</strong><br><span id="voiceHint">Rafael é a voz padrão para português.</span></p></div>
-          <div id="qwenReferencePanel" class="qwen-reference" hidden>
-            <h3>Referência que o Qwen vai usar</h3>
-            <p id="qwenReferenceStatus" role="status">Carregando referência original…</p>
-            <audio id="qwenReferenceAudio" controls preload="metadata"></audio>
-            <label for="qwenReferenceText">Transcrição desta referência</label>
-            <textarea id="qwenReferenceText" maxlength="2000" rows="5" aria-describedby="qwenReferenceStatus"></textarea>
-            <label class="reference-check"><input id="qwenReferenceConfirmed" type="checkbox">Conferi o áudio e a transcrição acima; eles correspondem.</label>
-            <button id="reloadQwenReference" class="quiet-button" type="button">Recarregar referência</button>
-            <label for="qwenTextMode">Texto apresentado ao Qwen</label>
-            <select id="qwenTextMode"><option value="true" selected>Trecho completo · padrão</option><option value="false">Modo anterior · comparação</option></select>
-          </div>
+          <details class="generation-options">
+            <summary>Ajustes da geração <small>Idioma, pausas e expressividade</small></summary>
+          <label for="language">Idioma da locução</label>
+          <div class="select-wrap"><select id="language"><option value="portuguese">Português</option><option value="english">Inglês</option><option value="spanish">Espanhol</option><option value="french">Francês</option><option value="german">Alemão</option><option value="italian">Italiano</option></select></div>
           <div class="direction-controls">
             <div class="direction-heading"><span>Direção da locução</span><small>Ajustes de naturalidade</small></div>
             <label for="paragraphPause">Pausa entre parágrafos</label>
@@ -106,12 +119,15 @@
             <div class="range-scale"><span>Estável</span><span>Variada</span></div>
             <p class="paragraph-tip">Separe os parágrafos com uma linha em branco para aplicar a pausa.</p>
           </div>
+          </details>
+          <div class="active-voice-model"><span>Modelo de síntese ativo</span><strong id="activeVoiceModel">Carregando…</strong><a href="#voiceSettings">Alterar em Configurações de voz</a></div>
+          <p class="generation-guidance">Confira a referência vocal antes de gerar. Depois, ouça a locução e revise a fala.</p>
           <button class="primary-button" id="generate" type="button"><span class="button-icon"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5Z"/></svg></span><span><strong>Gerar áudio</strong><small>Processar locução localmente</small></span></button>
         </aside>
       </section>
 
       <section class="result-panel" id="resultPanel" hidden aria-live="polite">
-        <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO GERADO · CONFERIR FALA</span><h2>Sua locução foi gerada</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
+        <div class="result-copy"><span class="success-icon"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><span>ÁUDIO GERADO · CONFERIR FALA</span><h2>Ouça e confira sua locução</h2><p id="resultMeta">Pronta para ouvir ou baixar.</p></div></div>
         <audio id="audioPlayer" controls></audio>
         <div class="download-actions">
           <button id="fidelityBtn" class="download-button outline" type="button" hidden>Conferir fala produzida</button>
@@ -197,8 +213,10 @@
         <p class="comparison-note">Usa WavLM para locutor e Whisper para transcrição. O primeiro uso baixa pesos públicos; seus áudios permanecem neste computador. Não há nota geral nem limiar de aprovação validado para PT-BR.</p>
       </section>
 
+      </div>
+      <div data-voice-view="voiceLab" hidden>
       <section class="voice-lab" id="voiceLab">
-        <div class="section-heading"><span class="eyebrow">LABORATÓRIO DE VOZ</span><h2>Crie uma identidade vocal personalizada</h2><p>Grave uma amostra diretamente no navegador ou envie um áudio de referência.</p></div>
+        <div class="section-heading"><span class="eyebrow">PERFIS DE VOZ</span><h2>Crie uma identidade vocal personalizada</h2><p>Grave uma amostra diretamente no navegador ou envie um áudio de referência.</p></div>
         <fieldset class="voice-profile-fields"><legend>Dados do novo perfil · preenchimento opcional</legend>
           <label>Nome do perfil<input id="newVoiceName" maxlength="160" placeholder="Ex.: José Pedro · escritório"></label>
           <label>Nome do falante<input id="newVoiceSpeaker" maxlength="160" placeholder="Ex.: José Pedro"></label>
@@ -255,6 +273,8 @@
         </div>
       </section>
 
+      </div>
+      <div data-voice-view="files" hidden>
       <section class="file-library" id="files">
         <div class="section-heading"><span class="eyebrow">ARQUIVOS LOCAIS</span><h2>Arquivos do Studio</h2><p>Locuções e perfis ficam disponíveis para quem acessa esta instalação na rede local.</p></div>
         <div class="file-columns">
@@ -263,6 +283,8 @@
         </div>
       </section>
 
+      </div>
+      <div data-voice-view="transcription" hidden>
       <section class="voice-lab" id="transcription">
         <div class="section-heading">
           <span class="eyebrow">TRANSCRIÇÃO DE ÁUDIO E VÍDEO · ASR LOCAL</span>
@@ -415,10 +437,26 @@
         </article>
       </section>
 
+      </div>
+      <div data-voice-view="voiceSettings" hidden>
+        <section class="voice-lab" id="voiceSettings">
+          <div class="section-heading"><span class="eyebrow">CONFIGURAÇÕES DE VOZ</span><h2>Modelo de síntese</h2><p>Escolha aqui o modelo usado para gerar locuções no Estúdio. A seleção é mantida ao navegar entre as subseções nesta aba.</p></div>
+          <div class="panel settings voice-settings-panel">
+            <div class="panel-heading"><div><h3>Modelo para geração de voz</h3></div></div>
+          <label for="engine">Motor de voz</label>
+          <div class="select-wrap"><select id="engine"><option value="qwen3-tts-1.7b-base">Qwen3-TTS 1.7B Base · PT-BR</option><option value="qwen3-tts-0.6b-base">Qwen3-TTS 0.6B Base · PT-BR / Adaptativo</option></select></div>
+          <p class="paragraph-tip" id="engineHint">Motor padrão local, otimizado para CPU.</p>
+            <p class="generation-guidance">Esta escolha vale para as próximas gerações. Os áudios existentes são preservados. A transcrição e a análise de falantes usam seus próprios modelos.</p>
+            <a class="download-button" href="#studio">Voltar ao Estúdio</a>
+          </div>
+        </section>
+      </div>
+      <div data-voice-view="tips" hidden>
       <section class="tips" id="tips">
         <h2>Para obter uma voz melhor</h2>
         <div><p><b>01</b><span><strong>Ambiente silencioso</strong>Evite eco, ventiladores e conversas ao fundo.</span></p><p><b>02</b><span><strong>Leitura natural</strong>Mantenha ritmo, volume e distância constantes.</span></p><p><b>03</b><span><strong>Amostra limpa</strong>Prefira uma única voz, sem trilha ou efeitos.</span></p></div>
       </section>
+      </div>
     </main>
   </div>
 
@@ -432,8 +470,9 @@
     <div><button id="cancelVoiceMetadata" type="button" class="outline-button">Cancelar</button><button id="saveVoiceMetadata" type="submit" class="primary-button">Salvar alterações</button></div>
   </form></dialog>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/app.js?v=video-transcription-1" defer></script>
+  <script src="/static/voice-navigation.js?v=1" defer></script>
+  <script src="/static/app.js?v=voice-settings-1" defer></script>
   <script src="/static/speakers.js?v=neural-diarization-context-1" defer></script>
-  <script src="/static/fidelity.js?v=approval-1" defer></script>
+  <script src="/static/fidelity.js?v=sections-1" defer></script>
 </body>
 </html>

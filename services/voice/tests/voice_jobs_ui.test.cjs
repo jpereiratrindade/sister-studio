@@ -90,7 +90,7 @@ test('quality view presents raw speaker cosine and uncapped WER as separate dime
     },
   };
   const context = vm.createContext({$: get, fetch: async () => ({ok: true, json: async () => report}),
-    setLoading() {}, notify() {}, errorMessage: async () => 'error'});
+    openVoiceStudio() {}, setLoading() {}, notify() {}, errorMessage: async () => 'error'});
   const show = vm.runInContext(comparisonCode + ';showComparison', context);
   await show('generation-1', true);
   assert.equal(get('#similarityValue').textContent, '0.820');

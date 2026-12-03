@@ -1,0 +1,28 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+test('subsections support direct links, history and fallback without rebuilding views',()=>{
+  const names=['studio','voiceLab','files','transcription','tips','voiceSettings'];
+  const views=names.map(name=>({dataset:{voiceView:name},hidden:false,draft:'preserved'}));
+  const links=names.map(name=>({attrs:{href:`#${name}`},classList:{toggle(){}},getAttribute(key){return this.attrs[key];},setAttribute(key,value){this.attrs[key]=value;},removeAttribute(key){delete this.attrs[key];}}));
+  let onHash;let paused=0;
+  const window={location:{hash:'#transcription'},addEventListener(event,callback){onHash=callback;}};
+  const context=vm.createContext({window,document:{querySelectorAll(selector){return selector==='[data-voice-view]'?views:selector==='.context-link'?links:[{pause(){paused++;}}];}}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../static/voice-navigation.js'),'utf8'),context);
+  assert.deepEqual(views.filter(view=>!view.hidden).map(view=>view.dataset.voiceView),['transcription']);
+  assert.equal(links[3].attrs['aria-current'],'page');
+  window.location.hash='#voiceLab';onHash();
+  assert.equal(paused,1);
+  assert.equal(views[1].hidden,false);
+  assert.equal(views[3].draft,'preserved');
+  assert.equal(links[3].attrs['aria-current'],undefined);
+  window.location.hash='#voiceSettings';onHash();
+  assert.equal(views[5].hidden,false);
+  assert.equal(links[5].attrs['aria-current'],'page');
+  window.location.hash='#unknown';onHash();
+  assert.equal(views[0].hidden,false);
+  context.openVoiceStudio();
+  assert.equal(window.location.hash,'studio');
+});

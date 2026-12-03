@@ -64,3 +64,22 @@ test('zero WER does not enable approval before saved human listening reviews',()
   assert.equal(screen.get('#approveFidelity').disabled,true);
   assert.match(screen.get('#fidelityApprovalStatus').textContent,/pelo operador/);
 });
+
+
+test('divergences get a visible summary and word details stay collapsed',()=>{
+  const screen=page();
+  screen.context.renderFidelity({generation_id:'g',status:'complete',segments:[{
+    segment_index:0,start_seconds:0,end_seconds:3.84,expected_text:'Olá',recognized_text:'manejo',
+    metrics:{wer:1,cer:1,substitutions:1,deletions:0,insertions:0},
+    differences:[{operation:'substitution',expected:'Olá',recognized:'manejo',
+      interval:{start_seconds:0,end_seconds:1},localization_basis:'asr_word_estimate'}],
+    human_review:{status:'pending',notes:''}
+  }]});
+  assert.match(screen.get('#fidelityStatus').textContent,/divergências em 1 de 1 trechos/);
+  assert.match(screen.get('#fidelityStatus').className,/needs-review/);
+  const card=screen.get('#fidelitySegments').children[0];
+  const details=card.children.find(node=>node.className==='fidelity-differences');
+  assert.ok(details);
+  assert.equal(details.open,undefined);
+  assert.equal(screen.get('#approveFidelity').disabled,true);
+});
