@@ -34,10 +34,46 @@ function button(text, action, className) { const node = element('button', text, 
 function recipe() {
   return {title:$('title').value, tab_id:tabId, target_lufs:Number($('target_lufs').value), true_peak:Number($('true_peak').value), channels:Number($('channels').value), fade_ms:Number($('fade_ms').value), clips};
 }
-function changed() { requestId = undefined; saveDraft(); }
+const clock = seconds => { const value = Math.max(0, Math.round(seconds)); return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; };
+let preview, editor;
+function stopPreview() { if (preview) { preview.pause(); preview.removeAttribute('src'); preview.load(); preview = undefined; } }
+function changed() { stopPreview(); requestId = undefined; editor?.record(); saveDraft(); }
+function drawTimeline() {
+  $('timeline').replaceChildren();
+  if (!clips.length) $('timeline').append(element('p', 'Sua sequência aparece aqui. Importe um áudio e adicione à edição.', 'hint'));
+  clips.forEach((clip, index) => {
+    const asset = assets.find(a => a.id === clip.asset_id);
+    const segment = button(`${index + 1} · ${clip.participant || asset?.name || 'Trecho'} · ${clock(clip.out - clip.in)}`, () => {
+      editor.select(index);
+      const row = $('clips').children[index]; row?.scrollIntoView({behavior:'smooth', block:'center'}); row?.focus({preventScroll:true});
+    }, 'timeline-segment');
+    segment.style.flexGrow = Math.max(.1, clip.out - clip.in);
+    segment.title = segment.textContent; $('timeline').append(segment);
+  });
+}
+function validateRecipe() {
+  if (clips.length < 2) throw new Error('Adicione pelo menos duas contribuições.');
+  for (const [index, clip] of clips.entries()) {
+    const asset = assets.find(a => a.id === clip.asset_id);
+    if (!asset || !Number.isFinite(clip.in) || !Number.isFinite(clip.out) || clip.in < 0 || clip.out <= clip.in || clip.out > asset.duration)
+      throw new Error(`Trecho ${index + 1}: informe início e fim válidos dentro do arquivo original.`);
+  }
+  const seconds = clips.reduce((sum, clip, index) => sum + clip.out - clip.in + (index < clips.length - 1 ? (clip.transition === 'crossfade' ? -clip.crossfade_ms : clip.pause_ms) / 1000 : 0), 0);
+  if (seconds > 1800) throw new Error('O episódio ultrapassa o limite de 30 minutos. Reduza os trechos.');
+  for (let index = 0; index < clips.length - 1; index++) {
+    const clip = clips[index], next = clips[index + 1];
+    if (clip.transition === 'crossfade' && clip.crossfade_ms / 1000 >= Math.min(clip.out - clip.in, next.out - next.in))
+      throw new Error(`Trecho ${index + 1}: sobreposição deve ser menor que os dois trechos da junção.`);
+  }
+  if (!document.querySelector('.sequence-panel').querySelectorAll('input:invalid, select:invalid').length) return;
+  throw new Error('Revise os valores destacados: há campos fora dos limites permitidos.');
+}
 function saveDraft() {
   try { sessionStorage.setItem('podcast.draft', JSON.stringify({recipe:recipe(), requestId})); } catch { notice('Não foi possível guardar o rascunho nesta aba. Baixe a receita para preservá-lo.'); }
   let seconds = clips.reduce((sum, clip, i) => sum + clip.out - clip.in + (i < clips.length - 1 ? (clip.transition === 'crossfade' ? -clip.crossfade_ms : clip.pause_ms) / 1000 : 0), 0);
+  $('clip-count').textContent = `${clips.length} trechos`;
+  $('episode-time').textContent = clock(seconds);
+  drawTimeline(); editor?.update();
   $('duration').textContent = `${Math.max(0, seconds).toFixed(1)} s · ${clips.length} trechos`;
 }
 function add(asset) {
@@ -46,6 +82,7 @@ function add(asset) {
   changed(); drawClips();
 }
 function drawAssets() {
+  $('asset-count').textContent = `${assets.length} arquivos`;
   $('assets').replaceChildren();
   if (!assets.length) $('assets').append(element('p','Envie gravações ou copie locuções concluídas do módulo Voz.','hint'));
   for (const asset of assets) {
@@ -54,7 +91,7 @@ function drawAssets() {
     row.append(button('Adicionar à sequência', () => add(asset)));
     row.append(button('Excluir arquivo', async () => {
       if (clips.some(c => c.asset_id === asset.id)) throw new Error('Remova primeiro os trechos deste arquivo da sequência.');
-      await api(`/assets/${asset.id}`, {method:'DELETE'}); assets = assets.filter(a => a.id !== asset.id); drawAssets();
+      await api(`/assets/${asset.id}`, {method:'DELETE'}); assets = assets.filter(a => a.id !== asset.id); editor.buffers.delete(asset.id); editor.reset(); drawAssets();
     }, 'danger'));
     const audio = element('audio'); audio.controls = true; audio.preload = 'none'; audio.src = `${apiRoot}/assets/${asset.id}/audio`; row.append(audio); $('assets').append(row);
   }
@@ -69,11 +106,13 @@ function field(parent, label, key, clip, {min, max, step = 'any', type = 'number
   wrapper.append(input); parent.append(wrapper);
 }
 function drawClips() {
+  stopPreview();
   $('clips').replaceChildren();
   if (!clips.length) $('clips').append(element('p', 'Adicione pelo menos duas contribuições da biblioteca.', 'empty'));
   clips.forEach((clip, index) => {
     const asset = assets.find(a => a.id === clip.asset_id); if (!asset) return;
     const row = element('article', undefined, 'clip'), head = element('div', undefined, 'clip-head');
+    row.tabIndex = -1;
     head.append(element('strong', `${index + 1}. ${asset.name}`));
     for (const [text, offset] of [['↑',-1], ['↓',1]]) {
       const move = button(text, () => { const next = index + offset; [clips[index], clips[next]] = [clips[next], clips[index]]; changed(); drawClips(); });
@@ -91,7 +130,17 @@ function drawClips() {
       if (clip.transition === 'pause') field(fields, 'Pausa (ms)', 'pause_ms', clip, {min:0,max:5000,step:10});
       else field(fields, 'Sobreposição (ms)', 'crossfade_ms', clip, {min:5,max:1500,step:5});
     }
-    row.append(fields); $('clips').append(row);
+    row.append(fields);
+    const audition = element('audio'); audition.controls = true; audition.preload = 'none'; audition.hidden = true;
+    row.append(button('Ouvir trecho', async () => {
+      if (!Number.isFinite(clip.in) || !Number.isFinite(clip.out) || clip.in < 0 || clip.out <= clip.in || clip.out > asset.duration) throw new Error('Revise início e fim antes de ouvir.');
+      editor.stop(); stopPreview(); preview = audition; audition.hidden = false;
+      audition.src = `${apiRoot}/assets/${asset.id}/audio`;
+      audition.onloadedmetadata = () => { audition.currentTime = clip.in; };
+      audition.ontimeupdate = () => { if (audition.currentTime >= clip.out || audition.currentTime < clip.in) audition.pause(); };
+      await audition.play();
+    }, 'audition-button'), audition);
+    $('clips').append(row);
   }); saveDraft();
 }
 $('upload').onchange = async event => {
@@ -159,7 +208,8 @@ async function poll() {
 $('render').onclick = async () => {
   if (busy) return;
   try {
-    if (clips.length < 2) throw new Error('Adicione pelo menos duas contribuições.');
+    validateRecipe();
+    stopPreview(); editor.stop();
     busy = true; $('render').disabled = true; notice(); $('result').hidden = true;
     requestId ||= uuid(); saveDraft();
     const job = await post('/jobs', {...recipe(), request_id:requestId}); jobId = job.id; sessionStorage.setItem('podcast.job',jobId); await poll();
@@ -182,6 +232,11 @@ async function history() {
   }
 }
 $('refresh-jobs').onclick = () => history().catch(error => notice(error.message));
+editor = new PodcastEditor({
+  assets:() => assets, clips:() => clips, snapshot:() => JSON.stringify(recipe()), notice, changed, draw:drawClips, stopPreview,
+  validate:() => { if (clips.length === 1) { const clip = clips[0], asset = assets.find(a=>a.id===clip.asset_id); if (!asset || !Number.isFinite(clip.in) || !Number.isFinite(clip.out) || clip.in < 0 || clip.out <= clip.in || clip.out > asset.duration) throw new Error('Revise os cortes do trecho.'); } else validateRecipe(); },
+  restore:value => { const draft = JSON.parse(value); clips = draft.clips; for (const key of ['title','target_lufs','true_peak','channels','fade_ms']) $(key).value = draft[key]; requestId = undefined; drawClips(); }
+});
 (async () => {
   $('render').disabled = true;
   try {
@@ -193,7 +248,7 @@ $('refresh-jobs').onclick = () => history().catch(error => notice(error.message)
         clips = draft.recipe.clips.filter(c => assets.some(a => a.id === c.asset_id)); requestId = draft.requestId;
       }
     } catch { /* A damaged browser draft does not prevent opening the studio. */ }
-    drawAssets(); drawClips(); await history();
+    drawAssets(); drawClips(); editor.reset(); await history();
     if (jobId) {
       const jobs = await api('/jobs'); if (jobs.some(job => job.id === jobId)) await poll(); else { jobId = null; sessionStorage.removeItem('podcast.job'); }
     }

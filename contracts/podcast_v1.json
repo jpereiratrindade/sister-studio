@@ -45,5 +45,13 @@
     "restart":"Trabalhos na fila são recuperados; trabalhos em execução falham explicitamente sem retomar parcialmente"
   },
   "sharing":"Nenhuma mídia, rótulo de participante, cookie ou relatório enviado a serviços externos ou SisTer",
-  "decision":"Implementação autorizada pelo operador nesta sessão para montagem sequencial de podcast com contribuições; qualquer mudança de finalidade ou exposição exige revisão da governança."
+  "decision":"Implementação autorizada pelo operador nesta sessão para montagem sequencial de podcast com contribuições; qualquer mudança de finalidade ou exposição exige revisão da governança.",
+  "browser_editor": {
+    "purpose": "Edição e pré-escuta local da receita existente, sem novas rotas ou inferência",
+    "waveform": "Decodificação explícita do original em memória; zoom e cursor em segundos do original",
+    "split": "Divisão não destrutiva; junção interna com pausa zero; preserva transição de saída",
+    "undo": "Até 60 estados da receita em memória da página; descarte ao recarregar ou excluir arquivo; rascunho corrente mantém sessionStorage existente",
+    "preview": "Cortes, pausas, crossfades triangulares e ganho no navegador; não representa normalização LUFS nem teto de pico final; orçamento de 512 MiB de áudio decodificado para sequência",
+    "sharing": "Nenhum consumidor externo ou persistência adicional"
+  }
 }

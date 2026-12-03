@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Montar podcast</title>
   <link rel="stylesheet" href="styles.css?v=0.3.0-alpha.10">
-  <link rel="stylesheet" href="podcast.css?v=0.3.0-alpha.10">
-  <script src="podcast.js" defer></script>
+  <link rel="stylesheet" href="podcast.css?v=0.3.0-alpha.12">
+  <script src="podcast-editor.js?v=0.3.0-alpha.12" defer></script>
+  <script src="podcast.js?v=0.3.0-alpha.12" defer></script>
 </head>
 <body>
   <div class="system-layout">
@@ -76,12 +77,18 @@
 
       <header class="page-heading">
         <div>
-          <span class="eyebrow">Montagem de áudio · C++20</span>
-          <h1>Várias contribuições. Um podcast.</h1>
+          <span class="eyebrow">Estúdio de produção</span>
+          <h1>Seu episódio, do corte à entrega.</h1>
           <p class="intro">Organize as falas por participante e bloco. Equilibre o volume e ajuste as junções preservando as vozes e os arquivos originais.</p>
         </div>
       </header>
 
+      <div class="production-summary" aria-label="Resumo da produção">
+        <div><small>Biblioteca</small><strong id="asset-count">0 arquivos</strong></div>
+        <div><small>Edição</small><strong id="clip-count">0 trechos</strong></div>
+        <div><small>Duração estimada</small><strong id="episode-time">00:00</strong></div>
+        <div><small>Entrega</small><strong>WAV · MP3 · OGG</strong></div>
+      </div>
       <div id="notice" role="status" aria-live="polite"></div>
 
       <div class="podcast-layout">
@@ -128,6 +135,27 @@
           </div>
           <p class="hint">Use as setas para ordenar. Os cortes usam segundos do arquivo original; a transição se aplica à contribuição seguinte.</p>
           
+          <section class="timeline-panel" aria-label="Linha do tempo do episódio">
+            <div class="timeline-heading"><strong>Linha do tempo</strong><small>Clique em um trecho para editar</small></div>
+            <div class="editor-toolbar">
+              <button id="undo-edit" type="button" disabled>Desfazer</button>
+              <button id="redo-edit" type="button" disabled>Refazer</button>
+              <button id="sequence-play" type="button" disabled>Ouvir sequência</button>
+              <button id="sequence-stop" type="button">Parar</button>
+            </div>
+            <label class="seek-label" for="sequence-seek">Posição na sequência <output id="sequence-time">0 / 0 s</output></label>
+            <input id="sequence-seek" type="range" min="0" max="0" step="0.01" value="0">
+            <p class="hint">Pré-escuta dos originais com cortes, pausas, sobreposições e ganho. Normalização e teto de pico são aplicados em “Montar e ouvir”.</p>
+            <div id="timeline" class="timeline"></div>
+            <div class="wave-editor">
+              <p id="wave-status" class="hint" aria-live="polite">Selecione um trecho na linha do tempo.</p>
+              <canvas id="waveform" tabindex="0" aria-label="Forma de onda. Clique para posicionar cursor; setas ajustam em 10 milissegundos, Shift e setas em um segundo."></canvas>
+              <div class="editor-toolbar">
+                <label for="wave-zoom">Zoom</label><input id="wave-zoom" type="range" min="1" max="32" value="1" step="1">
+                <button id="split-clip" type="button" disabled>Dividir no cursor</button>
+              </div>
+            </div>
+          </section>
           <div id="clips">
             <p class="empty">Adicione pelo menos duas contribuições da biblioteca.</p>
           </div>

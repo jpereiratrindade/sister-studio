@@ -655,3 +655,18 @@ retido para reprodução. Não há novo consumidor ou compartilhamento externo.
 Os contratos de trabalhos e falantes registram formatos e limites existentes.
 Responsável pela decisão local é o operador solicitante; a base aplicável a
 conteúdo de terceiros continua sob responsabilidade do controlador.
+
+## Edição e pré-escuta local de podcast
+
+Por solicitação do operador, o editor apresenta forma de onda real, zoom, cursor,
+divisão não destrutiva, desfazer/refazer e pré-escuta da sequência. A finalidade
+continua sendo a montagem local já autorizada. O navegador consulta somente os
+originais da sessão pelas rotas privadas existentes e decodifica áudio em memória;
+não há nova inferência, consumidor externo, porta ou arquivo persistido. Amostras
+decodificadas e até 60 estados de receita são derivados restritos, descartados ao
+recarregar/sair; excluir uma contribuição limpa o histórico de edição. O rascunho
+corrente mantém a retenção em sessionStorage já existente. A pré-escuta possui
+limite de memória e não substitui normalização e medição no motor C++20. A consulta,
+correção, exportação e exclusão seguem o mesmo escopo da sessão e o contrato
+`podcast_v1.json`. Responsável pela decisão local é o operador solicitante;
+conteúdo de terceiros permanece sujeito à base aplicável definida pelo controlador.
