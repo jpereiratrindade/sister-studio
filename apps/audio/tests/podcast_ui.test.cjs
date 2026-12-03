@@ -32,7 +32,7 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     await page.waitForFunction(() => !document.querySelector('#render').disabled);
     await page.locator('#upload').setInputFiles([
       {name:'Contribuição Ana.wav',mimeType:'audio/wav',buffer:wave(40,1500)},
-      {name:'Contribuição Bruno.wav',mimeType:'audio/wav',buffer:wave(3,15000)}
+      {name:'Contribuição Bruno.ogg',mimeType:'audio/ogg',buffer:require('node:child_process').execFileSync('ffmpeg',['-v','error','-f','wav','-i','pipe:0','-c:a','libopus','-f','ogg','pipe:1'],{input:wave(3,15000)})}
     ]);
     await page.waitForFunction(() => document.querySelectorAll('.asset').length === 2);
     await page.getByRole('button',{name:'Adicionar à sequência'}).nth(0).click();
@@ -41,11 +41,16 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     await page.getByLabel('Participante',{exact:true}).nth(1).fill('Bruno');
     await page.getByLabel('Início (s)',{exact:true}).nth(0).fill('0.5');
     await page.getByLabel('Fim (s)',{exact:true}).nth(0).fill('2.5');
+    await page.getByLabel('Fim (s)',{exact:true}).nth(1).fill('3');
     await page.locator('.clip select').selectOption('crossfade');
     await page.getByLabel('Sobreposição (ms)',{exact:true}).fill('100');
     await page.getByRole('button',{name:'Mover contribuição para baixo',exact:true}).nth(0).click();
     await page.getByRole('button',{name:'Mover contribuição para cima',exact:true}).nth(1).click();
+    // Adding/restoring clips must load the waveform without a timeline click.
+    await page.waitForFunction(() => editor.wave?.buffer.length > 0);
     // Waveform cursor, split continuity and full-recipe undo/redo.
+    await page.locator('.timeline-segment').nth(1).click();
+    await page.waitForFunction(() => editor.wave?.id === clips[1].asset_id);
     await page.locator('.timeline-segment').first().click();
     await page.waitForFunction(() => editor.wave?.buffer.length > 0);
     const canvas = page.locator('#waveform');
@@ -76,6 +81,7 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     const id = await page.evaluate(() => sessionStorage.getItem('podcast.job'));
     await page.reload();
     assert.equal(await page.evaluate(() => sessionStorage.getItem('podcast.job')),id);
+    await page.waitForFunction(() => editor.wave?.buffer.length > 0);
     await page.locator('#result').waitFor({state:'visible',timeout:35000}).catch(async error => { console.log(await page.locator('#notice').textContent(), await page.locator('#phase').textContent(), await json(await context.request.get(`${base}/api/podcast/jobs/${id}`))); throw error; });
     assert.equal(await page.locator('#cancel').isVisible(),false);
     const report = await json(await context.request.get(`${base}/api/podcast/jobs/${id}/report`));

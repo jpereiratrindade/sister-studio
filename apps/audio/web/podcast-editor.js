@@ -49,7 +49,10 @@ class PodcastEditor {
     document.getElementById('redo-edit').disabled = !this.redoStack.length;
     this.index = Math.min(this.index, Math.max(0, this.host.clips().length - 1));
     document.getElementById('sequence-play').disabled = !this.host.clips().length;
-    this.transport(); this.paint();
+    this.transport();
+    const clip = this.host.clips()[this.index];
+    if (clip && this.selectedAsset !== clip.asset_id) this.select(this.index);
+    else this.paint();
   }
   async buffer(id) {
     if (this.buffers.has(id)) return this.buffers.get(id);
@@ -65,13 +68,14 @@ class PodcastEditor {
   }
   async select(index) {
     this.index = index; const clip = this.host.clips()[index]; if (!clip) return;
-    this.cursor = clip.in; this.wave = null; this.paint();
-    document.getElementById('wave-status').textContent = 'Carregando forma de onda…';
+    this.selectedAsset = clip.asset_id;
+    const selection = this.selection = (this.selection || 0) + 1;
+    this.waveState = 'loading'; this.cursor = clip.in; this.wave = null; this.paint();
     try {
       const buffer = await this.buffer(clip.asset_id);
-      if (this.index !== index || this.host.clips()[index] !== clip) return;
-      this.wave = {id:clip.asset_id, buffer}; this.paint();
-    } catch (error) { this.host.notice(error.message); document.getElementById('wave-status').textContent = 'Forma de onda indisponível. Os campos de corte continuam disponíveis.'; }
+      if (this.selection !== selection || this.host.clips()[this.index]?.asset_id !== clip.asset_id) return;
+      this.waveState = 'ready'; this.wave = {id:clip.asset_id, buffer}; this.paint();
+    } catch (error) { if (this.selection !== selection) return; this.waveState = 'error'; this.host.notice(error.message); this.paint(); }
   }
   paint() {
     const clip = this.host.clips()[this.index], canvas = this.canvas;
@@ -84,6 +88,11 @@ class PodcastEditor {
     const length = Math.max(.001, (clip.out - clip.in) / this.zoom);
     const start = Math.max(clip.in, Math.min(clip.out - length, this.cursor - length / 2)); this.view = {start, length};
     document.getElementById('wave-status').textContent = `Trecho ${this.index + 1} · ${start.toFixed(2)}–${(start + length).toFixed(2)} s · cursor ${this.cursor.toFixed(2)} s do original`;
+    if (!this.wave || this.wave.id !== clip.asset_id) {
+      const message = this.waveState === 'error' ? 'Forma de onda indisponível. Selecione o trecho para tentar novamente.' : 'Carregando forma de onda…';
+      document.getElementById('wave-status').textContent = message;
+      ctx.fillStyle = '#526680'; ctx.font = '13px sans-serif'; ctx.fillText(message, 12, 64);
+    }
     if (this.wave?.id === clip.asset_id) {
       const buffer = this.wave.buffer, channels = Array.from({length:buffer.numberOfChannels}, (_, i) => buffer.getChannelData(i));
       ctx.strokeStyle = '#168c89'; ctx.beginPath();
