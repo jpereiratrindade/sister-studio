@@ -1,3 +1,4 @@
+#include "sister_media/capabilities.hpp"
 #include "sister_audio/voice_speakers.hpp"
 #include "voice_review.hpp"
 #include <filesystem>
@@ -77,8 +78,9 @@ json infer(const Work& work, const std::string& socket, const std::string& endpo
 json local_reference_features(const Work& work,const fs::path& executable,const fs::path& audio,const fs::path& models,const json& plan,const std::string& cancel) {
     const auto wav=work.path/"reference-audio.wav",request=work.path/"reference-ranges.json";
     {std::ofstream output(request);output<<plan.dump();}fs::permissions(request,fs::perms::owner_read|fs::perms::owner_write);
+    const auto ffmpeg = sister_media::MediaCapabilityManager::executable("ffmpeg");
     auto pid=fork();
-    if(pid==0){const auto fd=open("/dev/null",O_WRONLY);dup2(fd,STDOUT_FILENO);dup2(fd,STDERR_FILENO);execlp("ffmpeg","ffmpeg","-v","error","-nostdin","-i",audio.c_str(),"-map","0:a:0","-ac","1","-ar","16000","-c:a","pcm_s16le",wav.c_str(),static_cast<char*>(nullptr));_exit(127);}
+    if(pid==0){const auto fd=open("/dev/null",O_WRONLY);dup2(fd,STDOUT_FILENO);dup2(fd,STDERR_FILENO);execl(ffmpeg.c_str(),"ffmpeg","-v","error","-nostdin","-i",audio.c_str(),"-map","0:a:0","-ac","1","-ar","16000","-c:a","pcm_s16le",wav.c_str(),static_cast<char*>(nullptr));_exit(127);}
     if(pid<0)throw std::runtime_error("Cannot normalize references");
     int state=0;while(waitpid(pid,&state,0)<0)if(errno!=EINTR)throw std::runtime_error("Normalization lost");
     if(!WIFEXITED(state)||WEXITSTATUS(state)!=0)throw std::runtime_error("Normalization failed");
@@ -96,10 +98,11 @@ json local_reference_features(const Work& work,const fs::path& executable,const 
 json native_diarization(const Work& work, const fs::path& binary, const fs::path& audio, const fs::path& models,
                        unsigned expected, const std::string& cancel) {
     const auto wav = work.path / "diarization.wav";
+    const auto ffmpeg = sister_media::MediaCapabilityManager::executable("ffmpeg");
     auto pid = fork();
     if (pid == 0) {
         const auto null=open("/dev/null",O_WRONLY); dup2(null,STDOUT_FILENO);dup2(null,STDERR_FILENO);
-        execlp("ffmpeg","ffmpeg","-v","error","-nostdin","-i",audio.c_str(),"-map","0:a:0","-ac","1","-ar","16000","-c:a","pcm_s16le",wav.c_str(),static_cast<char*>(nullptr));_exit(127);
+        execl(ffmpeg.c_str(),"ffmpeg","-v","error","-nostdin","-i",audio.c_str(),"-map","0:a:0","-ac","1","-ar","16000","-c:a","pcm_s16le",wav.c_str(),static_cast<char*>(nullptr));_exit(127);
     }
     if(pid<0)throw std::runtime_error("Cannot normalize diarization audio");
     int status=0;while(waitpid(pid,&status,0)<0)if(errno!=EINTR)throw std::runtime_error("Normalization lost");

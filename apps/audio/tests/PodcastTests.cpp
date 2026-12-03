@@ -8,6 +8,7 @@
 #include <iostream>
 #include <thread>
 #include <unistd.h>
+#include <sys/wait.h>
 using namespace sister_audio;
 using json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -38,7 +39,7 @@ struct Browser {
 int main() {
     const auto root = fs::path(PODCAST_TEST_ROOT) / ("podcast-" + std::to_string(getpid()));
     fs::create_directories(root);
-    std::string saved_cookie, saved_job;
+    std::string saved_cookie, saved_job, saved_episode;
     try {
         PcmAudio audio; audio.sample_rate = 16000; audio.channels = 1; audio.samples.resize(48000);
         for (std::size_t i = 0; i < audio.samples.size(); ++i) { audio.samples[i] = static_cast<std::int16_t>(1500 * std::sin(2 * 3.141592653589793 * 440 * i / 16000)); }
@@ -80,6 +81,80 @@ int main() {
             }
             require(fs::is_regular_file(first.call("GET", "/jobs/" + job_id + "/wav").media), "Completed media available");
             require(read(root / "quiet.wav") == quiet && read(root / "loud.wav") == loud, "Original files unchanged");
+            // Mixed video/audio: trim, pause, dissolve and final MP4 stay on one timeline.
+            const auto video_path = root / "sample.mp4";
+            const auto child = fork();
+            if (child == 0) {
+                execlp("ffmpeg", "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.7", "-c:v", "mpeg4", "-threads", "1", "-c:a", "aac", video_path.c_str(), static_cast<char*>(nullptr));
+                _exit(127);
+            }
+            require(child > 0, "Start synthetic video generator");
+            int video_status = 0; waitpid(child, &video_status, 0);
+            require(WIFEXITED(video_status) && WEXITSTATUS(video_status) == 0, "Generate synthetic video");
+            const auto original_video = read(video_path);
+            const auto video_asset = first.good("POST", "/assets/upload", original_video);
+            require(video_asset.at("has_video") == true && a.at("has_video") == false, "Probe distinguishes video from audio");
+            const auto preview_id=video_asset.at("id").get<std::string>();
+            first.good("POST","/assets/"+preview_id+"/preview","{}");
+            json preview_state;
+            for(int i=0;i<500;++i) {
+                preview_state=first.good("GET","/assets/"+preview_id+"/preview-status");
+                if(preview_state["status"]=="completed"||preview_state["status"]=="failed")break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+            require(preview_state["status"]=="completed","Compatible preview must encode and validate: "+preview_state.dump());
+            require(first.call("GET","/assets/"+preview_id+"/preview").media_type=="video/webm","Browser-compatible preview served as WebM");
+            require(second.call("GET","/assets/"+preview_id+"/preview").status==404,"Preview owner isolation");
+            const auto video_original = first.call("GET", "/assets/" + video_asset.at("id").get<std::string>() + "/audio");
+            require(video_original.media_type == "video/mp4", "Original video has a playable MIME type");
+            auto video_recipe = recipe;
+            video_recipe["request_id"] = "00000000-0000-4000-8000-000000000005";
+            video_recipe["output"] = "video";
+            video_recipe["clips"] = json::array({
+                {{"asset_id",video_asset["id"]},{"in",0.25},{"out",1.25},{"pause_ms",200}},
+                {{"asset_id",a["id"]},{"in",0},{"out",1},{"transition","crossfade"},{"crossfade_ms",100}},
+                {{"asset_id",video_asset["id"]},{"in",0},{"out",0.5}}
+            });
+            const auto video_id = first.good("POST", "/jobs", video_recipe.dump()).at("id").get<std::string>();
+            const auto video_state = first.wait(video_id); require(video_state["status"] == "completed", video_state.dump());
+            const auto video_report = first.good("GET", "/jobs/" + video_id + "/report");
+            require(std::abs(video_report.at("video").at("duration_seconds").get<double>() - 2.6) < 0.12, "Mixed video duration follows audio edits");
+            require(video_report.at("video").at("width") == 1280 && video_report.at("encoded_metrics").contains("mp4"), "720p video with measured audio");
+            require(first.call("GET", "/jobs/" + video_id + "/mp4").media_type == "video/mp4", "Completed MP4 available");
+            require(second.call("GET", "/jobs/" + video_id + "/mp4").status == 404, "MP4 owner isolation");
+            require(read(video_original.media) == original_video, "Video original preserved");
+            first.good("DELETE", "/jobs/" + video_id); first.good("DELETE", "/assets/" + video_asset.at("id").get<std::string>());
+            // Editable episodes persist independently of render jobs, including empty drafts.
+            json blank{{"recipe", {{"title","Episódio vazio"},{"clips",json::array()}}}};
+            auto empty = first.good("POST", "/episodes", blank.dump());
+            require(empty.at("version") == 1 && empty.at("recipe").at("clips").empty(), "Save empty episode");
+            const auto episode_id = empty.at("id").get<std::string>();
+            require(second.call("GET", "/episodes/" + episode_id).status == 404, "Episode isolation");
+            blank["recipe"]["title"] = "Episódio renomeado"; blank["version"] = 1;
+            auto revised = first.good("PUT", "/episodes/" + episode_id, blank.dump());
+            require(revised.at("version") == 2 && revised.at("recipe").at("title") == "Episódio renomeado", "Rename/version episode");
+            require(first.call("PUT", "/episodes/" + episode_id, blank.dump()).status == 409, "Stale write rejected");
+            require(first.call("DELETE", "/episodes/" + episode_id, "{\"version\":1}").status == 409, "Stale delete rejected");
+            auto copied = first.good("POST", "/episodes", json{{"recipe", revised.at("recipe")}}.dump());
+            require(copied.at("id") != episode_id, "Independent duplicate");
+            first.good("DELETE", "/episodes/" + copied.at("id").get<std::string>(), "{\"version\":1}");
+            const auto used_only_in_episode = first.good("POST", "/assets/upload", quiet);
+            blank["recipe"]["clips"] = json::array({{{"asset_id",used_only_in_episode.at("id")}}}); blank["version"] = 2;
+            first.good("PUT", "/episodes/" + episode_id, blank.dump());
+            require(first.call("DELETE", "/assets/" + used_only_in_episode.at("id").get<std::string>()).status == 409, "Saved episodes protect media");
+            saved_episode = episode_id;
+            auto mismatched = video_recipe;
+            mismatched["request_id"] = "00000000-0000-4000-8000-000000000006";
+            mismatched["clips"] = json::array({{{"asset_id",video_asset["id"]}},{{"asset_id",video_asset["id"]}},{{"asset_id",video_asset["id"]}}});
+            // Reimport: previous export cleanup removed the first synthetic asset.
+            const auto short_audio_video = first.good("POST", "/assets/upload", original_video);
+            for (auto& clip : mismatched["clips"]) clip["asset_id"] = short_audio_video.at("id");
+            const auto mismatch_id = first.good("POST", "/jobs", mismatched.dump()).at("id").get<std::string>();
+            const auto mismatch_state = first.wait(mismatch_id);
+            require(mismatch_state.at("status") == "completed", "Short source audio must not shorten video timeline: " + mismatch_state.dump());
+            const auto mismatch_report = first.good("GET", "/jobs/" + mismatch_id + "/report");
+            require(std::abs(mismatch_report.at("duration_seconds").get<double>() - 6.4) < 0.02, "Three videos preserve full duration plus pauses");
+            first.good("DELETE", "/jobs/" + mismatch_id); first.good("DELETE", "/assets/" + short_audio_video.at("id").get<std::string>());
             // A live voice worker keeps the podcast queued; cancellation still works.
             const auto voice = root / "repo/var/run/voice_jobs/test"; fs::create_directories(voice);
             std::ofstream(voice / "state") << "running"; std::ofstream(voice / "pid") << getpid();
@@ -100,6 +175,7 @@ int main() {
         }
         {
             PodcastStudio restarted(root / "data", root / "repo", owner); Browser browser{restarted,saved_cookie};
+            require(browser.good("GET", "/episodes/" + saved_episode).at("version") == 3, "Episode survives process restart");
             require(browser.good("GET", "/jobs/" + saved_job)["status"] == "completed", "Session and job recovered after restart");
         }
         fs::remove_all(root); std::cout << "Podcast integration tests passed\n"; return 0;

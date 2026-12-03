@@ -12,6 +12,10 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages/media/python"))
+import sister_media
+
 
 import numpy as np
 import soundfile as sf
@@ -435,7 +439,7 @@ def normalizar_amostra_voz(source: Path, destination: Path, allow_long: bool = F
     try:
         probe = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-select_streams", "a:0",
+                sister_media.executable("ffprobe"), "-v", "error", "-select_streams", "a:0",
                 "-show_entries", "stream=codec_name,sample_rate,channels:format=duration",
                 "-of", "json", str(source),
             ],
@@ -456,7 +460,7 @@ def normalizar_amostra_voz(source: Path, destination: Path, allow_long: bool = F
             raise ValueError("A amostra deve ter no máximo 60 segundos.")
 
         ffmpeg_cmd = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            sister_media.executable("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y",
             "-i", str(source), "-map", "0:a:0", "-vn",
         ]
         if not allow_long:

@@ -12,6 +12,11 @@ ctest --test-dir "$BUILD_DIR" --output-on-failure
 if command -v node >/dev/null 2>&1; then
     node --check web/app.js
     node --check web/podcast.js
+    node --check web/podcast-editor.js
+    node --check web/podcast-episodes.js
+    node --check web/settings.js
+    python3 -m py_compile ../../packages/media/python/sister_media.py
+    node --test ../../packages/media/tests/capabilities.test.cjs
 fi
 
 if command -v clang-format >/dev/null 2>&1; then

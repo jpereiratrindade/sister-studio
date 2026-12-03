@@ -1,3 +1,4 @@
+#include "sister_media/capabilities.hpp"
 #include "sister_audio/audio.hpp"
 
 #include <sys/wait.h>
@@ -270,7 +271,7 @@ void write_wav(const std::filesystem::path& path, const PcmAudio& audio) {
 }
 
 bool ffmpeg_available() {
-    return !executable_path("SISTER_AUDIO_FFMPEG", "ffmpeg").empty();
+    try { return !sister_media::MediaCapabilityManager::executable("ffmpeg").empty(); } catch (...) { return false; }
 }
 
 bool soundfont_renderer_available() {
@@ -333,7 +334,7 @@ bool encode_ogg(const std::filesystem::path& wav_path, const std::filesystem::pa
         return false;
     }
     const std::array<std::string, 14> values = {
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", wav_path.string(),
+        sister_media::MediaCapabilityManager::executable("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y", "-i", wav_path.string(),
         "-map_metadata", "-1", "-vn", "-c:a", "libvorbis", "-q:a", "5"};
     std::vector<char*> arguments;
     arguments.reserve(values.size() + 2);

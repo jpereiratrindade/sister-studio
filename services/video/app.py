@@ -12,6 +12,10 @@ import time
 import re
 import shutil
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages/media/python"))
+import sister_media
+
 from typing import Any
 
 from flask import Flask, has_request_context, jsonify, render_template, request, send_file
@@ -327,7 +331,7 @@ def upload_audio(kind: str):
     try:
         probe = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-select_streams", "a:0",
+                sister_media.executable("ffprobe"), "-v", "error", "-select_streams", "a:0",
                 "-show_entries", "stream=codec_name,sample_rate,channels",
                 "-of", "json", str(temporary_source),
             ],
@@ -340,7 +344,7 @@ def upload_audio(kind: str):
             raise ValueError("O arquivo não contém uma faixa de áudio válida.")
         subprocess.run(
             [
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                sister_media.executable("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y",
                 "-i", str(temporary_source), "-map", "0:a:0", "-vn",
                 "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le", str(temporary_wav),
             ],
@@ -485,7 +489,7 @@ def store_scene_image(uploaded: Any, stem: str) -> tuple[Path, int, int]:
     try:
         probe = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                sister_media.executable("ffprobe"), "-v", "error", "-select_streams", "v:0",
                 "-show_entries", "stream=codec_name,width,height", "-of", "json",
                 str(temporary),
             ],
@@ -642,6 +646,7 @@ def delete_video():
         if render_state["status"] == "running":
             return jsonify(error="Aguarde o término da renderização antes de limpar o vídeo."), 409
         OUTPUT_FILE.unlink(missing_ok=True)
+        Path(str(OUTPUT_FILE) + ".media.json").unlink(missing_ok=True)
         OUTPUT_SUBTITLE_FILE.unlink(missing_ok=True)
         render_state.update(
             status="idle",

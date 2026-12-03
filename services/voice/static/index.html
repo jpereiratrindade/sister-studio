@@ -24,6 +24,7 @@
     <aside class="sidebar" aria-label="Navegação principal">
       <nav>
         <span class="nav-section-title">Funcionalidades</span>
+<a id="podcast-module-link" class="nav-item app-item" href="http://127.0.0.1:18013/podcast.html">Podcast</a><a id="media-settings-link" class="nav-item app-item" href="http://127.0.0.1:18013/settings.html">Configurações</a>
         <a id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
         <a id="podcastLink" href="http://127.0.0.1:18013/podcast.html"><svg viewBox="0 0 24 24"><path d="M4 8h6v8H4zM14 5h6v14h-6M10 12h4"/></svg>Montar podcast</a>
         <a class="active" href="/"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-7 4 13 2-8 2 5h3"/></svg>Voz</a>
@@ -474,5 +475,5 @@
   <script src="/static/app.js?v=voice-settings-1" defer></script>
   <script src="/static/speakers.js?v=neural-diarization-context-1" defer></script>
   <script src="/static/fidelity.js?v=sections-1" defer></script>
-</body>
+<script>for(const [id,path] of [["podcast-module-link","podcast.html"],["media-settings-link","settings.html"]]){const link=document.getElementById(id);if(link)link.href=`http://${location.hostname}:18013/${path}`;}</script></body>
 </html>

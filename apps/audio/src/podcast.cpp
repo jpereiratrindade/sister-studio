@@ -1,4 +1,6 @@
+#include "sister_media/capabilities.hpp"
 #include "sister_audio/podcast.hpp"
+#include "sister_video/podcast.hpp"
 #include <nlohmann/json.hpp>
 #include <openssl/rand.h>
 #include <openssl/sha.h>
@@ -120,8 +122,10 @@ int process(const std::vector<std::string>& arguments, const fs::path& output, c
         if (out >= 0) { close(out); } if (err >= 0) { close(err); }
         throw ProcessingError("Falha ao iniciar processamento.");
     }
+    auto resolved = arguments;
+    if (!resolved.empty() && (resolved[0] == "ffmpeg" || resolved[0] == "ffprobe")) resolved[0] = sister_media::MediaCapabilityManager::executable(resolved[0]);
     std::vector<char*> argv;
-    for (const auto& argument : arguments) { argv.push_back(const_cast<char*>(argument.c_str())); }
+    for (const auto& argument : resolved) { argv.push_back(const_cast<char*>(argument.c_str())); }
     argv.push_back(nullptr);
     const pid_t pid = fork();
     if (pid == 0) {
@@ -171,7 +175,7 @@ int process(const std::vector<std::string>& arguments, const fs::path& output, c
 }
 json probe(const fs::path& input, const fs::path& work) {
     const auto out = work / "probe.json", err = work / "probe.log";
-    if (process({"ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", "wav,mp3,ogg,flac,mov,matroska,webm,aac", "-show_entries", "format=duration,format_name:stream=codec_type,sample_rate,channels", "-of", "json", input.string()}, out, err) != 0) {
+    if (process({"ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", "wav,mp3,ogg,flac,mov,matroska,webm,aac", "-show_entries", "format=duration,format_name:stream=codec_type,sample_rate,channels,width,height", "-of", "json", input.string()}, out, err) != 0) {
         throw ApiError(400, "O arquivo não contém áudio válido.");
     }
     auto metadata = load(out);
@@ -179,7 +183,8 @@ json probe(const fs::path& input, const fs::path& work) {
     if (found == metadata["streams"].end()) { throw ApiError(400, "O arquivo não contém uma faixa de áudio."); }
     double duration = std::stod(metadata.at("format").at("duration").get<std::string>());
     if (!std::isfinite(duration) || duration < 0.05 || duration > 7200) { throw ApiError(400, "A contribuição deve ter entre 0,05 segundo e duas horas."); }
-    return {{"format", metadata.at("format").value("format_name", "")}, {"duration", duration}, {"channels", found->at("channels")}, {"sample_rate", std::stoi(found->at("sample_rate").get<std::string>())}};
+    const bool has_video = std::any_of(metadata["streams"].begin(), metadata["streams"].end(), [](const json& stream) { return stream.value("codec_type", "") == "video" && stream.value("width", 0) > 0; });
+    return {{"has_video", has_video}, {"format", metadata.at("format").value("format_name", "")}, {"duration", duration}, {"channels", found->at("channels")}, {"sample_rate", std::stoi(found->at("sample_rate").get<std::string>())}};
 }
 json loudness(const fs::path& log) {
     const auto data = read(log);
@@ -243,6 +248,13 @@ struct PodcastStudio::Impl {
         for (const auto& session : fs::directory_iterator(root / owner)) {
             if (!session.is_directory()) { continue; }
             try { if (load(session.path() / "session.json").at("expires_at").get<long long>() <= epoch()) { fs::remove_all(session.path()); continue; } } catch (...) {}
+            const auto previews=session.path()/"previews";
+            if(fs::is_directory(previews))for(const auto& preview:fs::directory_iterator(previews)) {
+                try {const auto state=load(preview.path()/"status.json");
+                    if(state["status"]=="queued")queue.push_back(preview.path());
+                    else if(state["status"]=="running") {status(preview.path(),"failed","Prévia interrompida pelo reinício",0);fs::remove_all(preview.path()/"work");}
+                }catch(...){}
+            }
             const auto jobs = session.path() / "jobs";
             if (!fs::is_directory(jobs)) { continue; }
             for (const auto& job : fs::directory_iterator(jobs)) {
@@ -251,7 +263,7 @@ struct PodcastStudio::Impl {
                     if (state.at("status") == "queued") { queue.push_back(job.path()); }
                     else if (state.at("status") == "running" || state.at("status") == "cancelling") {
                         status(job.path(), "failed", "A execução foi interrompida pelo reinício do módulo.", 0);
-                        for (const auto& name : {"work", "podcast.wav", "podcast.mp3", "podcast.ogg", "report.json"}) { fs::remove_all(job.path() / name); }
+                        for (const auto& name : {"work", "podcast.wav", "podcast.mp3", "podcast.ogg", "podcast.mp4", "report.json"}) { fs::remove_all(job.path() / name); }
                     }
                 } catch (...) { /* Ignore unrelated/incomplete files. */ }
             }
@@ -332,7 +344,7 @@ struct PodcastStudio::Impl {
         fs::remove_all(temp);
         return result;
     }
-    json validate_recipe(const fs::path& folder, const json& input) {
+    json validate_recipe(const fs::path& folder, const json& input, bool draft = false) {
         json result;
         result["title"] = text_value(input, "title", "Meu podcast", 160);
         result["tab_id"] = text_value(input, "tab_id", "", 80);
@@ -342,8 +354,14 @@ struct PodcastStudio::Impl {
         const double channels = finite_number(input, "channels", 1, 1, 2);
         if (channels != 1 && channels != 2) { throw ApiError(400, "Escolha um ou dois canais."); }
         result["channels"] = static_cast<int>(channels);
+        result["output"] = text_value(input, "output", "audio", 8);
+        result["video_codec"] = text_value(input, "video_codec", "auto", 8);
+        if (result["video_codec"] != "auto" && result["video_codec"] != "h264" && result["video_codec"] != "av1") throw ApiError(400, "Codec de vídeo inválido.");
+        result["video_acceleration"] = text_value(input, "video_acceleration", "auto", 8);
+        if (result["video_acceleration"] != "auto" && result["video_acceleration"] != "cpu" && result["video_acceleration"] != "gpu") throw ApiError(400, "Aceleração inválida.");
+        if (result["output"] != "audio" && result["output"] != "video") { throw ApiError(400, "Escolha saída de áudio ou vídeo."); }
         const auto& clips = input.at("clips");
-        if (!clips.is_array() || clips.size() < 2 || clips.size() > 20) { throw ApiError(400, "Escolha entre duas e vinte contribuições."); }
+        if (!clips.is_array() || (!draft && clips.size() < 2) || clips.size() > 20) { throw ApiError(400, "Escolha entre duas e vinte contribuições."); }
         result["clips"] = json::array();
         double duration = 0;
         for (const auto& value : clips) {
@@ -377,7 +395,39 @@ struct PodcastStudio::Impl {
             } else { duration += current["pause_ms"].get<double>() / 1000; }
         }
         if (duration > 1800) { throw ApiError(400, "Esta versão aceita podcasts de até 30 minutos."); }
+        if (draft) {
+            result["asset_ids"] = json::array();
+            const auto references = input.value("asset_ids",json::array());
+            if (!references.is_array() || references.size() > 40) throw ApiError(400,"Lista de mídias inválida.");
+            for (const auto& reference : references) {
+                if (!reference.is_string() || !id(reference.get<std::string>()) || !fs::is_regular_file(folder / "assets" / (reference.get<std::string>() + ".json"))) throw ApiError(404,"Mídia não encontrada nesta sessão.");
+                if (std::find(result["asset_ids"].begin(),result["asset_ids"].end(),reference)==result["asset_ids"].end()) result["asset_ids"].push_back(reference);
+            }
+            for (const auto& clip:result["clips"]) if (std::find(result["asset_ids"].begin(),result["asset_ids"].end(),clip.at("asset_id"))==result["asset_ids"].end()) result["asset_ids"].push_back(clip.at("asset_id"));
+        }
+        if (!draft && input.contains("episode_id")) {
+            const auto episode_id = text_value(input, "episode_id", "", 32);
+            if (!id(episode_id) || !fs::is_regular_file(folder / "episodes" / (episode_id + ".json"))) throw ApiError(404, "Episódio não encontrado nesta sessão.");
+            result["episode_id"] = episode_id;
+        }
         result["expected_duration"] = duration;
+        return result;
+    }
+    std::mutex records_mutex;
+    json save_episode(const fs::path& folder, const json& input, const std::string& episode_id = "") {
+        const auto episodes = folder / "episodes"; directory(episodes);
+        json previous;
+        if (!episode_id.empty()) {
+            const auto path = episodes / (episode_id + ".json");
+            if (!fs::is_regular_file(path)) throw ApiError(404, "Episódio não encontrado nesta sessão.");
+            previous = load(path);
+            if (!input.contains("version") || input.at("version") != previous.at("version")) throw ApiError(409, "Este episódio foi alterado em outra aba. Reabra a versão salva ou salve sua edição como novo episódio.");
+        } else if (std::distance(fs::directory_iterator(episodes), fs::directory_iterator{}) >= 200) throw ApiError(409, "Limite de 200 episódios por sessão.");
+        auto draft = validate_recipe(folder, input.at("recipe"), true);
+        const auto now = epoch();
+        json result{{"id", episode_id.empty() ? random_hex(16) : episode_id}, {"version", previous.is_null() ? 1 : previous.at("version").get<int>() + 1},
+            {"created_at", previous.is_null() ? json(now) : previous.at("created_at")}, {"updated_at", now}, {"recipe", draft}};
+        write(episodes / (result.at("id").get<std::string>() + ".json"), result.dump());
         return result;
     }
     json create(const fs::path& folder, const json& input) {
@@ -387,7 +437,11 @@ struct PodcastStudio::Impl {
         const auto request_path = folder / "requests" / request_id;
         if (fs::is_regular_file(request_path)) {
             const auto existing = read(request_path);
-            if (load(folder / "jobs" / existing / "recipe.json") != recipe) { throw ApiError(409, "Essa solicitação já foi usada para outra montagem."); }
+            auto previous_recipe = load(folder / "jobs" / existing / "recipe.json");
+            if (!previous_recipe.contains("output")) previous_recipe["output"] = "audio";
+            if (!previous_recipe.contains("video_codec")) previous_recipe["video_codec"] = "auto";
+            if (!previous_recipe.contains("video_acceleration")) previous_recipe["video_acceleration"] = "auto";
+            if (previous_recipe != recipe) { throw ApiError(409, "Essa solicitação já foi usada para outra montagem."); }
             return load(folder / "jobs" / existing / "status.json");
         }
         std::size_t pending = 0;
@@ -422,7 +476,7 @@ struct PodcastStudio::Impl {
                 if (busy != suspended) { status(job, "running", busy ? "Pausado para priorizar a geração de voz" : phase, percent); suspended = busy; }
                 return suspended;
             }) != 0) {
-            throw ProcessingError("O processamento de áudio falhou. Verifique o arquivo e os cortes selecionados.");
+            throw ProcessingError("O processamento de mídia falhou. Verifique o arquivo e os cortes selecionados.");
         }
     }
     json measure(const fs::path& job, const fs::path& source, double duration, double target, double peak,
@@ -436,6 +490,21 @@ struct PodcastStudio::Impl {
         directory(job / "work");
         const auto recipe = load(job / "recipe.json");
         const auto folder = job.parent_path().parent_path();
+        if (recipe.value("kind", "") == "video-preview") {
+            const auto asset_id = recipe.at("asset_id").get<std::string>();
+            const auto info = load(folder / "assets" / (asset_id + ".json"));
+            const double duration = info.at("duration");
+            if (duration > 1800) throw ProcessingError("Prévia compatível limitada a arquivos de até 30 minutos.");
+            sister_media::MediaCapabilityManager manager;
+            const auto encoder = manager.select({{"container","webm"},{"codec","vp9"},{"acceleration","cpu"},{"quality","speed"},{"purpose","preview"}});
+            auto args = sister_media::MediaCapabilityManager::apply({"ffmpeg","-hide_banner","-nostdin","-y","-i",(folder / "assets" / (asset_id + ".audio")).string(),"-map","0:v:0","-map","0:a:0","-vf","scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,fps=24","-c:a","libopus","-b:a","96k","-threads","2","-fs","104857600","-map_metadata","-1",(job / "work/preview.webm").string()},encoder);
+            command(job,args,duration,"Preparando prévia compatível do vídeo",20);
+            auto report=manager.provenance(encoder);
+            report["validation"]=manager.validate((job / "work/preview.webm").string(),"webm","vp9");
+            if (!report.at("validation").at("valid").get<bool>() || std::abs(std::stod(report.at("validation").value("duration","0"))-duration)>0.15) throw ProcessingError("A prévia de vídeo não passou na validação de duração ou excedeu 100 MB.");
+            fs::rename(job / "work/preview.webm",job / "preview.webm");
+            write(job / "report.json",report.dump());fs::remove_all(job / "work");status(job,"completed","Prévia compatível pronta",100);return;
+        }
         const int channels = recipe.at("channels");
         const double target = recipe.at("target_lufs"), peak = recipe.at("true_peak");
         const double total = recipe.at("expected_duration");
@@ -457,7 +526,7 @@ struct PodcastStudio::Impl {
             std::string filter;
             if (!measured.at("input_i").is_null()) { filter = norm_filter(target, peak, &measured) + ','; }
             const double fade = std::min(recipe.at("fade_ms").get<double>() / 1000, duration / 4);
-            filter += "aresample=48000,volume=" + decimal(clip.at("gain_db").get<double>()) + "dB";
+            filter += "aresample=48000:async=1:first_pts=0,apad=whole_dur=" + decimal(duration) + ",atrim=duration=" + decimal(duration) + ",asetpts=PTS-STARTPTS,volume=" + decimal(clip.at("gain_db").get<double>()) + "dB";
             if (fade > 0) { filter += ",afade=t=in:d=" + decimal(fade) + ",afade=t=out:st=" + decimal(duration - fade) + ":d=" + decimal(fade); }
             const auto path = job / "work" / ("clip-" + std::to_string(i) + ".wav");
             args = ffmpeg();
@@ -494,7 +563,7 @@ struct PodcastStudio::Impl {
         auto measured = measure(job, sequence, total, target, peak, channels, "Medindo o programa completo", 78);
         std::string filter = measured["input_i"].is_null() ? "anull" : norm_filter(target, peak, &measured);
         args = ffmpeg();
-        args.insert(args.end(), {"-i", sequence.string(), "-af", filter, "-ar", "48000", "-ac", std::to_string(channels), "-c:a", "pcm_s24le", (job / "work/master.wav").string()});
+        args.insert(args.end(), {"-i", sequence.string(), "-af", filter + ",aresample=48000,apad=whole_dur=" + decimal(total) + ",atrim=duration=" + decimal(total) + ",asetpts=PTS-STARTPTS", "-ar", "48000", "-ac", std::to_string(channels), "-c:a", "pcm_s24le", (job / "work/master.wav").string()});
         command(job, args, total, "Finalizando volume do podcast", 82);
         measured = measure(job, job / "work/master.wav", total, target, peak, channels, "Validando o master WAV", 86);
         const auto output_info = probe(job / "work/master.wav", job / "work");
@@ -526,6 +595,31 @@ struct PodcastStudio::Impl {
             } catch (const Interrupted&) { throw; }
             catch (const std::exception&) { report["export_unavailable"].push_back(format); }
         }
+        if (recipe.value("output", "audio") == "video") {
+            std::vector<sister_video::PodcastClip> video_clips;
+            for (std::size_t i = 0; i < clips.size(); ++i) {
+                const auto& clip = clips[i];
+                const auto asset = folder / "assets" / clip.at("asset_id").get<std::string>();
+                const auto metadata = load(asset.string() + ".json");
+                const bool last = i + 1 == clips.size();
+                video_clips.push_back({asset.string() + ".audio", clip.at("in"), clip.at("out").get<double>() - clip.at("in").get<double>(),
+                    !last && clip["transition"] == "pause" ? clip.at("pause_ms").get<double>() / 1000 : 0,
+                    !last && clip["transition"] == "crossfade" ? clip.at("crossfade_ms").get<double>() / 1000 : 0, metadata.value("has_video", false)});
+            }
+            const auto media_evidence = sister_video::render_podcast(video_clips, job / "work", job / "podcast.wav", total,
+                [this, &job](const auto& arguments, double duration, const std::string& phase) { command(job, arguments, duration, phase, 99); },
+                [this, &job](const auto& arguments) { return process(arguments, job / "work/encoder.out", job / "work/encoder.log", [this, job] { return cancelled(job); }, 30) == 0; }, {{"container","mp4"},{"codec",recipe.value("video_codec","auto")},{"acceleration",recipe.value("video_acceleration","auto")},{"quality","balanced"},{"purpose","distribution"}}, [this,&job] { return cancelled(job); });
+            const auto video_info = probe(job / "work/podcast.mp4", job / "work");
+            if (!video_info.value("has_video", false) || std::abs(video_info.at("duration").get<double>() - total) > 0.12)
+                throw ProcessingError("O vídeo final não corresponde à duração da edição.");
+            const auto metrics = measure(job, job / "work/podcast.mp4", total, target, peak, channels, "Validando áudio do MP4", 99);
+            if (!metrics["input_tp"].is_null() && metrics["input_tp"].get<double>() > -0.95) throw ProcessingError("O áudio do MP4 excedeu o teto de pico. Reduza o teto WAV e tente novamente.");
+            fs::rename(job / "work/podcast.mp4", job / "podcast.mp4");
+            report["exports"].push_back("mp4");
+            report["media_provenance"] = media_evidence;
+            report["video"] = {{"width", 1280}, {"height", 720}, {"fps", 30}, {"duration_seconds", video_info.at("duration")}};
+            report["encoded_metrics"]["mp4"] = {{"integrated_lufs", metrics["input_i"]}, {"true_peak_dbfs", metrics["input_tp"]}};
+        }
         if (cancelled(job)) { throw Interrupted(); }
         report["originals_preserved"] = true;
         report["speaker_identity_score"] = nullptr;
@@ -553,10 +647,10 @@ struct PodcastStudio::Impl {
                 if (cancelled(job)) { throw Interrupted(); }
                 render(job);
             } catch (const Interrupted&) {
-                for (const auto& name : {"work", "podcast.wav", "podcast.mp3", "podcast.ogg", "report.json"}) { fs::remove_all(job / name); }
+                for (const auto& name : {"work", "podcast.wav", "podcast.mp3", "podcast.ogg", "podcast.mp4", "report.json"}) { fs::remove_all(job / name); }
                 status(job, "cancelled", "Montagem interrompida", 0);
             } catch (const std::exception& error) {
-                for (const auto& name : {"work", "podcast.wav", "podcast.mp3", "podcast.ogg", "report.json"}) { fs::remove_all(job / name); }
+                for (const auto& name : {"work", "podcast.wav", "podcast.mp3", "podcast.ogg", "podcast.mp4", "report.json"}) { fs::remove_all(job / name); }
                 status(job, "failed", dynamic_cast<const ProcessingError*>(&error) || dynamic_cast<const ApiError*>(&error) ? error.what() : "Não foi possível montar o podcast. Verifique as contribuições e os cortes.", 0);
             }
         }
@@ -569,12 +663,16 @@ PodcastStudio::~PodcastStudio() = default;
 PodcastResponse PodcastStudio::handle(const PodcastRequest& request) {
     PodcastResponse reply;
     try {
+        std::lock_guard record_lock(impl_->records_mutex);
         const auto folder = impl_->session(request, request.method == "GET" && request.path == "/api/podcast/session", reply.headers);
+        directory(folder / "episodes"); directory(folder / "previews");
         json value;
         const bool get = request.method == "GET" || request.method == "HEAD";
         const auto job_status = [](const fs::path& job) {
             auto state = load(job / "status.json");
-            state["title"] = load(job / "recipe.json").at("title");
+            const auto recipe = load(job / "recipe.json");
+            state["title"] = recipe.at("title");
+            state["episode_id"] = recipe.value("episode_id", "");
             if (fs::exists(job / "cancel") && (state["status"] == "running" || state["status"] == "queued")) {
                 state["status"] = "cancelling"; state["phase"] = "Interrompendo montagem";
             }
@@ -582,6 +680,16 @@ PodcastResponse PodcastStudio::handle(const PodcastRequest& request) {
         };
         if (get && request.path == "/api/podcast/session") {
             value = {{"retention_days", 30}, {"assets", impl_->assets(folder)}};
+        } else if (get && request.path == "/api/podcast/episodes") {
+            value = json::array();
+            for (const auto& entry : fs::directory_iterator(folder / "episodes")) {
+                if (entry.path().extension() != ".json") continue;
+                const auto record = load(entry.path());
+                value.push_back({{"id", record.at("id")}, {"version", record.at("version")}, {"title", record.at("recipe").at("title")},
+                    {"updated_at", record.at("updated_at")}, {"clips", record.at("recipe").at("clips").size()}, {"output", record.at("recipe").value("output", "audio")}});
+            }
+        } else if (request.method == "POST" && request.path == "/api/podcast/episodes") {
+            value = impl_->save_episode(folder, json::parse(request.body)); reply.status = 201;
         } else if (get && request.path == "/api/podcast/assets") {
             value = impl_->assets(folder);
         } else if (request.method == "POST" && request.path == "/api/podcast/assets/upload") {
@@ -611,26 +719,77 @@ PodcastResponse PodcastStudio::handle(const PodcastRequest& request) {
             for (const auto& item : fs::directory_iterator(folder / "jobs")) { value.push_back(job_status(item.path())); }
         } else {
             std::smatch match;
-            if (std::regex_match(request.path, match, std::regex("/api/podcast/assets/([0-9a-f]{32})(/audio)?"))) {
+            if (std::regex_match(request.path, match, std::regex("/api/podcast/episodes/([0-9a-f]{32})"))) {
+                const auto path = folder / "episodes" / (match[1].str() + ".json");
+                if (!fs::is_regular_file(path)) throw ApiError(404, "Episódio não encontrado nesta sessão.");
+                if (get) value = load(path);
+                else if (request.method == "PUT") value = impl_->save_episode(folder, json::parse(request.body), match[1].str());
+                else if (request.method == "DELETE") {
+                    const auto input = json::parse(request.body);
+                    if (!input.contains("version") || input.at("version") != load(path).at("version")) throw ApiError(409, "O episódio foi alterado. Atualize a lista antes de excluir.");
+                    fs::remove(path); value = {{"deleted", true}};
+                } else throw ApiError(405, "Método não permitido.");
+            } else if (std::regex_match(request.path, match, std::regex("/api/podcast/assets/([0-9a-f]{32})(/audio|/preview|/preview-status)?"))) {
                 const auto asset = folder / "assets" / match[1].str();
                 if (!fs::is_regular_file(asset.string() + ".json")) { throw ApiError(404, "Contribuição não encontrada."); }
-                if (get && match[2].matched) {
+                const auto suffix=match[2].str();
+                if (suffix=="/preview" || suffix=="/preview-status") {
+                    const auto preview=folder / "previews" / match[1].str();
+                    if (request.method=="POST" && suffix=="/preview") {
+                        if (!load(asset.string()+".json").value("has_video",false)) throw ApiError(400,"Este arquivo não contém vídeo.");
+                        if (fs::is_regular_file(preview / "status.json")) {
+                            const auto state=load(preview / "status.json");
+                            if (state["status"]=="queued" || state["status"]=="running" || state["status"]=="completed") {value=state;reply.body=value.dump();return reply;}
+                        }
+                        std::size_t pending=0;
+                        for (const auto& item:fs::directory_iterator(folder / "previews")) if(fs::is_regular_file(item.path()/"status.json")) {
+                            const auto state=load(item.path()/"status.json");if(state["status"]=="queued"||state["status"]=="running")++pending;
+                        }
+                        if(pending>=3)throw ApiError(409,"Aguarde a preparação das prévias em andamento.");
+                        directory(preview);write(preview / "recipe.json",json{{"kind","video-preview"},{"asset_id",match[1].str()}}.dump());
+                        impl_->status(preview,"queued","Na fila de prévias compatíveis",0);
+                        {std::lock_guard lock(impl_->mutex);impl_->queue.push_back(preview);}impl_->wake.notify_one();
+                        value=load(preview / "status.json");reply.status=202;
+                    } else if(get) {
+                        if(!fs::is_regular_file(preview/"status.json"))throw ApiError(404,"Prévia ainda não solicitada.");
+                        value=load(preview / "status.json");
+                        if(suffix=="/preview") {
+                            if(value["status"]!="completed")throw ApiError(409,"Prévia ainda não disponível.");
+                            reply.media=preview/"preview.webm";reply.media_type="video/webm";reply.filename="preview-"+match[1].str()+".webm";return reply;
+                        }
+                    } else throw ApiError(405,"Método não permitido.");
+                } else if (get && suffix=="/audio") {
                     reply.media = asset.string() + ".audio";
                     const auto metadata = load(asset.string() + ".json");
                     const auto format = metadata.value("format", "");
-                    reply.media_type = format == "wav" ? "audio/wav" : format == "mp3" ? "audio/mpeg" : format == "ogg" ? "audio/ogg" : format == "flac" ? "audio/flac" : format.find("matroska") != std::string::npos ? "audio/webm" : "audio/mp4";
+                    reply.media_type = metadata.value("has_video", false) ? (format == "ogg" ? "video/ogg" : format.find("matroska") != std::string::npos ? "video/webm" : "video/mp4") : format == "wav" ? "audio/wav" : format == "mp3" ? "audio/mpeg" : format == "ogg" ? "audio/ogg" : format == "flac" ? "audio/flac" : format.find("matroska") != std::string::npos ? "audio/webm" : "audio/mp4";
                     reply.filename = "contribuicao-" + match[1].str();
                     return reply;
                 } else if (request.method == "DELETE" && !match[2].matched) {
+                    for (const auto& item : fs::directory_iterator(folder / "episodes")) {
+                        if (item.path().extension() != ".json") continue;
+                        const auto saved_episode = load(item.path());
+                        const auto references = saved_episode.at("recipe").value("asset_ids",json::array());
+                        if (std::find(references.begin(),references.end(),match[1].str())!=references.end()) throw ApiError(409,"Arquivo associado a episódio salvo. Remova a associação antes de excluir.");
+                        for (const auto& clip : saved_episode.at("recipe").at("clips")) {
+                            if (clip.at("asset_id") == match[1].str()) throw ApiError(409, "Arquivo usado em episódio salvo. Remova a referência ou exclua o episódio primeiro.");
+                        }
+                    }
                     for (const auto& item : fs::directory_iterator(folder / "jobs")) {
                         const auto recipe = load(item.path() / "recipe.json");
                         for (const auto& clip : recipe.at("clips")) {
                             if (clip.at("asset_id") == match[1].str()) { throw ApiError(409, "Exclua primeiro as montagens que usam essa contribuição."); }
                         }
                     }
+                    const auto preview=folder / "previews" / match[1].str();
+                    if(fs::is_regular_file(preview/"status.json")) {
+                        const auto state=load(preview/"status.json");
+                        if(state["status"]=="queued"||state["status"]=="running")throw ApiError(409,"Aguarde a preparação da prévia antes de excluir o arquivo.");
+                    }
+                    fs::remove_all(preview);
                     fs::remove(asset.string() + ".audio"); fs::remove(asset.string() + ".json"); value = {{"deleted", true}};
                 } else { throw ApiError(405, "Método não permitido."); }
-            } else if (std::regex_match(request.path, match, std::regex("/api/podcast/jobs/([0-9a-f]{32})(/(cancel|recipe|report|wav|mp3|ogg))?"))) {
+            } else if (std::regex_match(request.path, match, std::regex("/api/podcast/jobs/([0-9a-f]{32})(/(cancel|recipe|report|wav|mp3|ogg|mp4))?"))) {
                 const auto job = folder / "jobs" / match[1].str();
                 if (!fs::is_regular_file(job / "status.json")) { throw ApiError(404, "Montagem não encontrada nesta sessão."); }
                 auto state = job_status(job);
@@ -641,13 +800,13 @@ PodcastResponse PodcastStudio::handle(const PodcastRequest& request) {
                     if (active) { write(job / "cancel", "requested"); }
                     value = job_status(job); impl_->wake.notify_one();
                 } else if (get && action == "recipe") { value = load(job / "recipe.json"); }
-                else if (get && (action == "report" || action == "wav" || action == "mp3" || action == "ogg")) {
+                else if (get && (action == "report" || action == "wav" || action == "mp3" || action == "ogg" || action == "mp4")) {
                     if (state["status"] != "completed") { throw ApiError(409, "A montagem ainda não foi concluída."); }
                     if (action == "report") { value = load(job / "report.json"); }
                     else {
                         reply.media = job / ("podcast." + action);
                         if (!fs::is_regular_file(reply.media)) { throw ApiError(404, "Formato indisponível nesta instalação."); }
-                        reply.media_type = action == "wav" ? "audio/wav" : action == "mp3" ? "audio/mpeg" : "audio/ogg";
+                        reply.media_type = action == "wav" ? "audio/wav" : action == "mp3" ? "audio/mpeg" : action == "mp4" ? "video/mp4" : "audio/ogg";
                         reply.filename = "podcast-" + match[1].str() + '.' + action; return reply;
                     }
                 } else if (request.method == "DELETE" && action.empty()) {

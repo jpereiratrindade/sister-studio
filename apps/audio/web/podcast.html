@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Montar podcast</title>
   <link rel="stylesheet" href="styles.css?v=0.3.0-alpha.10">
-  <link rel="stylesheet" href="podcast.css?v=0.3.0-alpha.13">
-  <script src="podcast-editor.js?v=0.3.0-alpha.13" defer></script>
-  <script src="podcast.js?v=0.3.0-alpha.13" defer></script>
+  <link rel="stylesheet" href="podcast.css?v=0.3.0-alpha.20">
+  <script src="podcast-editor.js?v=0.3.0-alpha.20" defer></script>
+  <script src="podcast-episodes.js?v=0.3.0-alpha.20" defer></script>
+  <script src="podcast.js?v=0.3.0-alpha.20" defer></script>
 </head>
 <body>
   <div class="system-layout">
@@ -43,7 +44,7 @@
     <aside class="sidebar">
       <nav aria-label="Navegação do Sister-Studio">
         <span class="nav-section-title">Funcionalidades</span>
-        <a class="nav-item app-item selected" href="./">
+        <a class="nav-item app-item" href="./">
           <svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/><circle cx="4" cy="8" r="2"/><circle cx="9" cy="4" r="2"/><circle cx="14" cy="11" r="2"/><circle cx="19" cy="6" r="2"/></svg>
           Composição
         </a>
@@ -55,14 +56,9 @@
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2zM7 9h6M7 13h4"/></svg>
           Vídeo
         </a>
-        <div class="context-menu active" data-context="composition">
-          <span class="nav-section-title">Composição</span>
-          <a class="nav-item subitem selected" href="podcast.html">Montar podcast</a>
-          <a class="nav-item subitem" href="./">Estúdio musical</a>
-          <a class="nav-item subitem" href="./#presets">Presets</a>
-          <a class="nav-item subitem" href="./#history">Meus arquivos</a>
-          <a class="nav-item subitem" href="./#about">Sobre o motor</a>
-        </div>
+        <a class="nav-item app-item selected" href="podcast.html">Podcast</a>
+        <a class="nav-item app-item" href="settings.html">Configurações</a>
+        <div class="context-menu active" data-context="podcast"><span class="nav-section-title">Podcast</span><button id="podcast-home-link" class="nav-item subitem selected" type="button">Meus episódios</button></div>
       </nav>
       <div class="sidebar-footer">
         <span>Modo local</span>
@@ -72,22 +68,43 @@
     </aside>
 
     <main class="workspace">
+      <nav class="mobile-modules" aria-label="Funcionalidades"><a href="./">Composição</a><a href="podcast.html" aria-current="page">Podcast</a><a data-mobile-module="voice" href="#">Voz</a><a data-mobile-module="video" href="#">Vídeo</a><a href="settings.html">Configurações</a></nav>
       <!-- Ancora para compatibilidade reversa com o script e testes -->
       <a id="voice-link" href="https://127.0.0.1:18043/" style="display:none;" aria-hidden="true"></a>
 
+      <section id="episodes-home" class="episodes-home" aria-labelledby="episodes-title">
+        <header class="home-heading"><div><span class="eyebrow">Podcast · Biblioteca de produção</span><h1 id="episodes-title">Seus episódios. Seu estúdio.</h1><p>Organize produções de áudio e vídeo. Abra um episódio para continuar ou comece uma nova história.</p></div><div class="editor-toolbar"><button id="resume-episode" type="button" hidden>Retomar rascunho</button><button id="home-new-episode" type="button" class="transport-primary">+ Novo episódio</button></div></header>
+        <div class="creative-banner"><div><span class="eyebrow">Ideias ganham voz. Histórias ganham forma.</span><h2>Um espaço para experimentar.</h2><p>Combine vozes, imagens e pausas. Encontre o ritmo da sua próxima produção.</p></div><svg class="creative-art" viewBox="0 0 580 180" aria-hidden="true"><defs><linearGradient id="creative-flow" x1="0" x2="1"><stop stop-color="#169b98"/><stop offset="1" stop-color="#3884b6"/></linearGradient></defs><g fill="none" stroke="#bfd8e6"><ellipse cx="290" cy="90" rx="225" ry="66"/><ellipse cx="290" cy="90" rx="155" ry="83" transform="rotate(-12 290 90)"/><path d="M12 90h556" stroke-dasharray="3 8"/></g><g stroke="url(#creative-flow)" stroke-width="6" stroke-linecap="round"><path d="M55 82v16m14-28v40m14-52v64m14-39v14m14-64v114m14-91v68m14-105v142m14-113v84m14-60v36m14-26v16m14-60v104m14-87v70m14-51v32m14-72v112m14-127v142m14-104v66m14-41v16m14-31v46m14-65v84m14-115v146m14-123v100m14-73v48m14-31v14m14-60v106m14-88v70m14-102v134m14-98v62m14-43v24m14-61v98m14-73v48m14-32v16"/></g><g transform="translate(425 23) rotate(9)"><rect width="115" height="82" rx="14" fill="#fff" stroke="#bed4e3"/><rect x="10" y="10" width="95" height="62" rx="8" fill="#e0f0ef"/><path d="m49 27 25 14-25 14z" fill="#15827f"/></g><circle cx="48" cy="34" r="8" fill="#d2b870"/><circle cx="537" cy="140" r="5" fill="#169b98"/><path d="M495 142h18m-9-9v18" stroke="#4384ae" stroke-width="2"/></svg></div>
+        <div class="home-metrics"><div><span>Episódios salvos</span><strong id="home-total">0</strong></div><div><span>Podcasts de áudio</span><strong id="home-audio">0</strong></div><div><span>Podcasts com vídeo</span><strong id="home-video">0</strong></div></div>
+        <section class="panel home-library"><div class="home-library-heading"><div><h2>Biblioteca de episódios</h2><p class="hint">Cada registro mantém sua própria edição. Salvar um episódio não altera os demais.</p></div><a href="settings.html">Diagnóstico multimídia</a></div>
+        <div class="home-filters"><label for="episode-search">Buscar episódio<input id="episode-search" type="search" placeholder="Pesquisar pelo título…"></label><label for="episode-type-filter">Tipo<select id="episode-type-filter"><option value="all">Todos os formatos</option><option value="audio">Áudio</option><option value="video">Vídeo</option></select></label><label for="episode-sort">Ordenar<select id="episode-sort"><option value="recent">Alterados recentemente</option><option value="title">Título de A a Z</option></select></label></div>
+        <p id="episodes-error" role="alert"></p><div class="record-columns" aria-hidden="true"><span>Episódio</span><span>Ações</span></div><div id="episode-records"></div><p id="episode-search-empty" class="empty" hidden>Nenhum episódio corresponde aos filtros. Tente outro título ou formato.</p></section>
+        <p class="hint home-retention">Armazenamento local · Episódios vinculados à sessão deste navegador · Retenção de 30 dias sem atividade. Exporte os resultados para arquivar.</p>
+      </section>
+      <div id="episode-workspace" hidden>
       <header class="page-heading">
         <div>
           <span class="eyebrow">Estúdio de produção</span>
           <h1>Seu episódio, do corte à entrega.</h1>
-          <p class="intro">Organize as falas por participante e bloco. Equilibre o volume e ajuste as junções preservando as vozes e os arquivos originais.</p>
+          <p class="intro">Adicione suas gravações, organize as falas e ouça o resultado. Seus arquivos originais são preservados.</p>
         </div>
       </header>
 
+      <section class="episode-bar" aria-label="Arquivo e episódio atual">
+        <div class="episode-context"><small>Meus episódios / Edição</small><strong id="episode-name">Meu podcast</strong><span id="episode-save-status" role="status" aria-live="polite">Carregando…</span></div>
+        <div class="editor-toolbar"><button id="new-episode" type="button">Novo episódio</button><button id="open-episode" type="button">Abrir</button><button id="save-episode" type="button" class="transport-primary">Salvar e voltar</button><details class="episode-more"><summary>Mais ações</summary><div><button id="rename-episode" type="button">Renomear</button><button id="duplicate-episode" type="button">Duplicar</button><button id="save-as-episode" type="button">Salvar como novo</button></div></details></div>
+        <fieldset class="episode-mode"><legend>Tipo de episódio</legend><label><input type="radio" name="episode-mode" value="audio" checked> Áudio</label><label><input type="radio" name="episode-mode" value="video"> Vídeo</label></fieldset><p id="episode-format-help" class="hint">Áudio: organize as falas e exporte WAV, MP3 e OGG.</p>
+      </section>
+      <nav class="workflow-nav" aria-label="Etapas da produção">
+        <a href="#library-title"><span>1</span><div><strong>Adicionar áudios</strong><small>Importe gravações ou locuções</small></div></a>
+        <a href="#sequence-title"><span>2</span><div><strong>Editar episódio</strong><small>Organize, ouça e faça cortes</small></div></a>
+        <a href="#finish-title"><span>3</span><div><strong>Finalizar e baixar</strong><small>Equilibre o volume e exporte</small></div></a>
+      </nav>
       <div class="production-summary" aria-label="Resumo da produção">
         <div><small>Biblioteca</small><strong id="asset-count">0 arquivos</strong></div>
         <div><small>Edição</small><strong id="clip-count">0 trechos</strong></div>
         <div><small>Duração estimada</small><strong id="episode-time">00:00</strong></div>
-        <div><small>Entrega</small><strong>WAV · MP3 · OGG</strong></div>
+        <div><small>Entrega</small><strong id="export-format">WAV · MP3 · OGG</strong></div>
       </div>
       <div id="notice" role="status" aria-live="polite"></div>
 
@@ -97,17 +114,17 @@
             <div>
               <span class="step">01</span>
               <div>
-                <h2 id="library-title">Contribuições</h2>
-                <small class="panel-subtitle">Biblioteca de áudio da sessão</small>
+                <h2 id="library-title">Seus áudios</h2>
+                <small class="panel-subtitle">Arquivos disponíveis para este episódio</small>
               </div>
             </div>
           </div>
           <label class="upload upload-btn">
             <svg viewBox="0 0 24 24" class="btn-icon"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>
-            <span>Enviar gravações</span>
-            <input id="upload" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.webm" multiple>
+            <span>Enviar áudio ou vídeo</span>
+            <input id="upload" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.wav,.mp3,.ogg,.flac,.m4a,.webm,.mp4,.mov,.mkv" multiple>
           </label>
-          <p class="hint">Até 50 MB por arquivo. Adicione cada contribuição à sequência quantas vezes precisar.</p>
+          <p class="hint">Até 50 MB por arquivo. Após importar, clique em “Adicionar à sequência”.</p>
           <button id="load-voice" type="button" class="quiet-button load-voice-btn">
             <svg viewBox="0 0 24 24" class="btn-icon"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
             <span>Buscar locuções do módulo Voz</span>
@@ -122,8 +139,8 @@
             <div>
               <span class="step">02</span>
               <div>
-                <h2 id="sequence-title">Sequência do episódio</h2>
-                <small class="panel-subtitle">Edição, ordem e junções</small>
+                <h2 id="sequence-title">Editar episódio</h2>
+                <small class="panel-subtitle">Ouça, organize e ajuste cada trecho</small>
               </div>
             </div>
             <span id="duration" class="pill-badge">0 s</span>
@@ -133,35 +150,30 @@
             <label for="title">Título do episódio</label>
             <input id="title" maxlength="160" value="Meu podcast">
           </div>
-          <p class="hint">Use as setas para ordenar. Os cortes usam segundos do arquivo original; a transição se aplica à contribuição seguinte.</p>
+          <p class="hint">Os blocos abaixo seguem a ordem de reprodução. Selecione um para ver o áudio e fazer cortes.</p>
           
           <section class="timeline-panel" aria-label="Linha do tempo do episódio">
             <div class="timeline-heading"><strong>Linha do tempo</strong><small>Clique em um trecho para editar</small></div>
             <div class="editor-toolbar">
-              <button id="undo-edit" type="button" disabled>Desfazer</button>
-              <button id="redo-edit" type="button" disabled>Refazer</button>
-              <button id="sequence-play" type="button" disabled>Ouvir sequência</button>
+              <button id="sequence-play" type="button" class="transport-primary" disabled>Ouvir sequência</button>
               <button id="sequence-stop" type="button">Parar</button>
+              <span class="toolbar-spacer"></span>
+              <button id="undo-edit" type="button" title="Desfazer edição · Ctrl+Z" disabled>Desfazer</button>
+              <button id="redo-edit" type="button" title="Refazer edição · Ctrl+Shift+Z" disabled>Refazer</button>
             </div>
             <label class="seek-label" for="sequence-seek">Posição na sequência <output id="sequence-time">0 / 0 s</output></label>
             <input id="sequence-seek" type="range" min="0" max="0" step="0.01" value="0">
-            <p class="hint">Pré-escuta dos originais com cortes, pausas, sobreposições e ganho. Normalização e teto de pico são aplicados em “Montar e ouvir”.</p>
+            <p class="hint">Ouça sua edição aqui. O equilíbrio automático de volume será aplicado ao finalizar.</p>
+            <div id="sequence-monitor" class="sequence-monitor" hidden aria-label="Prévia de imagem do episódio"><video muted playsinline preload="metadata"></video><video muted playsinline preload="metadata"></video><span>Trecho de áudio · fundo neutro</span></div>
             <div id="timeline" class="timeline"></div>
-            <div class="wave-editor">
-              <p id="wave-status" class="hint" aria-live="polite">Selecione um trecho na linha do tempo.</p>
-              <canvas id="waveform" tabindex="0" aria-label="Forma de onda. Clique para posicionar cursor; setas ajustam em 10 milissegundos, Shift e setas em um segundo."></canvas>
-              <div class="editor-toolbar">
-                <label for="wave-zoom">Zoom</label><input id="wave-zoom" type="range" min="1" max="32" value="1" step="1">
-                <button id="split-clip" type="button" disabled>Dividir no cursor</button>
-              </div>
-            </div>
           </section>
-          <div id="clips">
-            <p class="empty">Adicione pelo menos duas contribuições da biblioteca.</p>
-          </div>
 
+          <section class="finish-panel" aria-labelledby="finish-title">
+          <div class="finish-heading"><span class="step">03</span><div><h2 id="finish-title">Finalizar e baixar</h2><p class="hint">O volume das falas será equilibrado automaticamente. Ao concluir, ouça e baixe os formatos disponíveis.</p></div></div>
+          <div class="field output-field"><label for="output">Como deseja publicar?</label><select id="output"><option value="audio">Podcast de áudio · WAV, MP3 e OGG</option><option value="video">Podcast com vídeo · MP4 + arquivos de áudio</option></select><p class="hint">MP4 em 720p horizontal. Vídeos preservam imagem e voz nos mesmos cortes; áudios e pausas aparecem com fundo neutro. Até 50 MB por arquivo.</p></div>
+          <div class="settings"><label>Codec do MP4<select id="video_codec"><option value="auto">Automático · H.264 ou AV1 (escolha informada no relatório)</option><option value="h264">H.264 · maior compatibilidade</option><option value="av1">AV1 · requer player compatível</option></select></label><label>Processamento de vídeo<select id="video_acceleration"><option value="auto">Automático · GPU validada ou CPU</option><option value="cpu">Somente CPU</option><option value="gpu">Somente GPU · exige VA-API funcional</option></select></label></div>
           <details class="harmonization-details">
-            <summary>Harmonização e formato</summary>
+            <summary>Ajustes avançados de áudio e formato</summary>
             <div class="settings">
               <div class="field">
                 <label for="target_lufs">Volume desejado (LUFS)</label>
@@ -190,7 +202,10 @@
             <button id="render" type="button" class="primary">Montar e ouvir</button>
             <button id="save-recipe" type="button" class="secondary">Baixar receita</button>
           </div>
+          <p id="render-readiness" class="hint"></p>
           <p class="hint">Até 20 trechos e 30 minutos. A montagem roda em segundo plano, com progresso e interrupção; recarregar a página recupera o acompanhamento desta aba.</p>
+
+          </section>
 
           <section id="progress-area" hidden aria-label="Andamento da montagem">
             <div class="progress-header">
@@ -212,17 +227,40 @@
               </div>
             </div>
             <audio id="player" controls preload="metadata"></audio>
+            <video id="video-player" controls playsinline preload="metadata" hidden></video>
             <div id="downloads" class="actions"></div>
           </section>
         </section>
       </div>
 
+      </div>
+      <dialog id="episode-delete-dialog" aria-labelledby="episode-delete-title"><h2 id="episode-delete-title">Excluir episódio?</h2><strong id="delete-episode-name"></strong><p>A edição salva será excluída. Arquivos de mídia e exportações anteriores permanecem na sessão.</p><div class="editor-toolbar"><button id="cancel-delete-episode" type="button" autofocus>Cancelar</button><button id="confirm-delete-episode" type="button" class="danger">Excluir episódio</button></div></dialog>
+      <dialog id="clip-dialog" aria-labelledby="clip-dialog-title" aria-describedby="clip-dialog-help">
+        <div class="dialog-heading"><div><span class="eyebrow">Edição do fragmento</span><h2 id="clip-dialog-title">Editar trecho</h2></div><button id="close-clip-dialog" type="button" autofocus>Fechar</button></div>
+        <div id="clip-notice" role="status" aria-live="polite"></div>
+        <p id="clip-dialog-help" class="hint">Ajustes são salvos automaticamente no rascunho. Feche para voltar ao episódio.</p>
+            <div class="wave-editor">
+              <div class="wave-heading"><strong id="selected-clip-name">Áudio selecionado</strong><span class="selection-badge">Edição do trecho</span></div>
+              <p class="hint">Para dividir: clique na forma de onda e depois em <strong>Dividir no cursor</strong>. Aumente o zoom para um corte preciso.</p>
+              <p id="wave-status" class="hint" aria-live="polite">Selecione um trecho na linha do tempo.</p>
+              <video id="clip-video" controls playsinline preload="metadata" hidden aria-label="Vídeo do trecho selecionado"></video>
+              <canvas id="waveform" tabindex="0" aria-label="Forma de onda. Clique para posicionar cursor; setas ajustam em 10 milissegundos, Shift e setas em um segundo."></canvas>
+              <div class="editor-toolbar">
+                <label for="wave-zoom">Zoom</label><input id="wave-zoom" type="range" min="1" max="32" value="1" step="1">
+                <button id="split-clip" type="button" disabled>Dividir no cursor</button>
+              </div>
+            </div>
+
+        <div id="clips"></div>
+        <div class="editor-toolbar dialog-footer"><button id="dialog-undo" type="button">Desfazer</button><button id="dialog-redo" type="button">Refazer</button><span class="toolbar-spacer"></span><button id="done-clip-dialog" type="button" class="transport-primary">Concluir edição</button></div>
+      </dialog>
+
       <section class="panel history-panel" aria-labelledby="history-title">
         <div class="panel-heading">
           <div>
-            <span class="step">03</span>
+            <span class="step">✓</span>
             <div>
-              <h2 id="history-title">Montagens desta sessão</h2>
+              <h2 id="history-title">Episódios produzidos</h2>
               <small class="panel-subtitle">Histórico e downloads anteriores</small>
             </div>
           </div>
@@ -231,6 +269,7 @@
             <span>Atualizar lista</span>
           </button>
         </div>
+        <label class="hint history-scope"><input id="all-session-jobs" type="checkbox"> Mostrar todas as exportações da sessão, incluindo montagens anteriores</label>
         <div id="jobs"></div>
       </section>
     </main>

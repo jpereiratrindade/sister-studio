@@ -1,3 +1,4 @@
+#include "sister_media/capabilities.hpp"
 #include "sister_audio/server.hpp"
 
 #include "sister_audio/audio.hpp"
@@ -514,6 +515,17 @@ void handle_client(int client, const std::filesystem::path& web_root, const std:
                    std::map<std::string, Generation>& generations, std::uint64_t& sequence, PodcastStudio* podcasts) {
     const auto request = read_request(client);
     if (request.method.empty()) {
+        return;
+    }
+    if (request.path == "/api/media/capabilities" || request.path == "/api/media/diagnose") {
+        const bool diagnose = request.path == "/api/media/diagnose";
+        if ((!diagnose && request.method != "GET") || (diagnose && request.method != "POST")) { send_all(client, json_error(405,"METHOD","Método não permitido")); return; }
+        const auto origin = request.headers.find("origin"), host = request.headers.find("host");
+        if (diagnose && origin != request.headers.end() && (host == request.headers.end() || origin->second != "http://" + host->second)) { send_all(client,json_error(403,"ORIGIN","Origem não permitida"));return; }
+        try {
+            sister_media::MediaCapabilityManager manager;
+            send_all(client,response(200,"OK",manager.inventory(diagnose).dump(),"application/json; charset=utf-8"));
+        } catch(const std::exception& error) { send_all(client,json_error(503,"MEDIA_UNAVAILABLE",error.what())); }
         return;
     }
     if (request.path.rfind("/api/podcast/", 0) == 0) {

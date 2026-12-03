@@ -1,3 +1,4 @@
+#include "sister_media/capabilities.hpp"
 #include "sister_audio/voice_fidelity.hpp"
 #include "sister_audio/voice_quality.hpp"
 #include <algorithm>
@@ -68,8 +69,10 @@ std::string sha256(const fs::path& path) {
 int process(const std::vector<std::string>& arguments, const fs::path& output, int limit) {
     const int out = open(output.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
     if (out < 0) { throw std::runtime_error("Cannot start analysis"); }
+    auto resolved = arguments;
+    if (!resolved.empty() && (resolved[0] == "ffmpeg" || resolved[0] == "ffprobe")) resolved[0] = sister_media::MediaCapabilityManager::executable(resolved[0]);
     std::vector<char*> argv;
-    for (const auto& argument : arguments) { argv.push_back(const_cast<char*>(argument.c_str())); }
+    for (const auto& argument : resolved) { argv.push_back(const_cast<char*>(argument.c_str())); }
     argv.push_back(nullptr);
     const auto pid = fork();
     if (pid == 0) {

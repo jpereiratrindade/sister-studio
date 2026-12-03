@@ -451,3 +451,5 @@ async function init() {
 }
 
 init();
+
+for (const [id,path] of [['podcast-module-link','podcast.html'],['media-settings-link','settings.html']]) { const link=document.getElementById(id); if(link) link.href=`http://${location.hostname}:18013/${path}`; }

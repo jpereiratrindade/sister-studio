@@ -670,3 +670,87 @@ limite de memória e não substitui normalização e medição no motor C++20. A
 correção, exportação e exclusão seguem o mesmo escopo da sessão e o contrato
 `podcast_v1.json`. Responsável pela decisão local é o operador solicitante;
 conteúdo de terceiros permanece sujeito à base aplicável definida pelo controlador.
+
+## Podcast com vídeo na mesma sequência
+
+O operador solicitou podcast com vídeo nesta sessão. A finalidade acrescenta
+montagem audiovisual às contribuições já autorizadas: imagem e voz são cortadas
+na mesma sequência, com exportação MP4 explícita. Imagens de pessoas são mídia e
+dados pessoais restritos; não há reconhecimento facial, identificação vocal ou
+análise semântica das imagens. O controlador deve definir a base aplicável às
+imagens e vozes de terceiros. Responsável pela decisão local é o operador
+solicitante. O navegador só envia arquivos selecionados explicitamente e pode
+reproduzir a primeira faixa de vídeo do original no editor da sessão.
+
+Originais de vídeo com áudio, receitas, metadados mínimos `has_video` e MP4
+seguem limites existentes de 50 MB por arquivo, 40 arquivos/500 MB por sessão e
+30 minutos/20 trechos por episódio. Mesmo proprietário e cookie de sessão
+protegem todas as consultas, downloads, correções e exclusões. Retenção permanece
+30 dias sem atividade, com limpeza na próxima inicialização. Exclusão de trabalho
+remove também MP4; falha/cancelamento elimina intermediários e saídas parciais.
+Não há compartilhamento com SisTer, provedores ou outro serviço HTTP. O adaptador
+C++20 de vídeo executa FFmpeg local com argumentos controlados, sem shell, e
+mantém arquivos sob a pasta privada do trabalho em `var/`. Exportações explícitas
+ficam sob responsabilidade do destino escolhido. `contracts/podcast_v1.json`
+registra formato e controles; tratamento permanece restrito à LAN autorizada.
+
+## Episódios persistentes do podcast
+
+O operador solicitou Novo, Abrir, Salvar, Renomear, Duplicar e Excluir episódios,
+para manter edições independentes e retomá-las depois. O coordenador C++20 salva
+identificador opaco, versão, horários e receita (título, rótulos, referências de
+mídia, cortes, volume, transições e formato) em `episodes/<id>.json` na pasta
+privada existente da sessão em `var/audio/podcasts/`. São conteúdo e derivados
+restritos, com finalidade exclusiva de gerir as produções locais solicitadas.
+Não há nova coleta de identidade, inferência, compartilhamento ou consumidor
+externo. Responsável pela decisão local é o operador solicitante; a base aplicável
+a conteúdo de terceiros permanece sob responsabilidade do controlador.
+
+Cada sessão comporta até 200 episódios; receitas vazias ou com um trecho são
+salváveis, enquanto exportação mantém limites de dois a vinte trechos. Biblioteca
+de mídia é compartilhada entre episódios da mesma sessão por referência.
+Duplicação cria outra edição, sem duplicar mídia. Renomear corrige o título.
+PUT e DELETE exigem versão corrente, sob trava do processo e escrita atômica
+privada; conflito retorna 409, sem sobrescrever mudanças de outra aba. O navegador
+mostra salvamento, falhas e conflitos e conserva rascunho local em sessionStorage.
+O operador pode reabrir, corrigir, salvar cópia e excluir a edição explicitamente.
+
+Retenção mantém os 30 dias sem atividade da sessão, com limpeza na próxima
+inicialização, incluindo episódios e mídias. Não é arquivo permanente ou login;
+perder cookie impede retomar essa biblioteca. Excluir edição não remove mídia
+nem exportações independentes; cada uma mantém ação própria de exclusão. Arquivos
+referenciados por edição salva não podem ser apagados antes de remover referência
+ou edição. Trabalhos novos podem registrar episode_id da mesma sessão para listar
+exportações por episódio; trabalhos antigos permanecem disponíveis no histórico
+sem vínculo. Exclusão do episódio não altera evidência ou resultados anteriores.
+Contrato `podcast_v1.json` delimita campos, rotas, limites e controles.
+
+## Diagnóstico multimídia centralizado
+
+O operador solicitou inventário e validação reais de CPU/GPU e executáveis locais.
+MediaCapabilityManager trata caminho técnico do executável/dispositivo, versão,
+compilação, capacidades, parâmetros e resultado de amostras sintéticas. Não lê
+biblioteca de mídia do usuário para diagnosticar, não identifica pessoas e não
+compartilha dados externos. O teste explícito na interface usa as rotas técnicas
+registradas no contrato `media_capabilities_v1.json`, na LAN existente; não altera
+pacotes, drivers, configuração do kernel ou serviços do SSA-K.
+
+Temporários sintéticos privados ficam em `var/media` e são removidos ao terminar.
+Diagnósticos/demonstrações gerados explicitamente pelo operador permanecem ali
+até sua exclusão; podem ser baixados por ação explícita. Não há gravação de áudio
+pessoal nesses diagnósticos. Relatório de produção adiciona encoder, opções,
+dispositivo, versão/build, tentativas e validação à mídia existente; são metadados
+restritos quando vinculados à produção e seguem retenção/exclusão do respectivo
+artefato. Sidecars `.media.json` do Vídeo acompanham exclusão/retensão da saída.
+Decisão local é do operador solicitante; controles de propriedade e minimização
+existentes continuam aplicáveis. Não se expõem caminhos de mídia em diagnóstico.
+
+
+A revisão solicitada pelo operador separa visualização e associação de mídia por
+episódio: receita passa a guardar `asset_ids` da mesma sessão, inclusive arquivos
+ainda sem trechos. Novo inicia lista vazia; abrir mostra somente associados;
+duplicar mantém referências sem duplicar bytes. Registros legados derivam
+associações dos trechos até próximo salvamento. Remover do episódio desfaz apenas
+a associação, sem apagar original usado por outra edição. Exclusão física permanece
+protegida por referências e pela mesma retenção da sessão. Campo não amplia
+consumidores ou finalidade; mantém classificação e controles já definidos.

@@ -13,11 +13,25 @@
   "storage": "var/audio/podcasts/<technical-owner>/<session-hash>/",
   "retention": "30 dias sem atividade; limpeza de sessões expiradas na próxima inicialização do módulo. Exclusão explícita de trabalhos terminados e contribuições sem referência. Temporários apagados após conclusão, falha ou cancelamento; após reinício, trabalhos em execução falham e seus temporários são eliminados.",
   "limits": {"upload_bytes": 52428800, "assets_per_session": 40, "bytes_per_session": 524288000, "clips": [2,20], "duration_seconds": 1800, "pending_jobs_per_session": 3},
+  "episodes": {
+    "storage":"episodes/<opaque-id>.json na mesma sessão privada; escrita atômica e serializada em C++20",
+    "fields":"id, version inteira crescente, created_at, updated_at, recipe validada com zero a vinte trechos",
+    "scope":"Até 200 episódios por sessão; asset_ids associa até 40 mídias da mesma sessão por edição, novo inicia vazio, duplicar preserva referências sem duplicar arquivos; sessão e arquivos têm a mesma retenção de 30 dias sem atividade",
+    "concurrency":"PUT e DELETE exigem version atual; divergência retorna 409 e preserva registro salvo; criar cópia exige POST explícito",
+    "deletion":"Exclui somente edição salva; preserva mídia e exportações. Arquivo referenciado por episódio salvo não pode ser excluído",
+    "jobs":"Receita de render pode incluir episode_id existente da sessão. Exportações são cópias independentes; edição posterior não altera trabalho anterior",
+    "browser":"Salvamento automático após edição válida; Salvar explícito; falha mantém rascunho local e informa status. Novo/Abrir salva alterações antes de trocar, exceto reabertura confirmada de conflito; Salvar como novo preserva cópia independente. Sem agrupamento por podcast ou pacote de mídia nesta versão."
+  },
   "routes": [
+    {"method":"GET", "path":"/api/podcast/episodes", "result":"Lista resumida somente da sessão"},
+    {"method":"POST", "path":"/api/podcast/episodes", "body":"{recipe}", "result":"201 com edição persistente, incluindo rascunho vazio"},
+    {"method":"GET", "path":"/api/podcast/episodes/{id}", "result":"Edição com receita e versão"},
+    {"method":"PUT", "path":"/api/podcast/episodes/{id}", "body":"{version,recipe}", "result":"Atualiza edição ou renomeia título; 409 em conflito"},
+    {"method":"DELETE", "path":"/api/podcast/episodes/{id}", "body":"{version}", "result":"Exclui edição, sem eliminar mídia ou resultados; 409 em conflito"},
     {"method":"GET", "path":"/api/podcast/session", "result":"Cria/renova sessão; contribuições e retenção"},
     {"method":"GET", "path":"/api/podcast/assets", "result":"Contribuições da sessão"},
-    {"method":"POST", "path":"/api/podcast/assets/upload", "body":"Bytes de áudio; X-Audio-Name com nome percent-encoded", "result":"Asset validado por conteúdo"},
-    {"method":"GET|HEAD", "path":"/api/podcast/assets/{id}/audio", "result":"Original privado com suporte a Range"},
+    {"method":"POST", "path":"/api/podcast/assets/upload", "body":"Bytes de áudio ou vídeo com faixa sonora; X-Audio-Name com nome percent-encoded", "result":"Asset validado por conteúdo; has_video informa presença de imagem"},
+    {"method":"GET|HEAD", "path":"/api/podcast/assets/{id}/audio", "result":"Original privado de áudio ou vídeo com suporte a Range e MIME correspondente"},
     {"method":"DELETE", "path":"/api/podcast/assets/{id}", "result":"Elimina cópia importada se nenhuma receita a referenciar"},
     {"method":"GET", "path":"/api/podcast/voice-library", "result":"Locuções concluídas do workspace Voz por HTTPS loopback com CA validada"},
     {"method":"POST", "path":"/api/podcast/assets/from-voice", "body":{"id":"UUID de locução concluída"}, "result":"Cópia privada; origem preservada"},
@@ -26,12 +40,15 @@
     {"method":"GET", "path":"/api/podcast/jobs/{id}", "result":"Estado e progresso por etapas, sem estimativa fictícia de tempo"},
     {"method":"POST", "path":"/api/podcast/jobs/{id}/cancel", "result":"Solicita interrupção e elimina saídas parciais"},
     {"method":"GET", "path":"/api/podcast/jobs/{id}/recipe|report", "result":"Receita; relatório somente após conclusão"},
-    {"method":"GET|HEAD", "path":"/api/podcast/jobs/{id}/wav|mp3|ogg", "result":"Resultado privado com Range; formato ausente retorna 404"},
+    {"method":"GET|HEAD", "path":"/api/podcast/jobs/{id}/wav|mp3|ogg|mp4", "result":"Resultado privado com Range; formato ausente retorna 404"},
     {"method":"DELETE", "path":"/api/podcast/jobs/{id}", "result":"Exclui trabalho terminado, receita e resultados"}
   ],
   "recipe": {
+    "asset_ids":"Na edição salva: IDs de mídias associadas ao episódio, validados na sessão; registros antigos derivam dos trechos",
+    "video_codec":["auto","h264","av1"], "video_acceleration":["auto","cpu","gpu"],
     "title":"Até 160 bytes UTF-8", "tab_id":"Identificador de acompanhamento, não autorização",
     "target_lufs":{"default":-16,"min":-24,"max":-12}, "true_peak":{"default":-1.5,"min":-6,"max":-1},
+    "output":{"default":"audio","values":["audio","video"],"video":"MP4 H.264 ou AV1 com AAC, 1280x720, 30 fps; inclui arquivos de áudio"},
     "channels":[1,2], "fade_ms":{"default":5,"min":0,"max":50},
     "clips":[{"asset_id":"ID opaco de 32 hex", "participant":"Até 100 bytes UTF-8", "block":"Até 160 bytes UTF-8", "in":"Segundos inclusivos", "out":"Segundos exclusivos", "gain_db":"-18..18 após normalização", "transition":"pause ou crossfade para o próximo trecho", "pause_ms":"0..5000, padrão 200", "crossfade_ms":"5..1500 e menor que os dois trechos"}]
   },
@@ -44,6 +61,7 @@
     "quality":"LUFS, true peak, LRA, duração e posições; tolerância de volume ±1 LU informada, teto WAV validado, exportações com perdas limitadas a aproximadamente -1 dBTP. Silêncio reporta null. Não atribui nota de identidade a múltiplos participantes.",
     "restart":"Trabalhos na fila são recuperados; trabalhos em execução falham explicitamente sem retomar parcialmente"
   },
+  "video_processing":"Adaptador C++20 em services/video compilado no motor: cortes da primeira faixa de imagem com áudio existente, letterbox, concatenação/dissolve acompanhando transições, fundo neutro para áudio e pausas; sem análise semântica, reconhecimento facial ou tráfego entre serviços. Imagens de capa não são suportadas nesta versão. MP4 exige H.264 ou AV1 e AAC funcionais; codificador testado com quadro real, preferência libx264, SVT-AV1, OpenH264 e libaom; falha explícita, cancelamento e limpeza seguem trabalho existente.",
   "sharing":"Nenhuma mídia, rótulo de participante, cookie ou relatório enviado a serviços externos ou SisTer",
   "decision":"Implementação autorizada pelo operador nesta sessão para montagem sequencial de podcast com contribuições; qualquer mudança de finalidade ou exposição exige revisão da governança.",
   "browser_editor": {

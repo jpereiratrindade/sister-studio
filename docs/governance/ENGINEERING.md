@@ -54,3 +54,24 @@ A biblioteca Voz é consultada somente por HTTPS loopback e a cópia de locuçã
 exige ação explícita na montagem. A geração vocal tem prioridade sobre o render
 do podcast. Alterações nesta funcionalidade não exigem reiniciar a inferência.
 A cookie de sessão é uma segregação de trabalhos na LAN atual; não é login.
+
+Podcast com vídeo usa o mesmo coordenador C++20 de receita, sessão, fila e
+cancelamento. O adaptador FFmpeg C++20 em `services/video/src/podcast.cpp` é
+compilado no motor de composição; não inicia serviço nem usa o coordenador
+Python legado de cenas. Imagem acompanha cortes e transições da receita; master
+de áudio normalizado é muxado em MP4 720p. Não há nova porta ou chamada entre
+serviços. Arquivos originais, intermediários e resultados seguem a pasta privada
+de podcast sob `var/`; vídeo não altera a fronteira de inferência Voz.
+
+Episódios editáveis são registros independentes dos trabalhos de render, mantidos
+pelo coordenador C++20 na mesma sessão privada. CRUD usa versão otimista, gravação
+atômica e trava de registros. Não se acrescenta banco ou runtime; episódios vazios
+são salváveis e mídia permanece compartilhada por referência na sessão. Limites,
+retenção e exclusão estão em `contracts/podcast_v1.json` e `DATA_PROTECTION.md`.
+
+`packages/media` é proprietário da detecção e seleção multimídia compartilhada
+MediaCapabilityManager em C++20, via biblioteca e CLI JSON. Voz e Vídeo usam
+binding fino, sem política Python duplicada. Executáveis podem ser configurados
+explicitamente; ausências e falhas são distintas. Nenhum instalador de pacotes é
+executado. Fronteira SSA-K, instalação manual e evidências são descritas em
+`MEDIA_CAPABILITIES.md`; contrato em `contracts/media_capabilities_v1.json`.

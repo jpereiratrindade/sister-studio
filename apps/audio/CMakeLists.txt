@@ -30,6 +30,16 @@ function(configure_project_target target_name)
     endif()
 endfunction()
 
+add_library(sister_media ../../packages/media/src/capabilities.cpp)
+target_include_directories(sister_media PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/include)
+target_link_libraries(sister_media PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+target_compile_definitions(sister_media PRIVATE SISTER_MEDIA_DEFAULT_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../../var/media")
+configure_project_target(sister_media)
+add_executable(sister_media_cli ../../packages/media/src/cli.cpp)
+set_target_properties(sister_media_cli PROPERTIES OUTPUT_NAME sister_media)
+target_link_libraries(sister_media_cli PRIVATE sister_media)
+configure_project_target(sister_media_cli)
+
 add_library(sister_audio_core
     src/music.cpp
     src/midi.cpp
@@ -39,9 +49,9 @@ add_library(sister_audio_core
 target_include_directories(sister_audio_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 configure_project_target(sister_audio_core)
 
-add_library(sister_podcast src/podcast.cpp)
-target_include_directories(sister_podcast PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(sister_podcast PUBLIC nlohmann_json::nlohmann_json OpenSSL::Crypto Threads::Threads)
+add_library(sister_podcast src/podcast.cpp ../../services/video/src/podcast.cpp)
+target_include_directories(sister_podcast PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/../../services/video/include)
+target_link_libraries(sister_podcast PUBLIC sister_media nlohmann_json::nlohmann_json OpenSSL::Crypto Threads::Threads)
 configure_project_target(sister_podcast)
 
 add_executable(sister_audio
@@ -154,3 +164,9 @@ if(BUILD_TESTING)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
     add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)
 endif()
+
+target_link_libraries(sister_audio_core PUBLIC sister_media)
+target_link_libraries(sister_voice_fidelity PRIVATE sister_media)
+target_link_libraries(sister_voice_speakers PRIVATE sister_media)
+add_dependencies(sister_audio sister_media_cli)
+add_dependencies(sister_voice_speakers sister_media_cli)

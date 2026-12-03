@@ -5,11 +5,26 @@ class PodcastEditor {
     this.host = host; this.index = 0; this.cursor = 0; this.zoom = 1;
     this.undoStack = []; this.redoStack = []; this.last = host.snapshot();
     this.buffers = new Map(); this.sources = []; this.generation = 0;
+    this.dialog = document.getElementById('clip-dialog');
+    document.getElementById('close-clip-dialog').onclick = () => this.dialog.close();
+    document.getElementById('done-clip-dialog').onclick = () => this.dialog.close();
+    document.getElementById('dialog-undo').onclick = () => this.restore(false);
+    document.getElementById('dialog-redo').onclick = () => this.restore(true);
+    this.dialog.addEventListener('close', () => { this.host.stopPreview(); document.body.classList.remove('editing-clip'); document.querySelectorAll('.timeline-segment')[this.index]?.focus(); });
+    this.video = document.getElementById('clip-video');
+    this.video.ontimeupdate = () => {
+      const clip = this.host.clips()[this.index]; if (!clip || this.video.hidden) return;
+      if (this.video.currentTime >= clip.out) this.video.pause();
+      this.cursor = Math.max(clip.in, Math.min(clip.out, this.video.currentTime)); this.paint();
+    };
+    this.video.onplay = () => { this.host.stopPreview(); const clip = this.host.clips()[this.index]; if (this.video.currentTime < clip.in || this.video.currentTime >= clip.out) this.video.currentTime = clip.in; };
+    this.dialog.addEventListener('close', () => this.video.pause());
     this.canvas = document.getElementById('waveform');
     this.canvas.onclick = event => {
       const clip = this.host.clips()[this.index]; if (!clip || !this.view) return;
       const box = this.canvas.getBoundingClientRect();
       this.cursor = this.view.start + Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * this.view.length;
+      if (!this.video.hidden) this.video.currentTime = this.cursor;
       this.paint();
     };
     this.canvas.onkeydown = event => {
@@ -32,6 +47,11 @@ class PodcastEditor {
     });
     this.update();
   }
+  open(index) {
+    this.stop(); this.host.stopPreview(); document.getElementById('clip-notice').textContent = '';
+    if (!this.dialog.open) this.dialog.showModal();
+    document.body.classList.add('editing-clip'); this.select(index);
+  }
   context() { return this.audio ||= new (window.AudioContext || window.webkitAudioContext)(); }
   record() {
     const next = this.host.snapshot(); if (next === this.last) return;
@@ -47,11 +67,14 @@ class PodcastEditor {
   update() {
     document.getElementById('undo-edit').disabled = !this.undoStack.length;
     document.getElementById('redo-edit').disabled = !this.redoStack.length;
+    document.getElementById('dialog-undo').disabled = !this.undoStack.length;
+    document.getElementById('dialog-redo').disabled = !this.redoStack.length;
+    if (!this.host.clips().length && this.dialog.open) this.dialog.close();
     this.index = Math.min(this.index, Math.max(0, this.host.clips().length - 1));
     document.getElementById('sequence-play').disabled = !this.host.clips().length;
     this.transport();
     const clip = this.host.clips()[this.index];
-    if (clip && this.selectedAsset !== clip.asset_id) this.select(this.index);
+    if (this.dialog.open && clip && this.selectedAsset !== clip.asset_id) this.select(this.index);
     else this.paint();
   }
   async buffer(id) {
@@ -68,6 +91,13 @@ class PodcastEditor {
   }
   async select(index) {
     this.index = index; const clip = this.host.clips()[index]; if (!clip) return;
+    this.video.pause();
+    const asset = this.host.assets().find(item => item.id === clip.asset_id);
+    this.video.hidden = !asset?.has_video;
+    if (asset?.has_video) {
+      attachVideoSource(this.video,clip.asset_id,message=>document.getElementById('clip-notice').textContent=message);
+      this.video.onloadedmetadata = () => { this.video.currentTime = clip.in; };
+    } else { this.video.removeAttribute('src'); this.video.load(); }
     this.selectedAsset = clip.asset_id;
     const selection = this.selection = (this.selection || 0) + 1;
     this.waveState = 'loading'; this.cursor = clip.in; this.wave = null; this.paint();
@@ -79,6 +109,10 @@ class PodcastEditor {
   }
   paint() {
     const clip = this.host.clips()[this.index], canvas = this.canvas;
+    const asset = clip && this.host.assets().find(item => item.id === clip.asset_id);
+    document.getElementById('selected-clip-name').textContent = clip ? `Trecho ${this.index + 1} · ${clip.participant || asset?.name || 'Áudio'}` : 'Seu áudio aparece aqui';
+    document.querySelectorAll('.timeline-segment').forEach((node, index) => { node.setAttribute('aria-pressed', String(index === this.index)); });
+    document.querySelectorAll('.clip').forEach((node, index) => { node.classList.toggle('is-selected', index === this.index); node.hidden = index !== this.index; });
     const width = Math.max(1, canvas.clientWidth), height = 120;
     canvas.width = width * devicePixelRatio; canvas.height = height * devicePixelRatio;
     const ctx = canvas.getContext('2d'); ctx.scale(devicePixelRatio, devicePixelRatio); ctx.clearRect(0,0,width,height);
@@ -126,15 +160,36 @@ class PodcastEditor {
       return {clip, start, duration, incoming, overlap, end};
     });
   }
+  time(seconds) { const total = Math.max(0, Math.round(seconds * 100)); return `${String(Math.floor(total / 6000)).padStart(2,'0')}:${String(Math.floor(total / 100) % 60).padStart(2,'0')}.${String(total % 100).padStart(2,'0')}`; }
   transport() {
     const duration = this.layout().at(-1)?.end || 0;
     this.position = Math.max(0, Math.min(this.position || 0, Math.max(0,duration)));
     const seek = document.getElementById('sequence-seek'); seek.max = Math.max(0,duration); seek.value = this.position;
-    document.getElementById('sequence-time').textContent = `${this.position.toFixed(2)} / ${Math.max(0,duration).toFixed(2)} s`;
+    document.getElementById('sequence-time').textContent = `${this.time(this.position)} / ${this.time(Math.max(0,duration))}`;
   }
   stop() {
     this.generation++; for (const source of this.sources) { try { source.stop(); } catch {} } this.sources = [];
+    document.querySelectorAll('#sequence-monitor video').forEach(video => video.pause());
     cancelAnimationFrame(this.frame); document.getElementById('sequence-play').textContent = 'Ouvir sequência';
+  }
+  monitor(layout, position) {
+    const container = document.getElementById('sequence-monitor');
+    const assets = this.host.assets();
+    container.hidden = !layout.some(item => assets.find(asset => asset.id === item.clip.asset_id)?.has_video);
+    const active = layout.filter(item => position >= item.start && position < item.start + item.duration).slice(-2);
+    container.querySelectorAll('video').forEach((video, index) => {
+      const item = active[index], asset = item && assets.find(asset => asset.id === item.clip.asset_id);
+      video.hidden = !asset?.has_video;
+      if (!asset?.has_video) { video.pause(); return; }
+      const time = item.clip.in + position - item.start;
+      if (video.dataset.asset !== asset.id) {
+        attachVideoSource(video,asset.id,this.host.notice);
+        video.onloadedmetadata = () => { video.currentTime = time; };
+      } else if (video.readyState && Math.abs(video.currentTime - time) > .15) video.currentTime = time;
+      const elapsed = position - item.start;
+      video.style.opacity = String(Math.max(0, Math.min(1, item.incoming ? elapsed / item.incoming : 1, item.overlap ? (item.duration - elapsed) / item.overlap : 1)));
+      if (video.paused) video.play().catch(() => {});
+    });
   }
   async play() {
     this.stop(); this.host.stopPreview(); this.host.validate();
@@ -169,7 +224,7 @@ class PodcastEditor {
       document.getElementById('sequence-play').textContent = 'Reiniciar escuta';
       const tick = () => {
         if (generation !== this.generation) return;
-        this.position = Math.min(duration,position + Math.max(0,context.currentTime - epoch)); this.transport();
+        this.position = Math.min(duration,position + Math.max(0,context.currentTime - epoch)); this.transport(); this.monitor(layout, this.position);
         if (this.position >= duration) { this.stop(); return; }
         this.frame = requestAnimationFrame(tick);
       }; tick();

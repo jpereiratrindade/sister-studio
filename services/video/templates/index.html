@@ -117,6 +117,8 @@
   <aside class="sidebar">
     <nav aria-label="Navegação do Sister-Studio">
       <span class="nav-section-title">Funcionalidades</span>
+          <a class="nav-item app-item" href="http://127.0.0.1:18013/podcast.html" id="podcast-module-link">Podcast</a>
+          <a class="nav-item app-item" href="http://127.0.0.1:18013/settings.html" id="media-settings-link">Configurações</a>
       <a class="nav-item" id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
       <a class="nav-item" id="voiceLink" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voz</a>
       <a class="nav-item selected" href="/"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM8 6l2-3h4l2 3M8 12h8"/></svg>Vídeo</a>
@@ -205,5 +207,6 @@
   const studioHost=location.hostname; $('compositionHome').href=`http://${studioHost}:18013/`; $('compositionLink').href=`http://${studioHost}:18013/`; $('voiceLink').href=`https://${studioHost}:18043/`;
   loadProject().then(()=>poll(true)).catch(e=>toast(e.message));
 </script>
+<script>for (const [id,path] of [['podcast-module-link','podcast.html'],['media-settings-link','settings.html']]) { const link=document.getElementById(id); if(link) link.href=`http://${location.hostname}:18013/${path}`; }</script>
 </body>
 </html>

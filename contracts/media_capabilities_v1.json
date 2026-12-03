@@ -1,0 +1,12 @@
+{
+  "schema":"sister.media-capabilities/1.0",
+  "owner":"packages/media C++20 MediaCapabilityManager",
+  "configuration":["SISTER_MEDIA_FFMPEG","SISTER_MEDIA_FFPROBE","SISTER_MEDIA_MANAGER","SISTER_MEDIA_DATA_DIR"],
+  "routes":[{"method":"GET","path":"/api/media/capabilities","purpose":"Technical inventory"},{"method":"POST","path":"/api/media/diagnose","purpose":"Explicit synthetic CPU/GPU encoding and full decode validation"}],
+  "selection":{"container":["mp4","webm"],"codec":["h264","hevc","av1","vp9","auto"],"quality":["quality","balanced","speed"],"purpose":["distribution","preview","archive"],"acceleration":["auto","cpu","gpu"],"device":"Optional accessible VA-API render node; never changes explicit codec/container"},
+  "evidence":["absolute executable","version","build configuration","inventories","device vendor and access","probe results","selected encoder","parameters","fallback attempts","output ffprobe metadata","full decode exit code"],
+  "classification":"Local technical configuration and synthetic samples; no user media in diagnostics",
+  "retention":"Probe temporaries deleted immediately under private var/media; manual diagnostic/demo retained until operator deletes. Production provenance follows associated artifact retention.",
+  "security":"No shell for controlled subprocesses; process deadlines; no downloads, package installation, kernel modifications or media sharing. Diagnostic POST checks Origin on existing trusted LAN.",
+  "exit_codes":{"0":"success","77":"capability unavailable","1":"configuration/request or functional validation failure"}
+}

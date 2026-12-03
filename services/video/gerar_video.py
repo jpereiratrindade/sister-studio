@@ -24,6 +24,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages/media/python"))
+import sister_media
+
 from typing import Any
 
 
@@ -103,59 +107,43 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 def run(command: list[str]) -> None:
     print("$", " ".join(command))
+    if _media_selection and "-c:v" in command and command[command.index("-c:v") + 1] != "copy":
+        command = sister_media.prepare(command, _media_selection)
     subprocess.run(command, check=True)
+    if _media_selection and Path(command[-1]).is_file() and Path(command[-1]).suffix == ".mp4":
+        sister_media.record(Path(command[-1]), _media_selection)
 
 
 def require_binary(name: str) -> None:
+    if name in {"ffmpeg", "ffprobe"}:
+        sister_media.executable(name)
+        return
     if shutil.which(name) is None:
         raise RuntimeError(
             f"'{name}' não foi encontrado. No Fedora, instale o FFmpeg antes de continuar."
         )
 
 
+_media_selection = None
+
 def ffmpeg_video_encoders() -> set[str]:
-    result = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-encoders"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    encoders: set[str] = set()
-    for line in result.stdout.splitlines():
-        columns = line.split()
-        if len(columns) >= 2 and columns[0].startswith("V"):
-            encoders.add(columns[1])
-    return encoders
+    return set(sister_media.invoke("inventory")["encoders"])
 
 
 def encoder_works(options: list[str]) -> bool:
-    result = subprocess.run(
-        [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-            "-i", "color=size=64x64:rate=1:duration=0.1", "-frames:v", "1",
-            *options, "-f", "null", "-",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    return result.returncode == 0
+    try:
+        encoder = options[options.index("-c:v") + 1]
+        codec = "h264" if "264" in encoder else "av1"
+        sister_media.select(container="mp4", codec=codec, encoder=encoder, acceleration="gpu" if encoder.endswith("_vaapi") else "cpu")
+        return True
+    except sister_media.CapabilityUnavailable:
+        return False
 
 
-def select_video_encoder() -> tuple[str, list[str]]:
-    encoders = ffmpeg_video_encoders()
-    candidates = [
-        ("H.264/libx264", "libx264", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]),
-        ("AV1/SVT", "libsvtav1", ["-c:v", "libsvtav1", "-preset", "10", "-crf", "30"]),
-        ("H.264/OpenH264", "libopenh264", ["-c:v", "libopenh264", "-b:v", "8M"]),
-        ("AV1/libaom", "libaom-av1", ["-c:v", "libaom-av1", "-cpu-used", "8", "-crf", "32"]),
-    ]
-    for label, encoder, options in candidates:
-        if encoder in encoders and encoder_works(options):
-            return label, options
-    raise RuntimeError(
-        "Nenhum codificador de vídeo compatível foi encontrado. "
-        "Instale FFmpeg com libx264 ou suporte a AV1."
-    )
+def select_video_encoder(codec="auto", acceleration="auto", quality="balanced") -> tuple[str, list[str]]:
+    global _media_selection
+    _media_selection = sister_media.select(container="mp4", codec=codec, acceleration=acceleration, quality=quality, purpose="distribution")
+    return _media_selection["encoder"], _media_selection["parameters"]
 
 
 def validate_config(config: dict[str, Any], root: Path) -> None:
@@ -203,7 +191,7 @@ def validate_config(config: dict[str, Any], root: Path) -> None:
 
 def media_duration(path: Path) -> float:
     command = [
-        "ffprobe", "-v", "error",
+        sister_media.executable("ffprobe"), "-v", "error",
         "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1",
         str(path),
@@ -406,7 +394,7 @@ def render_scene(
     frames = max(1, round(duration * fps))
     vf = motion_filter(scene, frames, width, height, fps)
     run([
-        "ffmpeg", "-y",
+        sister_media.executable("ffmpeg"), "-y",
         "-loop", "1",
         "-i", str(image),
         "-vf", vf,
@@ -430,7 +418,7 @@ def join_with_crossfades(
         shutil.copy2(clips[0], destination)
         return
 
-    command = ["ffmpeg", "-y"]
+    command = [sister_media.executable("ffmpeg"), "-y"]
     for clip in clips:
         command.extend(["-i", str(clip)])
 
@@ -475,7 +463,7 @@ def finish_video(
     enhanced: bool = False,
     output_fps: int = 30,
 ) -> None:
-    command = ["ffmpeg", "-y", "-i", str(video)]
+    command = [sister_media.executable("ffmpeg"), "-y", "-i", str(video)]
     next_input_index = 1
     narration_index: int | None = None
     music_index: int | None = None
@@ -598,8 +586,6 @@ def main() -> int:
 
     require_binary("ffmpeg")
     require_binary("ffprobe")
-    encoder_name, video_encoder = select_video_encoder()
-    print(f"Codificador de vídeo: {encoder_name}")
     print(f"Perfil de vídeo: {'enhanced (experimental)' if args.enhanced else 'standard'}")
 
     if args.project:
@@ -610,6 +596,8 @@ def main() -> int:
         root = Path(__file__).resolve().parent
         config = DEFAULT_CONFIG
 
+    encoder_name, video_encoder = select_video_encoder(config.get("format", {}).get("codec", "auto"), config.get("format", {}).get("acceleration", "auto"), config.get("format", {}).get("quality", "balanced"))
+    print(f"Codificador de vídeo: {encoder_name}")
     validate_config(config, root)
 
     width = int(config["format"]["width"])
@@ -696,6 +684,8 @@ def main() -> int:
             output_fps=fps,
         )
         shutil.move(completed, final_path)
+        if _media_selection:
+            sister_media.record(final_path, _media_selection)
         final_subtitle = final_path.with_suffix(".srt")
         if subtitle_path is not None:
             shutil.copyfile(subtitle_path, final_subtitle)
