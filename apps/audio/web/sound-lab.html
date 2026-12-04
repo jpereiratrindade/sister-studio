@@ -1,12 +1,13 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="pt-BR">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#071e38">
-    <title>Sister-Studio · Sound Lab</title>
-    <link rel="stylesheet" href="styles.css?v=creative-1">
-  <style>
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#071e38" name="theme-color"/>
+<title>Sister-Studio · Sound Lab</title>
+<link href="styles.css?v=creative-1" rel="stylesheet"/>
+<style>
 /* Princípios SisTer: compromissos de desenvolvimento, independentes da saúde do serviço. */
 .sister-principles{grid-column:1/-1;padding:16px 0;font:inherit;color:inherit}
 .sister-principles-title{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;opacity:.8}
@@ -15,58 +16,56 @@
 .sister-principles-list svg{display:block;width:20px!important;height:20px!important;flex:0 0 20px;fill:none!important;stroke:currentColor!important;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 aside .sister-principles-list{display:grid;gap:8px}
 </style>
-<link rel="stylesheet" href="studio-system.css?v=blue-2"><script src="record-tools.js?v=blue-2" defer></script><link rel="stylesheet" href="sound-lab.css?v=1"></head>
-  <body>
-    <div class="system-layout">
-      <header class="app-topbar">
-        <a class="mini-brand" href="./" aria-label="Início do Sister-Studio">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="2.8">
-              <path d="M32 5 55 18v28L32 59 9 46V18z"/>
-              <path d="M32 5v54M9 18l46 28M55 18 9 46"/>
-            </g>
-            <g fill="currentColor">
-              <circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/>
-              <circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/>
-              <circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/>
-              <circle cx="32" cy="32" r="5"/>
-            </g>
-          </svg>
-          <span class="brand-text">
-            <span class="brand-super">PLATAFORMA</span>
-            <strong>Sister-Studio</strong>
-          </span>
-        </a>
-        <div class="top-center-label">Laboratório integrado de composição, voz e vídeo</div>
-        <div class="top-actions">
-          <span class="top-button">Produção local · C++20</span>
-          <a id="versionBadge" class="top-button version-badge" href="https://github.com/jpereiratrindade/sister-studio/releases" target="_blank" rel="noreferrer" title="Verificar atualizações no GitHub">v0.3.0</a>
-          <a class="top-button" href="api/health">API</a>
-          <span class="account-name">Rede local · sem login</span>
-        </div>
-      </header>
-
-      <aside class="sidebar">
-        <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
-        <span class="nav-section-title">Estúdios criativos</span>
-        <div class="studio-destinations">
-<a class="studio-destination nav-item app-item" data-studio="podcast" id="podcast-module-link" href="podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
-          <a class="studio-destination nav-item app-item" data-studio="voice" id="voice-module-link" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
-          <a class="studio-destination nav-item app-item" data-studio="composition" href="composition.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
-          <a class="studio-destination nav-item app-item" data-studio="video" id="video-module-link" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a><a class="studio-destination nav-item app-item selected active" aria-current="page" data-studio="sound-lab" href="sound-lab.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l3-8 4 16 4-13 3 5h2"/></svg><span>Sound Lab<small>Experimente o som</small></span></a>
-        </div>
-        <div class="context-menu active"><span class="nav-section-title">Área de trabalho</span><a class="nav-item subitem" href="./">Início da plataforma</a><button class="nav-item subitem selected" id="nav-lab-home">Início do Sound Lab</button><button class="nav-item subitem" id="nav-lab-new">Novo projeto</button></div>
-        <a id="media-settings-link" class="studio-settings nav-item" href="settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
-      </nav>
-        <div class="sidebar-footer">
-          <span>Modo local</span>
-          <strong>Sem gateway · sem login</strong>
-          <small>C++20 · voz · vídeo</small>
-        </div>
-      </aside>
-
-<main class="workspace lab-workspace"><section id="lab-home"><header class="section-head"><div><span class="eyebrow">Laboratório de composição e síntese sonora</span><h1>Sound Lab</h1><p>Desenhe acontecimentos sonoros. Transforme uma partitura em ritmo, textura e intenção.</p></div><span class="lab-badge">EXPERIMENTAL 0.1</span></header><section class="lab-hero"><div><span class="eyebrow">Do gesto ao som</span><h2>Uma ideia.<br>Infinitas pulsações.</h2><p>Oito instrumentos procedurais, uma grade de possibilidades. Crie seu ritmo ou importe uma composição em JSON.</p><div class="lab-actions"><button class="studio-button" id="new-project">＋ Novo projeto</button><button class="studio-button" id="demo-project">Explorar demonstração ↗</button></div></div><svg viewBox="0 0 600 260" class="lab-art" aria-hidden="true"><defs><linearGradient id="wave" gradientUnits="userSpaceOnUse" x1="65" y1="0" x2="533" y2="260"><stop stop-color="#87caff"/><stop offset="1" stop-color="#647eff"/></linearGradient></defs><g fill="none" stroke="#7fa9ff" opacity=".22"><ellipse cx="300" cy="130" rx="270" ry="100"/><ellipse cx="300" cy="130" rx="190" ry="125"/><path d="M20 130h560M300 5v250"/></g><g stroke="url(#wave)" stroke-width="5" stroke-linecap="round"><path d="M65 73.87943278840592v112.24113442318817"/><path d="M78 71.16861311077619v117.66277377844763"/><path d="M91 47.108455677708506v165.783088644583"/><path d="M104 37.04002533576134v185.91994932847732"/><path d="M117 44.56361388310253v170.87277223379493"/><path d="M130 68.15961892299836v123.68076215400328"/><path d="M143 100.74314017573874v58.513719648522525"/><path d="M156 81.10434862238753v97.79130275522492"/><path d="M169 70.8245121186027v118.3509757627946"/><path d="M182 65.90176411021747v128.19647177956506"/><path d="M195 70.00426055073663v119.99147889852675"/><path d="M208 86.69764426797153v86.60471146405695"/><path d="M221 79.28274236196349v101.43451527607303"/><path d="M234 51.03532123442557v157.92935753114887"/><path d="M247 36.640856020700085v186.71828795859983"/><path d="M260 39.87547054370256v180.24905891259488"/><path d="M273 59.38850235430789v141.22299529138422"/><path d="M286 87.38714297143616v85.22571405712769"/><path d="M299 64.755138163789v130.489723672422"/><path d="M312 52.47016557152455v155.0596688569509"/><path d="M325 55.96966116187423v148.06067767625154"/><path d="M338 75.97738700590281v108.04522598819437"/><path d="M351 105.7363026265524v48.52739474689519"/><path d="M364 95.5449708363696v68.91005832726081"/><path d="M377 64.59560423314589v130.80879153370822"/><path d="M390 46.83455321626154v166.33089356747692"/><path d="M403 46.161244886134725v167.67751022773055"/><path d="M416 61.37327818133616v137.25344363732768"/><path d="M429 83.98234308628844v92.03531382742311"/><path d="M442 57.01409600978424v145.97180798043152"/><path d="M455 40.91118631294049v178.17762737411903"/><path d="M468 41.268579827402505v177.462840345195"/><path d="M481 58.91615193793925v142.1676961241215"/><path d="M494 89.60305306309618v80.79389387380763"/><path d="M507 94.11884816847319v71.76230366305363"/><path d="M520 78.91694125256893v102.16611749486214"/><path d="M533 64.40734844069112v131.18530311861775"/></g></svg></section><div class="section-head"><div><span class="eyebrow">Sua coleção</span><h2>Projetos sonoros <span id="project-count"></span></h2></div><div class="lab-actions"><label class="sr-only" for="project-search">Buscar projetos</label><input id="project-search" type="search" placeholder="Buscar projetos…"><label class="sr-only" for="project-sort">Ordenar projetos</label><select id="project-sort"><option value="title">Nome A–Z</option><option value="duration">Maior duração</option></select><button class="studio-button" id="import-home">Importar JSON</button></div></div><div id="projects" class="platform-grid"></div><p class="lab-footnote">Projetos são salvos neste Studio até exclusão explícita. Exporte o JSON para guardar uma cópia da partitura.</p></section>
-<section id="lab-editor" hidden><header class="section-head"><div><span class="eyebrow">Sound Lab · Sequenciador</span><h1 id="editor-heading">Novo projeto</h1><p id="save-state">Rascunho não salvo</p></div><div class="lab-actions"><button class="studio-button" id="back-home">← Projetos</button><button class="studio-button is-primary" id="save-project">Salvar projeto</button></div></header>
-<section class="lab-panel"><div class="lab-controls"><label class="lab-title">Título<input id="score-title" maxlength="120" required></label><label>Andamento · BPM<input id="score-bpm" type="number" min="40" max="240" step="1"></label><label>Semente<input id="score-seed" type="number" min="0" max="2147483647" step="1"></label><div class="lab-metric"><span>Compasso</span><strong id="score-meter">4/4</strong></div><div class="lab-metric"><span>Duração musical</span><strong id="score-duration">—</strong></div></div><div class="lab-actions lab-transport"><button class="studio-button is-primary" id="play-score">▶ Preparar e ouvir</button><button class="studio-button" id="export-wav">Exportar WAV</button><button class="studio-button" id="export-json">Exportar JSON</button><button class="studio-button" id="import-editor">Importar JSON</button><label>Intensidade da próxima nota <input id="note-velocity" type="number" min="1" max="127" value="90"></label></div><audio id="score-audio" controls preload="none" hidden></audio><p class="lab-hint">Clique em um passo para inserir ou remover uma nota. Os números indicam intensidade (1–127). Para alterar uma nota, remova e insira com a intensidade desejada. Clique no instrumento para ouvir seu timbre.</p></section>
-<section class="lab-panel"><div class="section-head"><div><span class="eyebrow">Sequenciador por passos</span><h2 id="bar-heading">Compasso 1</h2></div><div class="lab-actions"><button class="studio-button" id="prev-bar" aria-label="Compasso anterior">←</button><label>Compasso <select id="bar-select"></select></label><button class="studio-button" id="next-bar" aria-label="Próximo compasso">→</button><button class="studio-button" id="add-bar">＋ Compasso</button><button class="studio-button" id="remove-bar">Remover compasso</button></div></div><div class="lab-actions"><label class="lab-title">Nome do compasso<input id="bar-label" maxlength="80"></label><label class="lab-check"><input id="bar-silence" type="checkbox"> Silêncio absoluto (interrompe caudas)</label></div><div class="sequence-scroll" tabindex="0" aria-label="Grade do sequenciador com rolagem horizontal"><div id="sequencer"></div></div></section><p class="lab-footnote">Motor procedural 0.1.0 · WAV estéreo, PCM 16 bits, 44,1 kHz · CPU · Sem samples externos.<br>A exportação termina na duração musical. Caudas são cortadas no final e no início de compassos marcados como silêncio absoluto.</p></section>
-<p id="lab-status" role="status" aria-live="polite"></p><input id="score-import" type="file" accept=".json,application/json" hidden></main></div><script src="sound-lab.js" defer></script><script>document.querySelectorAll('[data-studio="voice"]').forEach(a=>a.href=`https://${location.hostname}:18043/#home`);document.querySelectorAll('[data-studio="video"]').forEach(a=>a.href=`http://${location.hostname}:18014/`);</script></body></html>
+<link href="studio-system.css?v=blue-2" rel="stylesheet"/><script defer="" src="record-tools.js?v=blue-2"></script><link href="sound-lab.css?v=stage-3" rel="stylesheet"/></head>
+<body class="sound-lab-page stage-theme">
+<div class="system-layout">
+<header class="app-topbar">
+<a aria-label="Início do Sister-Studio" class="mini-brand" href="./">
+<svg aria-hidden="true" viewbox="0 0 64 64">
+<g fill="none" stroke="currentColor" stroke-width="2.8">
+<path d="M32 5 55 18v28L32 59 9 46V18z"></path>
+<path d="M32 5v54M9 18l46 28M55 18 9 46"></path>
+</g>
+<g fill="currentColor">
+<circle cx="32" cy="5" r="4"></circle><circle cx="55" cy="18" r="4"></circle>
+<circle cx="55" cy="46" r="4"></circle><circle cx="32" cy="59" r="4"></circle>
+<circle cx="9" cy="46" r="4"></circle><circle cx="9" cy="18" r="4"></circle>
+<circle cx="32" cy="32" r="5"></circle>
+</g>
+</svg>
+<span class="brand-text">
+<span class="brand-super">PLATAFORMA</span>
+<strong>Sister-Studio</strong>
+</span>
+</a>
+<div class="top-center-label">Laboratório integrado de composição, voz e vídeo</div>
+<div class="top-actions">
+<span class="top-button">Produção local · C++20</span>
+<a class="top-button version-badge" href="https://github.com/jpereiratrindade/sister-studio/releases" id="versionBadge" rel="noreferrer" target="_blank" title="Verificar atualizações no GitHub">v0.3.0</a>
+<a class="top-button" href="api/health">API</a>
+<span class="account-name">Rede local · sem login</span>
+</div>
+</header>
+<aside class="sidebar">
+<nav aria-label="Navegação do Sister-Studio" class="studio-navigation">
+<span class="nav-section-title">Estúdios criativos</span>
+<div class="studio-destinations">
+<a class="studio-destination nav-item app-item" data-studio="podcast" href="podcast.html" id="podcast-module-link"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"></path></svg><span>Podcast<small>Conte histórias</small></span></a>
+<a class="studio-destination nav-item app-item" data-studio="voice" href="https://127.0.0.1:18043/" id="voice-module-link"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"></path></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+<a class="studio-destination nav-item app-item" data-studio="composition" href="composition.html"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"></path></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+<a class="studio-destination nav-item app-item" data-studio="video" href="http://127.0.0.1:18014/" id="video-module-link"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"></path></svg><span>Vídeo<small>Crie em movimento</small></span></a><a aria-current="page" class="studio-destination nav-item app-item selected active" data-studio="sound-lab" href="sound-lab.html"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M3 12h2l3-8 4 16 4-13 3 5h2"></path></svg><span>Sound Lab<small>Experimente o som</small></span></a>
+</div>
+<div class="context-menu active"><span class="nav-section-title">Área de trabalho</span><a class="nav-item subitem" href="./">Início da plataforma</a><button class="nav-item subitem selected" id="nav-lab-home">Início do Sound Lab</button><button class="nav-item subitem" id="nav-lab-new">Novo projeto</button><button class="nav-item subitem" id="nav-library">Biblioteca</button></div>
+<a class="studio-settings nav-item" href="settings.html" id="media-settings-link"><span aria-hidden="true">⚙</span> Configurações</a>
+</nav>
+<div class="sidebar-footer">
+<span>Modo local</span>
+<strong>Sem gateway · sem login</strong>
+<small>C++20 · voz · vídeo</small>
+</div>
+</aside>
+<main class="workspace lab-workspace"><header aria-labelledby="stage-title" class="stage-banner"><div class="stage-title"><span class="stage-brand"><svg aria-hidden="true" viewbox="0 0 64 64"><path d="M18 29C1-4 20-6 27 23h10C45-6 63-4 47 29C64 57 1 61 18 29Z"></path><path class="rabbit-eyes" d="m21 38 7 4m15-4-7 4"></path></svg>Sister-Studio</span><h1 id="stage-title">Sound Lab</h1><p>Ambiente experimental de composição e sequenciamento de sons</p></div><label class="lab-theme stage-theme-picker">Tema <select id="lab-theme"><option value="institutional">Institucional</option><option selected="" value="bunny">Coelho Sombrio</option></select></label></header><section id="lab-home"><header class="section-head"><div><span class="eyebrow">Laboratório de composição e síntese sonora</span><h1>Sound Lab</h1><p>Desenhe acontecimentos sonoros. Transforme uma partitura em ritmo, textura e intenção.</p></div><span class="lab-badge">EXPERIMENTAL · EXP02</span><button class="studio-button" id="resume-editor">← Voltar ao sequenciador</button></header><section class="lab-hero"><div><span class="eyebrow">Do gesto ao som</span><h2>Uma ideia.<br/>Infinitas pulsações.</h2><p>Oito instrumentos procedurais, uma grade de possibilidades. Crie seu ritmo ou importe uma composição em JSON.</p><div class="lab-actions"><button class="studio-button" id="new-project">＋ Novo projeto</button><button class="studio-button" id="demo-project">Pulso azul ↗</button><button class="studio-button" id="bunny-demo">The Killer Bunny Groove ↗</button></div></div><img alt="Coelhinha de olhos vermelhos em uma cena noturna de suspense" class="lab-art bunny-cover" src="assets/sound-lab/killer-bunny-scene.webp"/></section><div class="section-head"><div><span class="eyebrow">Sua coleção</span><h2>Projetos sonoros <span id="project-count"></span></h2></div><div class="lab-actions"><label class="sr-only" for="project-search">Buscar projetos</label><input id="project-search" placeholder="Buscar projetos…" type="search"/><label class="sr-only" for="project-sort">Ordenar projetos</label><select id="project-sort"><option value="title">Nome A–Z</option><option value="duration">Maior duração</option></select><button class="studio-button" id="import-home">Importar JSON</button></div></div><div class="platform-grid" id="projects"></div><p class="lab-footnote">Projetos são salvos neste Studio até exclusão explícita. Exporte o JSON para guardar uma cópia da partitura.</p></section>
+<section hidden="" id="lab-editor"><section class="lab-panel stage-sequencer"><div class="section-head"><div><span class="eyebrow">Sequenciador por passos</span><h2 id="bar-heading">Compasso 1</h2></div><div class="lab-actions"><button aria-label="Compasso anterior" class="studio-button" id="prev-bar">←</button><label>Compasso <select id="bar-select"></select></label><button aria-label="Próximo compasso" class="studio-button" id="next-bar">→</button><button class="studio-button" id="add-bar">＋ Compasso</button><button class="studio-button" id="remove-bar">Remover compasso</button></div></div><div class="lab-actions"><label class="lab-title">Nome do compasso<input id="bar-label" maxlength="80"/></label><label class="lab-check"><input id="bar-silence" type="checkbox"/> Silêncio absoluto (interrompe caudas)</label></div><div aria-label="Grade do sequenciador com rolagem horizontal" class="sequence-scroll" tabindex="0"><div id="sequencer"></div></div><details class="stage-cut-options"><summary>Cortes de caudas e controles</summary><div class="lab-actions"><label><input id="tail-cut" type="checkbox"/> Cortar caudas neste compasso</label><label>Passo (base zero) <input id="cut-step" max="31" min="0" type="number" value="14"/></label><label>Fade em ms <input id="cut-fade" max="1000" min="0" type="number" value="8"/></label><button class="studio-button" id="apply-cut">Aplicar corte</button></div><pre aria-label="Controles importados deste compasso" id="cut-list"></pre></details></section><header class="section-head stage-project-heading"><div><span class="eyebrow">Sound Lab · Sequenciador</span><h1 id="editor-heading">Novo projeto</h1><p id="save-state">Rascunho não salvo</p></div><div class="lab-actions"><button class="studio-button" id="back-home">← Projetos</button><button class="studio-button is-primary" id="save-project">Salvar projeto</button></div></header>
+<section class="lab-panel stage-production"><div class="lab-controls"><label class="lab-title">Título<input id="score-title" maxlength="120" required=""/></label><label>Andamento · BPM<input id="score-bpm" max="240" min="40" step="1" type="number"/></label><label>Semente<input id="score-seed" max="2147483647" min="0" step="1" type="number"/></label><div class="lab-metric"><span>Compasso</span><strong id="score-meter">4/4</strong></div><div class="lab-metric"><span>Duração musical</span><strong id="score-duration">—</strong></div></div><div class="lab-actions lab-transport"><button class="studio-button is-primary" id="play-score">▶ Preparar e ouvir</button><button class="studio-button" id="export-wav">Exportar WAV</button><button class="studio-button" id="export-json">Exportar JSON editado</button><button class="studio-button" id="export-source">Exportar fonte original</button><button class="studio-button" id="import-editor">Importar JSON</button><label>Intensidade da próxima nota <input id="note-velocity" max="127" min="1" type="number" value="90"/></label></div><button class="studio-button" id="restart-audio">↺ Reiniciar áudio</button><label><input checked="" id="follow-playback" type="checkbox"/> Acompanhar compasso</label><output id="audio-time">0.00 / 0.00 s</output><p id="render-state"></p><audio controls="" hidden="" id="score-audio" preload="none"></audio></section>
+<details class="lab-panel stage-advanced" id="mixer-options"><summary>Mesa de som · ganho e panorama</summary><h2>Mesa de som</h2><label>Master <input id="master-gain" max="1" min="0" step="0.01" type="range" value="1"/></label><div id="instrument-mixer"></div></details><p class="lab-footnote">Motor procedural · versão registrada na partitura · WAV estéreo, PCM 16 bits, 44,1 kHz · CPU · Sem samples externos.<br/>A exportação termina na duração musical. Caudas são cortadas no final e no início de compassos marcados como silêncio absoluto.</p></section>
+<dialog id="import-dialog"><h2>Importar partitura</h2><label>JSON <textarea id="import-text" maxlength="262144" rows="12"></textarea></label><div class="lab-actions"><button class="studio-button" id="import-file">Selecionar arquivo</button><button class="studio-button" id="validate-import">Validar</button><button class="studio-button" disabled="" id="confirm-import">Confirmar importação</button><button class="studio-button" id="cancel-import">Cancelar</button></div><pre aria-live="polite" id="import-report"></pre></dialog><details class="lab-panel"><summary>Sobre o experimento</summary><p>The Killer Bunny Groove: 78 eventos, 6 compassos, 76 BPM. Arte conceitual e referências visuais estão no acervo do experimento; a cena acima é ilustração. Síntese procedural local, sem samples. O tema é opcional.</p><p class="lab-hint">Clique em um passo para inserir ou remover uma nota. Os números indicam intensidade (1–127). Shift+clique ou Shift+Enter altera diretamente a intensidade de uma nota. Clique no instrumento para ouvir seu timbre.</p></details><p aria-live="polite" id="lab-status" role="status"></p><input accept=".json,application/json" hidden="" id="score-import" type="file"/></main></div><script defer="" src="sound-lab.js?v=stage-2"></script><script>document.querySelectorAll('[data-studio="voice"]').forEach(a=>a.href=`https://${location.hostname}:18043/#home`);document.querySelectorAll('[data-studio="video"]').forEach(a=>a.href=`http://${location.hostname}:18014/`);</script></body></html>

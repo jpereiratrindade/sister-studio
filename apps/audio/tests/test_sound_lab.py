@@ -153,6 +153,104 @@ class SoundLabTests(unittest.TestCase):
         value['bars'] = [dict(bar=i+1, tracks={}) for i in range(32)]
         self.assertEqual(self.call('/api/sound-lab/validate', 'POST', value)[0], 400)
 
+    def fixture(self):
+        return json.loads((ROOT / 'apps/audio/web/assets/sound-lab/killer_bunny_groove_original.json').read_text())
+
+    def pcm(self, value):
+        status, data = self.call('/api/sound-lab/render', 'POST', value)
+        self.assertEqual(status, 200, data)
+        with wave.open(io.BytesIO(data)) as audio:
+            frames = audio.getnframes()
+            samples = array.array('h', audio.readframes(frames))
+        return data, frames, samples
+
+    def test_exp02_original_fidelity_cut_and_provenance(self):
+        original = self.fixture()
+        status, result = self.call('/api/sound-lab/validate', 'POST', original)
+        self.assertEqual(status, 200, result)
+        normalized = result['score']
+        self.assertEqual(normalized['seed'], 20261204)
+        self.assertEqual([sum(map(len, b['tracks'].values())) for b in normalized['bars']], [14,15,25,23,0,1])
+        self.assertEqual(normalized['bars'][3]['tracks']['tom'], original['bars'][3]['tracks']['tom_high'])
+        self.assertEqual(result['report']['provenance']['events'], 78)
+        self.assertEqual(original, self.fixture())
+        data, frames, samples = self.pcm(original)
+        self.assertEqual(frames, 835579)
+        self.assertEqual(data, self.pcm(original)[0])
+        cut = round((3*4+14/4)*60/76*44100)
+        epilogue = round((5*4+8/4)*60/76*44100)
+        self.assertTrue(any(samples[cut*2-800:cut*2]))
+        self.assertFalse(any(samples[cut*2:epilogue*2]))
+        self.assertTrue(any(samples[epilogue*2:]))
+        source_text = json.dumps(original, indent=2)
+        status, record = self.call('/api/sound-lab/projects', 'POST', dict(score=normalized, source=original, source_text=source_text))
+        self.assertEqual(status, 201, record)
+        import hashlib
+        self.assertEqual(record['source_bytes_sha256'], hashlib.sha256(source_text.encode()).hexdigest())
+        revised = copy.deepcopy(normalized)
+        revised['title'] = 'Edição'
+        saved = self.call('/api/sound-lab/projects/'+record['id'], 'PUT', dict(version=1, score=revised))[1]
+        self.assertEqual(saved['source'], original)
+        self.assertEqual(saved['normalized_source'], normalized)
+        self.assertEqual(saved['score']['controls'], original['controls'])
+        self.assertEqual(saved['source_text'], source_text)
+        self.assertNotEqual(saved['provenance']['normalized_sha256'],record['provenance']['normalized_sha256'])
+        self.assertEqual(saved['provenance']['musical_sha256'],record['provenance']['musical_sha256'])
+
+    def test_exp02_wav_hash_and_later_attacks_survive_cut(self):
+        import hashlib
+        value=self.fixture()
+        request=Request(f'http://127.0.0.1:{self.port}/api/sound-lab/render',data=json.dumps(value).encode(),headers={'Content-Type':'application/json'})
+        with urlopen(request) as response:
+            data=response.read()
+            self.assertEqual(response.headers['X-Sound-Lab-Wav-SHA256'],hashlib.sha256(data).hexdigest())
+        value['bars'][3]['tracks']['rim']=[[15,90]]
+        _,_,samples=self.pcm(value)
+        later=round((3*4+15/4)*60/76*44100)*2
+        self.assertTrue(any(samples[later:later+4000]))
+
+    def test_exp02_strict_diagnostics(self):
+        mutations = [lambda s:s.update(seed=1), lambda s:s['render'].update(channels=1),
+            lambda s:s['render'].update(sample_rate_hz=44100.5),lambda s:s['render'].update(master_gain=1.1),
+            lambda s:s['render'].update(instrument_bank='other'),lambda s:s['render'].update(reverb=1),
+            lambda s:s['timing'].update(bar_count=7),lambda s:s['timing'].update(unit='seconds'),
+            lambda s:s['event_encoding'].update(step_index_base=1),lambda s:s['instruments'][0].update(gain=-1),
+            lambda s:s['instruments'][0].update(pan=2),lambda s:s['instruments'][0].update(id='unknown'),
+            lambda s:s['instruments'].append(dict(id='tom')),lambda s:s['bars'][3]['tracks'].update(tom=[[1,50]]),
+            lambda s:s['controls'][0].update(action='shell'),lambda s:s['controls'][0].update(fade_ms=-1),
+            lambda s:s['bars'][3]['tracks']['kick'].append([14,50]),lambda s:s.update(engine='other'),
+            lambda s:s.update(controls=s['controls']*2),lambda s:s.update(unknown_audio_parameter=True)]
+        for mutate in mutations:
+            value=self.fixture();mutate(value)
+            status, result=self.call('/api/sound-lab/validate','POST',value)
+            self.assertEqual(status,400,result)
+            self.assertFalse(result['report']['valid'])
+            self.assertIn('path',result['report']['diagnostics'][0])
+        self.assertEqual(self.call('/api/sound-lab/capabilities')[1]['engine'],'procedural-0.2.0')
+
+    def test_exp02_gain_pan_master_and_empty_bar_tails(self):
+        value=score();value['engine']='procedural-0.2.0'
+        value['bars']=[dict(bar=1,tracks={'snare':[[0,60]]})]
+        value['instruments']=[dict(id='snare',gain=1,pan=-1)]
+        value['render']=dict(master_gain=1)
+        _,_,full=self.pcm(value)
+        self.assertFalse(any(full[1::2]))
+        value['render']['master_gain']=.5
+        _,_,half=self.pcm(value)
+        self.assertAlmostEqual(max(map(abs,half))/max(map(abs,full)),.5,places=3)
+        value['instruments'][0]['gain']=0
+        self.assertFalse(any(self.pcm(value)[2]))
+        value['instruments'][0].update(gain=1,pan=1)
+        self.assertFalse(any(self.pcm(value)[2][0::2]))
+        value=score();value['bars'][1].pop('silence')
+        _,_,tails=self.pcm(value)
+        self.assertTrue(any(tails[176400:180400]))
+        value=self.fixture();value['controls'][0]['fade_ms']=0
+        no_fade=self.pcm(value)[2]
+        faded=self.pcm(self.fixture())[2]
+        cut=round((3*4+14/4)*60/76*44100)*2
+        self.assertGreater(sum(abs(x) for x in no_fade[cut-700:cut]), sum(abs(x) for x in faded[cut-700:cut]))
+
     def test_feature_can_be_disabled(self):
         with socket.socket() as allocation:
             allocation.bind(('127.0.0.1', 0))

@@ -1,1 +1,107 @@
 .lab-workspace{max-width:1800px;width:100%;margin:auto}.lab-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:300px;margin-bottom:36px;padding:40px;border-radius:22px;background:radial-gradient(ellipse at 80% 40%,#234e92,transparent 65%),#102447;color:#fff}.lab-hero .eyebrow{color:#a7caff}.lab-hero h2{font-size:clamp(32px,3.4vw,52px);letter-spacing:-.05em;line-height:1.08;margin:16px 0}.lab-hero p{max-width:480px;line-height:1.7;color:#b9cbea}.lab-art{width:100%;min-width:0}.lab-badge{border:1px solid #c9d9f4;padding:9px 13px;border-radius:30px;color:#326ce5;font-size:10px;letter-spacing:.12em;font-weight:800;white-space:nowrap}.platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px}.platform-card{background:white;border:1px solid #dbe5f4;border-radius:18px;overflow:hidden;text-decoration:none;color:#172d50;display:flex;flex-direction:column;padding:22px;transition:transform .2s,box-shadow .2s;min-width:0}.platform-card:hover{transform:translateY(-3px);box-shadow:0 12px 30px #173b6812}.platform-card h2{font-size:25px;letter-spacing:-.04em;margin:12px 0;overflow-wrap:anywhere}.platform-card p{font-size:14px;line-height:1.7;color:#6a7890;flex:1}.platform-card strong{font-size:13px;color:#326ce5;margin-top:18px}.platform-card h2 small{font-size:10px;vertical-align:middle;border:1px solid #d0dcf0;border-radius:20px;padding:5px;letter-spacing:0}.card-graphic{height:118px;position:relative;display:flex;align-items:center;justify-content:center;gap:10px;margin:-22px -22px 24px;background:radial-gradient(at top right,#487ad1,#122e58);color:#a3c8ff;overflow:hidden}.card-graphic span{position:absolute;left:20px;top:16px;font-size:12px;letter-spacing:.15em}.card-graphic i{display:block;width:12px;height:45px;border-radius:8px;background:linear-gradient(#bce5ff,#5287e4);transform:rotate(20deg)}.card-graphic i:nth-of-type(2){height:75px}.card-graphic i:nth-of-type(3){height:95px}.card-graphic i:nth-of-type(4){height:60px}.card-video .card-graphic i{width:42px;transform:rotate(-15deg);border-radius:4px}.card-podcast .card-graphic i{width:6px;transform:none}.card-voice .card-graphic i{width:18px;transform:none;border-radius:50%}.lab-panel{background:white;border:1px solid #dbe5f4;border-radius:18px;padding:26px;margin-bottom:24px}.lab-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lab-actions label,.lab-controls label{display:flex;flex-direction:column;gap:8px;font-size:12px;color:#526c91}.lab-workspace input:not([type=checkbox]),.lab-workspace select{min-height:42px;max-width:100%;border:1px solid #ccd9ee;border-radius:8px;padding:9px 12px;background:white;color:#172d50;font:inherit}.lab-controls{display:flex;gap:22px;flex-wrap:wrap;align-items:end}.lab-controls input[type=number]{width:130px}.lab-title{flex:1;min-width:min(100%,200px)}.lab-metric span{display:block;font-size:12px;color:#526c91;margin-bottom:10px}.lab-metric strong{font-size:24px;letter-spacing:-.04em}.lab-transport{margin-top:26px}.lab-transport label{margin-left:auto}.lab-transport input{width:85px}.lab-hint,.lab-footnote{font-size:12px;color:#6a7890;line-height:1.8}.lab-footnote{margin-top:30px}.lab-footnote strong{color:#172d50;font-size:17px}.lab-footnote a{color:#326ce5}.lab-workspace audio{width:100%;margin-top:18px}.sequence-scroll{overflow-x:auto;margin-top:25px;padding-bottom:10px}.sequence-grid{display:grid;gap:5px;min-width:740px}.sequence-label,.sequence-step,.sequence-number{height:42px;min-width:0;display:flex;align-items:center;justify-content:center;font:600 11px system-ui}.sequence-label{justify-content:start;border:0;background:#edf3ff;color:#244978;border-radius:6px;padding:0 12px;cursor:pointer}.sequence-step{border:1px solid #e1e8f4;background:#f5f7fb;border-radius:5px;color:#244978;cursor:pointer}.sequence-step.beat{background:#e9eff9}.sequence-step.on{background:#326ce5;color:#fff;border-color:#326ce5;box-shadow:0 3px 8px #326ce530}.sequence-step:disabled{opacity:.45;cursor:default}.sequence-number{height:25px;color:#7a8eab}.sequence-step.playing{outline:2px solid #9ac7ff;outline-offset:0}.lab-actions .lab-check{flex-direction:row;align-items:center}.lab-check input{width:18px;height:18px}#lab-status{position:sticky;bottom:12px;z-index:10;background:#102447;color:white;padding:14px 20px;border-radius:12px;box-shadow:0 5px 20px #122e5822;white-space:pre-line}#lab-status:empty{display:none}.lab-empty{padding:40px;background:white;border:1px dashed #b5c7e4;border-radius:18px;grid-column:1/-1;text-align:center;color:#6a7890}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:800px){.lab-hero{grid-template-columns:1fr;padding:26px;min-height:260px}.lab-art{position:absolute;right:-160px;bottom:-30px;width:400px;opacity:.2;pointer-events:none}.lab-hero>div{position:relative;z-index:1}.lab-panel{padding:18px}.section-head{flex-wrap:wrap}.lab-controls{gap:16px}.lab-transport label{margin-left:0}.lab-actions .studio-button{padding:10px 12px}.lab-workspace{padding:24px 16px}.lab-controls .lab-title{flex-basis:100%}}@media(prefers-reduced-motion:reduce){.platform-card{transition:none}}
+
+.lab-workspace .bunny-cover{width:48%;max-height:340px;object-fit:cover;border-radius:20px}
+.lab-workspace .lab-theme{display:flex;justify-content:flex-end;gap:12px;margin-bottom:16px}
+.lab-workspace.bunny-theme{background:#101727;color:#e4ecff;--text-primary:#e4ecff;--text-secondary:#b8c9e5}
+.lab-workspace.bunny-theme .lab-panel,.lab-workspace.bunny-theme .lab-hero{background:#182238;color:#e4ecff;border-color:#526485}
+.lab-workspace.bunny-theme .sequence-step.on{background:#a52643;color:white;border-color:#ff8da3}
+.lab-workspace .mixer-row{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:10px 0}
+.lab-workspace .mixer-row>span{min-width:150px}.lab-workspace .mixer-row label{display:flex;gap:8px}
+.lab-workspace dialog{max-width:min(900px,90vw);max-height:85vh;overflow:auto;background:#17243c;color:#edf3ff;border:1px solid #829ac4;border-radius:18px;padding:24px}
+.lab-workspace dialog::backdrop{background:#0009}.lab-workspace textarea{display:block;width:100%;box-sizing:border-box}.lab-workspace pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:700px){.lab-workspace .bunny-cover{width:100%;max-height:240px}.lab-workspace .lab-hero{flex-wrap:wrap}.lab-workspace .mixer-row{gap:8px}}
+
+.lab-workspace .bunny-cover{width:100%;position:static;opacity:1;pointer-events:auto;justify-self:end}.lab-workspace .lab-hero{gap:28px}
+.lab-workspace.bunny-theme label,.lab-workspace.bunny-theme .lab-hint,.lab-workspace.bunny-theme .lab-footnote,.lab-workspace.bunny-theme .lab-metric span{color:#bbcce7}
+.lab-workspace :focus-visible{outline:3px solid #79aaff;outline-offset:3px}
+@media(max-width:800px){.lab-workspace .bunny-cover{max-height:260px;object-position:center}}
+
+/* Coelho Sombrio: the scene decorates a live interface, scoped to this page. */
+.sound-lab-page .stage-banner{position:relative;min-height:190px;display:flex;align-items:center;justify-content:flex-end;margin-bottom:14px}
+.sound-lab-page .stage-title{width:65%;text-align:center;color:#102447}
+.sound-lab-page .stage-brand{display:flex;align-items:center;justify-content:center;gap:12px;font:30px Georgia,serif}
+.sound-lab-page .stage-brand svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2.5}
+.sound-lab-page .rabbit-eyes{stroke:#ff365a;stroke-width:4}
+.sound-lab-page .stage-title h1{font:italic 700 clamp(52px,6.3vw,108px)/.95 Georgia,serif;letter-spacing:-.04em;margin:0 0 10px}
+.sound-lab-page .stage-title p{font-size:clamp(12px,1.25vw,19px);margin:0;line-height:1.5}
+.sound-lab-page .stage-theme-picker{position:absolute;right:0;top:0;margin:0;align-items:center;font-size:10px}
+.sound-lab-page .stage-theme-picker select{font-size:11px;min-height:28px;padding:3px 8px;width:auto}
+.sound-lab-page .stage-help{margin:0 0 14px;border:1px solid #becde8;border-radius:10px;padding:10px 16px;font-size:11px;line-height:1.5}
+.sound-lab-page .stage-sequencer{margin-bottom:14px}
+.sound-lab-page .stage-sequencer .section-head{margin-bottom:12px;gap:12px;align-items:center}
+.sound-lab-page .stage-sequencer h2{font-size:24px;margin:5px 0 0}
+.sound-lab-page .stage-sequencer .sequence-scroll{margin-top:12px;padding-bottom:0}
+.sound-lab-page .stage-sequencer .sequence-grid{gap:5px}
+.sound-lab-page .stage-sequencer :is(.sequence-step,.sequence-label){height:30px}
+.sound-lab-page .stage-sequencer .sequence-number{height:20px}
+.sound-lab-page .stage-cut-options{margin-top:14px;font-size:11px}
+.sound-lab-page .stage-cut-options>summary,.sound-lab-page .stage-advanced>summary{cursor:pointer;padding:5px 0}
+.sound-lab-page .stage-cut-options[open]>.lab-actions{margin-top:12px}
+.sound-lab-page .stage-project-heading{gap:12px;align-items:center;margin:20px 0 12px}
+.sound-lab-page .stage-project-heading h1{font-size:20px;margin:4px 0}
+.sound-lab-page .stage-project-heading p{font-size:12px;margin:0}
+.sound-lab-page .stage-production{padding:18px}
+.sound-lab-page .stage-production .lab-transport{margin-top:14px;margin-bottom:12px}
+.sound-lab-page .stage-advanced h2{display:none}
+.sound-lab-page.stage-theme{background:#040a13 url('assets/sound-lab/dark-rabbit-stage.png') center top / 100vw auto no-repeat fixed;color:#e9f1ff;color-scheme:dark}
+.sound-lab-page.stage-theme::before{display:none}
+.sound-lab-page.stage-theme .system-layout{margin:40px 32px 64px;min-height:calc(100vh - 104px);grid-template:"topbar topbar" 50px "sidebar workspace" auto / 240px minmax(0,1fr);border:1px solid #3a6581;border-radius:20px 20px 8px 8px;box-shadow:0 0 0 1px #153b5655,0 0 35px #0009;background:#040b1644}
+.sound-lab-page.stage-theme .app-topbar{height:50px;top:0;padding:0 26px;border-radius:19px 19px 0 0;background:linear-gradient(90deg,#06101bed,#081826e8,#050b14ed);border-bottom:1px solid #3c6d87;gap:16px}
+.sound-lab-page.stage-theme .top-center-label{color:#c7dcf5;font-size:12px;font-weight:400;letter-spacing:0}
+.sound-lab-page.stage-theme .top-actions{gap:9px}
+.sound-lab-page.stage-theme .top-button{font-size:10px;font-weight:400;padding:5px 10px;border-color:#487493}
+.sound-lab-page.stage-theme .sidebar{top:50px;height:calc(100vh - 154px);min-height:700px;background:linear-gradient(150deg,#071525f5,#050a12e8);border-right:1px solid #28516d}
+.sound-lab-page.stage-theme .sidebar nav.studio-navigation{padding:12px 16px}
+.sound-lab-page.stage-theme .sidebar .nav-section-title{color:#9bd0ff;padding-left:3px;font-size:10px;letter-spacing:.1em}
+.sound-lab-page.stage-theme .sidebar .studio-destinations{gap:8px}
+.sound-lab-page.stage-theme .sidebar .studio-destinations a.studio-destination{min-height:96px;padding:12px 10px;gap:10px;border-radius:10px;background:linear-gradient(145deg,#0c1f30aa,#050d17);border:1px solid #28516a;color:#edf5ff}
+.sound-lab-page.stage-theme .sidebar .studio-destinations a.studio-destination small{color:#c5d7ed}
+.sound-lab-page.stage-theme .sidebar .studio-destinations a.studio-destination:is(.selected,.active){background:radial-gradient(at 50% 0,#b72c50aa,transparent 70%),#341323;border:1px solid #ff6d8a;box-shadow:inset 0 0 8px #ff4e6f,0 0 12px #fa274c88;color:#fff}
+.sound-lab-page.stage-theme .sidebar .studio-navigation .subitem:is(.active,.selected){border:1px solid #a83150;background:linear-gradient(90deg,#6d1934aa,#221625);box-shadow:inset 3px 0 #ff5377,0 0 9px #ff345a66;color:#fff}
+.sound-lab-page.stage-theme .sidebar-footer{border-top-color:#4d304a;color:#bbd3ed}
+.sound-lab-page.stage-theme .lab-workspace{padding:0 18px 24px;background:transparent;max-width:none;margin:0;color:#edf3ff}
+.sound-lab-page.stage-theme .stage-banner{min-height:180px;margin-bottom:4px}
+.sound-lab-page.stage-theme .stage-title{color:#fff;padding-right:8%;width:65%;padding-top:5px}
+.sound-lab-page.stage-theme .stage-title h1{color:#fff2ed;text-shadow:0 0 4px #fc354a,0 2px 0 #ad0c34,0 0 22px #f1245066}
+.sound-lab-page.stage-theme .stage-title p{color:#acd8ff;text-shadow:0 0 8px #2785ee}
+.sound-lab-page.stage-theme :is(.lab-panel,.platform-card,.lab-empty){background:linear-gradient(135deg,#0e2336ed,#080c18f5 70%);border:1px solid #bc628b;color:#edf3ff;box-shadow:inset 0 1px 2px #a1d2ff33,0 0 14px #fb35503d}
+.sound-lab-page.stage-theme .stage-sequencer{border-color:#ff7194;padding:16px 24px;box-shadow:inset 0 0 8px #9bb4ff22,0 0 14px #ff264155}
+.sound-lab-page.stage-theme .eyebrow{color:#48b9ff}
+.sound-lab-page.stage-theme :is(h1,h2,h3,label,.lab-hint,.lab-footnote,.lab-metric span,.platform-card p){color:#dbe8f8}
+.sound-lab-page.stage-theme .stage-help{border-color:#d5527b;background:linear-gradient(100deg,#112033dd,#0a0b15e8);box-shadow:0 0 10px #f4234a55;color:#edf4ff}
+.sound-lab-page.stage-theme .lab-workspace :is(input:not([type=checkbox]),select,textarea){background:linear-gradient(110deg,#132c42,#0a1423);border:1px solid #7899b8;color:#f1f6ff;min-height:32px;padding:5px 10px;border-radius:7px}
+.sound-lab-page.stage-theme .lab-workspace input[type=range]{accent-color:#ff3e63;background:transparent;border:0;padding:0;box-shadow:none}
+.sound-lab-page.stage-theme .lab-workspace input[type=checkbox]{accent-color:#ff3e63}
+.sound-lab-page.stage-theme .lab-workspace select option{background:#0c1c2d;color:#edf3ff}
+.sound-lab-page.stage-theme .lab-workspace .studio-button{background:linear-gradient(140deg,#1d2b40,#0a101c);border:1px solid #e56287;border-radius:9px;color:#f5f7ff;font-size:11px;padding:7px 14px;min-height:32px;box-shadow:inset 0 1px 3px #e4a4c944,0 0 7px #fa345633}
+.sound-lab-page.stage-theme .lab-workspace .studio-button:hover{border-color:#ffa1bb;background:#3a1b31;box-shadow:0 0 12px #f9386566}
+.sound-lab-page.stage-theme .lab-workspace .studio-button.is-primary{background:linear-gradient(#d52951,#86132f);border-color:#ff7798}
+.sound-lab-page.stage-theme .sequence-step{border:1px solid #284a68;border-radius:5px;background:linear-gradient(135deg,#142b40,#111c30);color:#e1ecff;font-size:12px;box-shadow:inset 0 1px 2px #7192ab18}
+.sound-lab-page.stage-theme .sequence-step.beat{background:linear-gradient(135deg,#1d334b,#191c32)}
+.sound-lab-page.stage-theme .sequence-step.on{background:linear-gradient(#fe466c,#d91842 55%,#ab1037);border-color:#ff90ab;color:white;box-shadow:inset 0 0 7px #ff9db577,0 0 9px #ff174fbb;text-shadow:0 0 3px white}
+.sound-lab-page.stage-theme .sequence-label{background:linear-gradient(120deg,#18324a,#111b2b);border:1px solid #335778;color:#f2f7ff;border-radius:5px;font-size:12px;font-weight:600}
+.sound-lab-page.stage-theme .sequence-number{color:#e7f3ff;font-size:12px}
+.sound-lab-page.stage-theme .sequence-step.playing{outline-color:#d5edff;box-shadow:0 0 12px #97cfff}
+.sound-lab-page.stage-theme .stage-production,.sound-lab-page.stage-theme .stage-advanced{border-color:#35536e;box-shadow:none}
+.sound-lab-page.stage-theme #lab-status{border:1px solid #e34d75;background:linear-gradient(100deg,#122336,#070c16);box-shadow:0 0 12px #ed284c55;font-size:12px}
+.sound-lab-page.stage-theme .lab-badge{color:#d6e8ff;border-color:#80506d}
+.sound-lab-page.stage-theme :focus-visible{outline:3px solid #9edaff;outline-offset:3px}
+@media(min-width:1600px){.sound-lab-page.stage-theme .system-layout{grid-template-columns:240px minmax(0,1fr)}.sound-lab-page.stage-theme .stage-banner{min-height:190px}}
+@media(max-width:1100px) and (min-width:931px){.sound-lab-page.stage-theme .system-layout{margin:20px 14px 40px;grid-template-columns:210px minmax(0,1fr)}.sound-lab-page.stage-theme .top-center-label{display:none}.sound-lab-page.stage-theme .stage-title{width:72%;padding-right:0}.sound-lab-page .stage-brand{font-size:24px}.sound-lab-page.stage-theme .stage-sequencer{padding:16px}}
+@media(max-width:930px){
+ .sound-lab-page.stage-theme{background-size:auto 780px;background-position:center top;background-attachment:scroll}
+ .sound-lab-page.stage-theme .system-layout{margin:12px 10px 32px;grid-template:"topbar" 50px "sidebar" auto "workspace" auto / minmax(0,1fr);border-radius:14px;min-height:0}
+ .sound-lab-page.stage-theme .app-topbar{border-radius:13px 13px 0 0;padding:0 12px;gap:8px}.sound-lab-page.stage-theme .top-center-label{display:none}.sound-lab-page.stage-theme .top-actions{margin-left:auto;gap:5px}.sound-lab-page.stage-theme .top-button{padding:4px 7px;font-size:9px}
+ .sound-lab-page.stage-theme .sidebar{position:relative;top:auto;min-height:0;height:auto;background:#07111de8;border-right:0;border-bottom:1px solid #315170}
+ .sound-lab-page.stage-theme .sidebar nav.studio-navigation{padding:10px}.sound-lab-page.stage-theme .sidebar .studio-destinations{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.sound-lab-page.stage-theme .sidebar .studio-destinations a.studio-destination{min-height:66px;align-items:center;padding:8px 3px;gap:7px}.sound-lab-page.stage-theme .sidebar .studio-destination span{font-size:9px}.sound-lab-page.stage-theme .sidebar .studio-destination svg{width:20px;height:20px}
+ .sound-lab-page.stage-theme .sidebar .studio-navigation .subitem{min-height:32px;padding:6px 9px;font-size:10px}.sound-lab-page.stage-theme .lab-workspace{padding:0 12px 22px}
+ .sound-lab-page .stage-banner{min-height:195px}.sound-lab-page.stage-theme .stage-banner{min-height:200px;background:linear-gradient(90deg,#07111a33,#07111a88),url('assets/sound-lab/dark-rabbit-stage.png') 29% 0 / auto 560px no-repeat;border-radius:0 0 12px 12px;margin:0 -12px 12px}
+ .sound-lab-page .stage-title,.sound-lab-page.stage-theme .stage-title{width:100%;padding:25px 10px 0;text-align:right}.sound-lab-page .stage-title h1{font-size:clamp(54px,12vw,85px)}.sound-lab-page .stage-brand{font-size:24px;justify-content:flex-end}.sound-lab-page .stage-brand svg{width:32px;height:32px}.sound-lab-page .stage-title p{font-size:11px;max-width:260px;margin-left:auto}.sound-lab-page .stage-theme-picker{right:10px;top:7px}
+ .sound-lab-page.stage-theme .stage-sequencer{padding:16px 12px}.sound-lab-page .stage-sequencer .section-head{flex-direction:column;align-items:flex-start}.sound-lab-page .stage-sequencer h2{font-size:22px}.sound-lab-page .stage-help{padding:10px 12px}.sound-lab-page .stage-project-heading{flex-wrap:wrap}.sound-lab-page .stage-cut-options .lab-actions{align-items:flex-start}.sound-lab-page .stage-production .lab-controls input[type=number]{width:110px}
+}
+@media(prefers-reduced-motion:reduce){.sound-lab-page *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Reserve the rabbit's full head and paws above the sequencer at desktop widths. */
+@media(min-width:931px){
+ .sound-lab-page.stage-theme .stage-banner{min-height:clamp(240px,calc(19vw - 70px),320px);margin-bottom:18px}
+}

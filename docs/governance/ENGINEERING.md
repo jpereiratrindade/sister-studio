@@ -106,3 +106,12 @@ versão otimista e gravação atômica privada. Renderização síncrona é limi
 120 segundos musicais e 2048 eventos; não representa fila/agendamento de GPU.
 A demonstração Pulso azul foi criada para esta implementação; não é o EXP01
 original, cujos arquivos ainda não foram fornecidos.
+
+EXP02 acrescenta motor `procedural-0.2.0` mantendo contrato de partitura `0.1.0`.
+Projetos sem recursos novos conservam o motor e a atenuação de pico 0.1. Ganho,
+pan e controles selecionam explicitamente o motor 0.2 na partitura normalizada;
+a interface oferece relatório antes da confirmação da importação. Este motor
+aplica saturação fixa, sem compensar o master. A fonte, sua normalização inicial
+e a edição corrente são campos separados do registro privado. Imagens e fixture
+são recursos locais de produto; referências visuais ficam em `docs/experiments`.
+A evolução permanece experimental e não integra MIDI/SoundFont à Composição.

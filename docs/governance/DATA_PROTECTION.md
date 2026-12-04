@@ -853,3 +853,16 @@ ficam sob responsabilidade do destino escolhido. Rascunhos ficam na memória da
 aba, com aviso de saída; salvar persiste a partitura, excluir elimina o registro.
 Não há logs de conteúdo, novo banco, consumidor ou porta. Versão otimista impede
 sobrescrita silenciosa entre abas. Limites e retenção: `sound_score_v1.json`.
+
+No EXP02, o mesmo registro privado do Sound Lab preserva o objeto original,
+texto original quando fornecido, normalização inicial, edição atual e hashes
+SHA-256 de conteúdo. Títulos e descrições seguem a classificação da partitura;
+hashes são derivados restritos quando vinculados ao projeto. A finalidade é
+verificar fidelidade e permitir exportação separada da fonte e da edição.
+Retenção, exclusão, proprietário e ausência de compartilhamento permanecem os
+mesmos. A interface guarda texto de importação em memória; salvar persiste-o
+explicitamente no registro, excluir projeto remove todos esses campos. Não há
+histórico ilimitado de revisões nem persistência automática de WAV.
+A edição pode manter em memória o áudio da última renderização para escuta,
+com aviso explícito de desatualização. Nova renderização ou troca de projeto
+revoga a URL anterior; saída da página descarta esse áudio e a fonte em memória.

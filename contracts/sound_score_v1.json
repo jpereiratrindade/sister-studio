@@ -2,7 +2,7 @@
   "format": "SIS-SOUND-SCORE",
   "version": "0.1.0",
   "status": "experimental",
-  "engine": "procedural-0.1.0",
+  "engine": "procedural-0.2.0",
   "required": [
     "format",
     "version",
@@ -30,7 +30,8 @@
       4,
       32
     ],
-    "steps_divisible_by_beats": true
+    "steps_divisible_by_beats": true,
+    "bar_count": "optional; must equal bars length"
   },
   "bars": {
     "min": 1,
@@ -71,7 +72,7 @@
     "sample_rate": 44100,
     "frames": "round(bars * beats_per_bar * 60 / bpm * 44100)",
     "tails": "cut at musical end and silence bars",
-    "peak": "attenuate only when mixed peak exceeds 1"
+    "peak": "0.2: fixed PCM scale 30000, saturate mixed sample to [-1,1]; no automatic normalization. 0.1: original peak attenuation retained"
   },
   "reproducibility": {
     "prng": "per-event xorshift32; seed XOR bar/instrument/step constants",
@@ -80,13 +81,14 @@
   },
   "api": {
     "prefix": "/api/sound-lab/",
-    "POST validate": "score -> normalized score and duration_seconds",
-    "POST render": "score -> WAV, memory only",
+    "POST validate": "additive report: diagnostics, capabilities, provenance; invalid response has valid=false and first error",
+    "POST render": "WAV in memory; X-Sound-Lab-Wav-SHA256 header",
     "GET projects": "owner-scoped catalog",
-    "POST projects": "score -> record {id,version,score}",
+    "POST projects": "score or {score,source,source_text?}; immutable source and normalized_source retained",
     "GET projects/{id}": "record",
     "PUT projects/{id}": "{version,score}; 409 on stale version",
-    "DELETE projects/{id}": "{version}; permanent deletion, 409 on stale version"
+    "DELETE projects/{id}": "{version}; permanent deletion, 409 on stale version",
+    "GET capabilities": "engine/catalog/bank/aliases/applied capabilities/limits"
   },
   "storage": {
     "path": "var/audio/sound-lab/{technical_owner}/{opaque_id}.json",
@@ -94,7 +96,49 @@
     "writes": "owner flock, atomic rename, fsync",
     "retention": "until explicit deletion",
     "wav": "not persisted; explicit client download",
-    "external_sharing": false
+    "external_sharing": false,
+    "record": "source, optional exact source_text and source_bytes_sha256, normalized_source, current edited score, provenance; optimistic version retained"
   },
-  "feature_flag": "SISTER_SOUND_LAB_ENABLED=0 disables API; UI stays discoverable with explicit unavailable message"
+  "feature_flag": "SISTER_SOUND_LAB_ENABLED=0 disables API; UI stays discoverable with explicit unavailable message",
+  "legacy_engine": "procedural-0.1.0",
+  "aliases": {
+    "tom_high": "tom"
+  },
+  "strict_mode": "Unknown acoustic fields rejected; no degraded import mode",
+  "canonicalization": "sister-json-sorted-v1: nlohmann compact UTF-8 dump with sorted object keys, array order retained; not RFC8785",
+  "render": {
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "instrument_bank": "procedural-drums-v1",
+    "master_gain": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "seed": "root and render seed accepted; conflict rejected"
+  },
+  "instruments": {
+    "id": "canonical instrument or explicit alias; unique after normalization",
+    "gain": [
+      0,
+      1
+    ],
+    "pan": [
+      -1,
+      1
+    ],
+    "defaults": "gain=1; pan=(canonical_index%3-1)*0.22",
+    "declarations": "if supplied, all event instruments must be declared"
+  },
+  "controls": {
+    "max": 128,
+    "action": "cut_all_tails",
+    "bar": "1 based",
+    "step": "0 based",
+    "fade_ms": [
+      0,
+      1000
+    ],
+    "semantics": "fade incoming voices before cut; later attacks survive; same-step attack rejected; duplicate cut rejected"
+  }
 }

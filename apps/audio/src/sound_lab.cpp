@@ -11,6 +11,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 #include <openssl/rand.h>
+#include <openssl/sha.h>
 
 namespace sister_audio::sound_lab {
 using Json = nlohmann::json;
@@ -85,18 +86,108 @@ std::string opaque_id() {
     for (auto byte : bytes) { result += "0123456789abcdef"[byte >> 4]; result += "0123456789abcdef"[byte & 15]; }
     return result;
 }
+std::string hash(const std::string& data) {
+    unsigned char bytes[SHA256_DIGEST_LENGTH];
+    SHA256(reinterpret_cast<const unsigned char*>(data.data()), data.size(), bytes);
+    std::string result;
+    for (auto b : bytes) { result += "0123456789abcdef"[b >> 4]; result += "0123456789abcdef"[b & 15]; }
+    return result;
+}
+struct Diagnostic : std::invalid_argument {
+    std::string code, path;
+    Diagnostic(const std::string& c, const std::string& p, const std::string& m)
+        : std::invalid_argument(m), code(c), path(p) {}
+};
+void check(bool valid, const std::string& path, const std::string& message, const std::string& code="UNSUPPORTED_OR_INVALID") {
+    if (!valid) throw Diagnostic(code, path, message);
+}
+void keys(const Json& object, std::initializer_list<const char*> allowed, const std::string& path) {
+    check(object.is_object(), path, "Esperado objeto.");
+    for (const auto& [key, value] : object.items()) {
+        (void)value;
+        check(std::any_of(allowed.begin(), allowed.end(), [&](const char* a){return key == a;}),
+              path + "/" + key, "Campo não suportado no modo fiel: " + key, "UNSUPPORTED_FIELD");
+    }
+}
+Json capabilities() {
+    return {{"engine", "procedural-0.2.0"}, {"legacy_engine", "procedural-0.1.0"},
+        {"contract_version", "0.1.0"}, {"instrument_bank", "procedural-drums-v1"},
+        {"instruments", instruments}, {"aliases", {{"tom_high", "tom"}}},
+        {"applied", {"gain", "pan", "master_gain", "cut_all_tails", "silence", "seed"}},
+        {"limits", {{"events",2048},{"seconds",120},{"json_bytes",262144},{"json_depth",32}}},
+        {"canonicalization", "sister-json-sorted-v1: nlohmann compact sorted-key UTF-8 dump"}};
+}
+Json provenance(const Json& source, const Json& normalized) {
+    std::size_t events=0;
+    for (const auto& bar : normalized.at("bars")) for (const auto& notes : bar.at("tracks")) events+=notes.size();
+    Json effective=Json::array();
+    for(std::size_t n=0;n<instruments.size();++n) {
+        double gain=1,pan=(static_cast<int>(n%3)-1)*0.22;
+        for(const auto& i:normalized.value("instruments",Json::array())) if(i["id"]==instruments[n]) { gain=i.value("gain",gain);pan=i.value("pan",pan); }
+        effective.push_back({{"id",instruments[n]},{"gain",gain},{"pan",pan}});
+    }
+    auto music=normalized;music.erase("title");music.erase("description");for(auto& bar:music["bars"])bar.erase("label");
+    return {{"musical_sha256",hash(music.dump())},{"source_sha256",hash(source.dump())},{"normalized_sha256",hash(normalized.dump())},
+        {"canonicalization","sister-json-sorted-v1"},{"source_hash_scope","parsed JSON canonical content; not original file bytes"},
+        {"engine",normalized.at("engine")},{"instrument_bank","procedural-drums-v1"},
+        {"seed",normalized.at("seed")},{"duration_seconds",duration(normalized)},{"events",events},
+        {"parameters", {{"sample_rate_hz",44100},{"channels",2},{"master_gain",normalized.value("render",Json::object()).value("master_gain",1.0)}, {"instruments",effective},{"controls",normalized.value("controls",Json::array())}}}};
+}
+Json report(const Json& source, const Json& normalized) {
+    Json diagnostics=Json::array();
+    if(source.value("engine",std::string{})!=normalized.at("engine").get<std::string>()) diagnostics.push_back({{"code","ENGINE_SELECTED"},{"path","/engine"},{"engine",normalized.at("engine")},{"severity","normalization"}});
+    if (source.contains("render") && source["render"].contains("seed") && !source.contains("seed"))
+        diagnostics.push_back({{"code","SEED_FROM_RENDER"},{"path","/render/seed"},{"severity","normalization"}});
+    for (std::size_t b=0;b<source.at("bars").size();++b)
+        if(source["bars"][b]["tracks"].contains("tom_high")) diagnostics.push_back({{"code","INSTRUMENT_ALIAS"},
+            {"path","/bars/"+std::to_string(b)+"/tracks/tom_high"},{"bar",b+1},{"instrument","tom"},{"severity","normalization"}});
+    return {{"valid",true},{"diagnostics",diagnostics},{"capabilities",capabilities()},{"provenance",provenance(source,normalized)}};
+}
+
 }
 
 Json validate(Json score) {
     require(score.is_object(), "Partitura deve ser um objeto.");
     require(score.value("format", std::string{}) == "SIS-SOUND-SCORE" &&
             score.value("version", std::string{}) == "0.1.0", "Formato ou versão incompatível.");
+    keys(score, {"format","version","title","description","engine","seed","timing","bars","render","event_encoding","instruments","controls"}, "");
     text(score.at("title"), 240);
-    require(score.value("engine", std::string{"procedural-0.1.0"}) == "procedural-0.1.0", "Motor incompatível.");
-    score["engine"] = "procedural-0.1.0";
+    const bool modern = score.value("engine", std::string{}) == "procedural-0.2.0" ||
+        score.contains("render") || score.contains("instruments") || score.contains("controls") || score.contains("event_encoding");
+    check(!score.contains("engine") || score["engine"]=="procedural-0.1.0" || score["engine"]=="procedural-0.2.0","/engine","Motor incompatível.");
+    if (modern) score["engine"] = "procedural-0.2.0";
+    if (score.contains("render")) {
+        const auto& r=score["render"];
+        keys(r,{"sample_rate_hz","channels","seed","instrument_bank","master_gain"},"/render");
+        check((!r.contains("sample_rate_hz") || (r["sample_rate_hz"].is_number_integer() && r["sample_rate_hz"]==44100)),"/render/sample_rate_hz","Somente 44100 Hz.");
+        check((!r.contains("channels") || (r["channels"].is_number_integer() && r["channels"]==2)),"/render/channels","Somente dois canais.");
+        check(r.value("instrument_bank",std::string{"procedural-drums-v1"})=="procedural-drums-v1","/render/instrument_bank","Banco não suportado.");
+        if(r.contains("seed")) {
+            check(!score.contains("seed") || score["seed"]==r["seed"],"/render/seed","Sementes divergentes.","SEED_CONFLICT");
+            score["seed"]=r["seed"];
+        }
+        if(r.contains("master_gain")) check(r["master_gain"].is_number() && r["master_gain"]>=0 && r["master_gain"]<=1,"/render/master_gain","Ganho deve estar entre 0 e 1.");
+    }
+    if(score.contains("event_encoding")) check(score["event_encoding"]==Json({{"bar_index_base",1},{"step_index_base",0},{"velocity_min",1},{"velocity_max",127},{"event_tuple",{"step","velocity"}}}),"/event_encoding","Codificação não suportada.");
+    std::vector<std::string> declared;
+    if(score.contains("instruments")) {
+        check(score["instruments"].is_array() && score["instruments"].size()<=8,"/instruments","Declaração inválida.");
+        for(auto& i:score["instruments"]) {
+            keys(i,{"id","gain","pan"},"/instruments");
+            if(i.at("id")=="tom_high") i["id"]="tom";
+            const auto id=i.at("id").get<std::string>();
+            check(std::find(instruments.begin(),instruments.end(),id)!=instruments.end(),"/instruments","Instrumento desconhecido.");
+            check(std::find(declared.begin(),declared.end(),id)==declared.end(),"/instruments","Colisão de instrumentos.","ALIAS_COLLISION");
+            declared.push_back(id);
+            for(const auto* k:{"gain","pan"}) if(i.contains(k)) check(i[k].is_number() && i[k]>=(std::string(k)=="pan"?-1:0) && i[k]<=1,"/instruments/"+id+"/"+k,"Parâmetro fora do limite.");
+        }
+    }
+    require(score.value("engine", std::string{"procedural-0.1.0"}) == "procedural-0.1.0" || score.value("engine", std::string{}) == "procedural-0.2.0", "Motor incompatível.");
+    if(!score.contains("engine")) score["engine"] = "procedural-0.1.0";
     if (!score.contains("seed")) score["seed"] = 1;
     integer(score["seed"], 0, 2147483647);
     const auto& timing = score.at("timing");
+    keys(timing,{"bpm","beats_per_bar","beat_unit","steps_per_bar","bar_count"},"/timing");
     integer(timing.at("bpm"), 40, 240);
     const int beats = integer(timing.at("beats_per_bar"), 1, 7);
     integer(timing.at("beat_unit"), 4, 4);
@@ -104,18 +195,24 @@ Json validate(Json score) {
     require(steps % beats == 0, "Passos devem ser divisíveis pelo número de tempos.");
     auto& bars = score.at("bars");
     require(bars.is_array() && !bars.empty() && bars.size() <= 32, "Use de 1 a 32 compassos.");
+    if(timing.contains("bar_count")) check(timing["bar_count"].is_number_integer() && timing["bar_count"]==bars.size(),"/timing/bar_count","Número de compassos divergente.");
     require(duration(score) <= 120, "Duração máxima: 120 segundos.");
     std::size_t events = 0;
     double voice_seconds = 0;
     for (std::size_t index = 0; index < bars.size(); ++index) {
         auto& bar = bars[index];
-        require(bar.is_object(), "Compasso inválido.");
+        keys(bar,{"bar","label","silence","tracks"},"/bars/"+std::to_string(index));
         integer(bar.at("bar"), static_cast<int>(index + 1), static_cast<int>(index + 1));
         if (bar.contains("label")) text(bar["label"], 160);
         if (bar.contains("silence")) require(bar["silence"].is_boolean(), "Silêncio deve ser booleano.");
         auto& tracks = bar.at("tracks");
         require(tracks.is_object(), "Faixas inválidas.");
+        if(tracks.contains("tom_high")) {
+            check(!tracks.contains("tom"),"/bars/"+std::to_string(index)+"/tracks/tom_high","Colisão entre tom e tom_high.","ALIAS_COLLISION");
+            tracks["tom"]=tracks["tom_high"]; tracks.erase("tom_high");
+        }
         for (const auto& [instrument, notes] : tracks.items()) {
+            if(score.contains("instruments")) check(std::find(declared.begin(),declared.end(),instrument)!=declared.end(),"/bars/"+std::to_string(index)+"/tracks/"+instrument,"Instrumento não declarado.");
             require(std::find(instruments.begin(), instruments.end(), instrument) != instruments.end(), "Instrumento desconhecido.");
             require(notes.is_array() && notes.size() <= static_cast<std::size_t>(steps), "Eventos inválidos.");
             std::array<bool, 32> occupied{};
@@ -132,6 +229,20 @@ Json validate(Json score) {
             require(!bar.value("silence", false) || notes.empty(), "Compasso silencioso não admite eventos.");
         }
     }
+    if(score.contains("controls")) {
+        check(score["controls"].is_array() && score["controls"].size()<=128,"/controls","Controles inválidos.");
+        std::vector<int> occupied;
+        for(const auto& c:score["controls"]) {
+            keys(c,{"bar","step","action","fade_ms"},"/controls");
+            const int b=integer(c.at("bar"),1,static_cast<int>(bars.size()));
+            const int step=integer(c.at("step"),0,steps-1);
+            check(c.at("action")=="cut_all_tails","/controls/action","Ação não suportada.");
+            check(c.at("fade_ms").is_number() && c["fade_ms"]>=0 && c["fade_ms"]<=1000,"/controls/fade_ms","Fade deve estar entre 0 e 1000 ms.");
+            const int point=(b-1)*steps+step;
+            check(std::find(occupied.begin(),occupied.end(),point)==occupied.end(),"/controls","Corte duplicado.");occupied.push_back(point);
+            for(const auto& notes:bars[b-1]["tracks"]) for(const auto& note:notes) check(note[0]!=step,"/controls","Ataque simultâneo ao corte é ambíguo.","CUT_ATTACK_COLLISION");
+        }
+    }
     require(events <= 2048 && voice_seconds <= 256 && score.dump().size() <= 262144, "Partitura excede o limite.");
     return score;
 }
@@ -144,6 +255,8 @@ std::string render(const Json& input) {
     const double bar_seconds = timing["beats_per_bar"].get<int>() * 60.0 / timing["bpm"].get<int>();
     const double step_seconds = bar_seconds / timing["steps_per_bar"].get<int>();
     const auto& bars = score["bars"];
+    const bool modern=score["engine"]=="procedural-0.2.0";
+    const double master=score.value("render",Json::object()).value("master_gain",1.0);
     for (std::size_t b = 0; b < bars.size(); ++b) {
         if (bars[b].value("silence", false)) continue;
         std::size_t stop = count;
@@ -155,17 +268,25 @@ std::string render(const Json& input) {
             if (!tracks.contains(instruments[instrument])) continue;
             for (const auto& note : tracks[instruments[instrument]]) {
                 const int step = note[0].get<int>();
-                const double gain = note[1].get<int>() / 127.0 * 0.42;
+                double gain = note[1].get<int>() / 127.0 * 0.42;
+                double pan = (static_cast<int>(instrument % 3) - 1) * 0.22;
+                for(const auto& i:score.value("instruments",Json::array())) if(i["id"]==instruments[instrument]) {gain*=i.value("gain",1.0);pan=i.value("pan",pan);}
+                gain*=master;
                 const auto start = static_cast<std::size_t>(std::llround((b * bar_seconds + step * step_seconds) * rate));
                 const std::array<double, 8> lengths = {0.7, 0.3, 0.09, 0.5, 0.5, 0.8, 1.5, 0.12};
-                const auto end = std::min(stop, start + static_cast<std::size_t>(lengths[instrument] * rate));
+                auto end = std::min(stop, start + static_cast<std::size_t>(lengths[instrument] * rate));
+                double fade=0.003;
+                for(const auto& c:score.value("controls",Json::array())) {
+                    const auto cut=static_cast<std::size_t>(std::llround(((c["bar"].get<int>()-1)*bar_seconds+c["step"].get<int>()*step_seconds)*rate));
+                    if(cut>start && cut<=end) {end=cut;fade=c["fade_ms"].get<double>()/1000;}
+                }
                 std::uint32_t random = score["seed"].get<std::uint32_t>() ^
                     (static_cast<std::uint32_t>(b + 1) * 73856093u) ^
                     (static_cast<std::uint32_t>(instrument + 1) * 19349663u) ^
                     (static_cast<std::uint32_t>(step + 1) * 83492791u);
                 double previous = 0;
                 double phase = 0;
-                const double pan = (static_cast<int>(instrument % 3) - 1) * 0.22;
+
                 for (auto frame = start; frame < end; ++frame) {
                     const double t = (frame - start) / static_cast<double>(rate);
                     random ^= random << 13; random ^= random >> 17; random ^= random << 5;
@@ -185,7 +306,7 @@ std::string render(const Json& input) {
                     case 7: sound = (std::sin(2 * pi * 880 * t) + noise * 0.45) * std::exp(-65 * t); break;
                     }
                     const double attack = std::min(1.0, t * 1500);
-                    const double release = std::min(1.0, (end - frame) / (rate * 0.003));
+                    const double release = std::min(1.0, fade==0 ? 1.0 : (end - frame) / (rate * fade));
                     samples[frame][0] += sound * gain * attack * release * std::sqrt((1 - pan) * 0.5);
                     samples[frame][1] += sound * gain * attack * release * std::sqrt((1 + pan) * 0.5);
                 }
@@ -203,7 +324,7 @@ std::string render(const Json& input) {
     put(16, 4); put(1, 2); put(2, 2); put(rate, 4); put(rate * 4, 4); put(4, 2); put(16, 2);
     output += "data"; put(static_cast<std::uint32_t>(count * 4), 4);
     for (const auto& frame : samples) for (double value : frame) {
-        const auto pcm = static_cast<std::int16_t>(std::llround(value / peak * 30000));
+        const auto pcm = static_cast<std::int16_t>(std::llround((modern ? std::clamp(value,-1.0,1.0) : value / peak) * 30000));
         put(static_cast<std::uint16_t>(pcm), 2);
     }
     return output;
@@ -226,6 +347,7 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
         Lock lock(directory / ".lock");
         const std::string prefix = "/api/sound-lab/";
         const auto action = request.path.substr(prefix.size());
+        if(action=="capabilities" && request.method=="GET") return reply(200,capabilities());
         Json body;
         if (request.method == "POST" || request.method == "PUT" || request.method == "DELETE") {
             require(request.body.size() <= 262144, "Requisição excede 256 KiB.");
@@ -246,11 +368,12 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
         }
         if ((action == "validate" || action == "render") && request.method == "POST") {
             const auto score = validate(body);
-            if (action == "validate") return reply(200, {{"score", score}, {"duration_seconds", duration(score)}});
+            if (action == "validate") return reply(200, {{"score", score}, {"duration_seconds", duration(score)}, {"report",report(body,score)}});
             PodcastResponse result;
             result.body = render(score);
             result.media_type = "audio/wav";
-            result.headers = "Content-Disposition: attachment; filename=\"sound-lab.wav\"\r\n";
+            result.headers = "X-Sound-Lab-Wav-SHA256: " + hash(result.body) + "\r\n";
+            result.headers += "Content-Disposition: attachment; filename=\"sound-lab.wav\"\r\n";
             return result;
         }
         if (action == "projects" && request.method == "GET") {
@@ -267,9 +390,17 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
             std::size_t count = 0;
             for (const auto& entry : std::filesystem::directory_iterator(directory)) if (entry.path().extension() == ".json") ++count;
             require(count < 200, "Limite de 200 projetos atingido.");
-            const auto score = validate(body);
+            const auto source=body.contains("score") ? body.value("source",body.at("score")) : body;
+            const auto score = validate(body.contains("score") ? body.at("score") : body);
+            validate(source);
             const auto id = opaque_id();
-            Json record = {{"id", id}, {"version", 1}, {"score", score}};
+            Json record = {{"id", id}, {"version", 1}, {"score", score}, {"source",source}, {"normalized_source",validate(source)}, {"provenance",provenance(source,score)}};
+            if(body.contains("score") && body.contains("source_text")) {
+                check(body["source_text"].is_string(),"/source_text","Esperado texto JSON original.");
+                const auto original=body["source_text"].get<std::string>();
+                check(Json::parse(original)==source,"/source_text","Texto original difere da fonte.");
+                record["source_text"]=original;record["source_bytes_sha256"]=hash(original);
+            }
             save(directory / (id + ".json"), record);
             return reply(201, record);
         }
@@ -284,15 +415,18 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
                 if (!body.contains("version") || body["version"] != record["version"])
                     return reply(409, {{"error", "Projeto alterado em outra aba. Reabra antes de salvar."}});
                 if (request.method == "DELETE") { std::filesystem::remove(path); return reply(200, {{"deleted", true}}); }
+                if(!record.contains("source")) { record["source"]=record["score"]; record["normalized_source"]=validate(record["score"]); }
                 record["score"] = validate(body.at("score"));
+                record["provenance"]=provenance(record["source"],record["score"]);
                 record["version"] = record["version"].get<int>() + 1;
                 save(path, record);
                 return reply(200, record);
             }
         }
         return reply(404, {{"error", "Endpoint não encontrado."}});
-    } catch (const Json::exception&) { return reply(400, {{"error", "JSON inválido ou campos obrigatórios ausentes."}});
-    } catch (const std::invalid_argument& error) { return reply(400, {{"error", error.what()}});
+    } catch (const Diagnostic& error) { return reply(400, {{"error",error.what()},{"report",{{"valid",false},{"diagnostics",Json::array({{{"code",error.code},{"path",error.path},{"severity","error"},{"message",error.what()}}})}}}});
+    } catch (const Json::exception&) { return reply(400, {{"error", "JSON inválido ou campos obrigatórios ausentes."},{"report",{{"valid",false},{"diagnostics",Json::array({{{"code","INVALID_JSON_OR_TYPE"},{"path",""},{"severity","error"}}})}}}});
+    } catch (const std::invalid_argument& error) { return reply(400, {{"error", error.what()},{"report",{{"valid",false},{"diagnostics",Json::array({{{"code","INVALID_SCORE"},{"path",""},{"severity","error"},{"message",error.what()}}})}}}});
     } catch (const std::exception&) { return reply(503, {{"error", "Armazenamento do Sound Lab indisponível."}}); }
 }
 }
