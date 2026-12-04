@@ -106,6 +106,7 @@ class DynamicQwenEngines(set):
 QWEN_ENGINES = DynamicQwenEngines()
 MAX_TEXT_LENGTH = 10_000
 MAX_VOICE_SIZE = 50 * 1024 * 1024
+MAX_TRANSCRIPTION_SIZE = 100 * 1024 * 1024
 MAX_VOICE_DURATION = 60.0
 MIN_VOICE_DURATION = 2.0
 RECOMMENDED_VOICE_DURATION_MIN = 5.0
@@ -1455,8 +1456,8 @@ def transcrever_com_vozes(
             raw.chmod(0o600)
             while chunk := audio_file.file.read(1024 * 1024):
                 size += len(chunk)
-                if size > MAX_VOICE_SIZE:
-                    raise HTTPException(status_code=413, detail="O arquivo de áudio ou vídeo deve ter até 50 MB.")
+                if size > MAX_TRANSCRIPTION_SIZE:
+                    raise HTTPException(status_code=413, detail="O arquivo de áudio ou vídeo deve ter até 100 MB.")
                 target.write(chunk)
         normalized.touch(mode=0o600, exist_ok=False)
         normalizar_amostra_voz(raw, normalized, allow_long=True)

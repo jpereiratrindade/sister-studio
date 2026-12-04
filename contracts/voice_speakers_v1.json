@@ -5,7 +5,7 @@
   "endpoint": "POST /api/transcribe-speakers",
   "request": {
     "encoding": "multipart/form-data",
-    "audio_file": "WAV, MP3, WEBM, OGG, OGA, FLAC, M4A or MP4; maximum 50 MB and one hour",
+    "audio_file": "WAV, MP3, WEBM, OGG, OGA, FLAC, M4A or MP4; maximum 100 MB and one hour",
     "language": "ASR language or auto; default portuguese",
     "profile_ids": "JSON array of 1 to 12 explicitly selected, owner-authorized profile UUIDs, or empty when diarize=true",
     "speaker_names": "optional JSON map of selected profile UUID to operator-declared speaker name; overrides profile metadata for this request only; same nonempty name means one speaker with several references",

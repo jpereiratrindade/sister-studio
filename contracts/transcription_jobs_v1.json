@@ -64,6 +64,6 @@
       "webm"
     ],
     "video_processing": "first audio track only; preserve delayed audio start; reject missing audio; no image analysis or OCR",
-    "speaker_limits": "50 MB per uploaded audio/video file; one hour of normalized audio"
+    "speaker_limits": "100 MB per uploaded audio/video file; one hour of normalized audio"
   }
 }

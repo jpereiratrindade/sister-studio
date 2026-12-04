@@ -73,6 +73,33 @@ class TranscriptionTests(unittest.TestCase):
             self.assertTrue(json.loads(run.call_args.kwargs['input'])['diarize'])
             self.assertEqual(json.loads(run.call_args.kwargs['input'])['expected_speakers'],6)
 
+    def test_large_transcription_upload_limit_and_cleanup(self):
+        for megabytes in (65, 101):
+            with self.subTest(megabytes=megabytes), tempfile.TemporaryDirectory(dir=TEST_ROOT) as temporary:
+                root = Path(temporary)
+                upload = root / 'upload.mp4'
+                with upload.open('wb') as target:
+                    target.truncate(megabytes * 1024 * 1024)
+                def normalize(source, target, **kwargs):
+                    self.assertEqual(source.stat().st_size, megabytes * 1024 * 1024)
+                    sf.write(target, np.ones(48000) * .1, 24000)
+                with upload.open('rb') as stream, patch('app.VOICES', root), \
+                     patch('app.normalizar_amostra_voz', side_effect=normalize) as normalizer, \
+                     patch('app.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='{"text":"teste"}')) as run:
+                    def transcribe():
+                        return app.transcrever_com_vozes(UploadFile(filename='video.mp4', file=stream),
+                            language='portuguese', profile_ids='[]', diarize=True, actor={'user_id':OWNER})
+                    if megabytes == 65:
+                        self.assertEqual(transcribe()['text'], 'teste')
+                        normalizer.assert_called_once()
+                    else:
+                        with self.assertRaises(HTTPException) as error:
+                            transcribe()
+                        self.assertEqual(error.exception.status_code, 413)
+                        normalizer.assert_not_called()
+                        run.assert_not_called()
+                self.assertEqual(list((root / OWNER).iterdir()), [])
+
     def test_expected_count_requires_valid_range_and_separation(self):
         for expected, separate in [(13, True), (-1, True), (6, False)]:
             with patch('app.authdb.voice_for') as lookup, self.assertRaises(HTTPException) as error:

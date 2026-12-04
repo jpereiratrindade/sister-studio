@@ -765,3 +765,10 @@ C++20 usa fila e sessão existentes; prévia e temporários ficam sob `var/`,
 com limite de 100 MiB e 30 minutos. A retenção segue os 30 dias da sessão;
 excluir trabalho remove também prévia, aguardando preparação ativa. Original e
 download MP4 permanecem preservados. Responsável local: operador solicitante.
+
+
+O limite de upload da transcrição com comparação/separação de falantes passa a
+100 MiB por arquivo para aceitar a gravação de aproximadamente 65 MB solicitada
+pelo operador. O limite de uma hora, armazenamento privado, finalidade local,
+retenção e eliminação existentes permanecem aplicáveis. Amostras de clonagem
+continuam limitadas a 50 MiB. Não há novo compartilhamento ou consumidor.
