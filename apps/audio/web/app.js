@@ -385,7 +385,7 @@ function showView(name) {
   $$("[data-view]").forEach(
     (button) => button.classList.toggle("selected", button.dataset.view === name),
   );
-  $('.nav-item.app-item[href="./"]').classList.add("selected");
+  $('.nav-item.app-item[data-studio="composition"]').classList.add("selected");
 }
 window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
 

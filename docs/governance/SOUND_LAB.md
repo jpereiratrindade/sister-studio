@@ -1,0 +1,39 @@
+# Sound Lab 0.1
+
+A plataforma abre em `/`. Composição abre em `/composition.html`; Sound Lab em
+`/sound-lab.html`, na porta existente 18013. Links dos três shells usam o host
+atual. Seção experimental na branch `experiment/sound-lab-exp01`.
+
+Crie um projeto, clique nos passos, escolha a intensidade da próxima nota e
+salve. Clique no nome do instrumento para escutar seu timbre. Use o seletor para
+navegar pelos compassos. A reprodução destaca os passos do compasso exibido.
+Título é editável; salvar atualiza o registro com versão otimista. Duplicar cria
+uma partitura independente; excluir pede confirmação e remove só esse registro.
+Não há autosave: rascunhos ficam na aba e alterações pendentes geram aviso de saída.
+
+Importe um JSON SIS-SOUND-SCORE 0.1.0 pelo seletor de arquivo. O motor valida antes
+de abrir, salvar ou renderizar. Exportar JSON gera partitura portável; exportar
+WAV gera estéreo PCM 16 bits 44,1 kHz. A reprodução usa o próprio WAV do motor,
+sem síntese aproximada paralela no navegador. Downloads não são apagados ao
+excluir o projeto. Não há importação de WAV/samples nesta versão.
+
+`silence: true` exige faixas vazias e interrompe caudas anteriores. A duração
+exportada é exatamente a musical em quadros arredondados; não acrescenta caudas.
+A mesma partitura, semente e build/plataforma geram bytes idênticos. libm pode
+variar entre plataformas; não há promessa de identidade binária entre sistemas.
+Instrumentos/versão do motor ficam na partitura. Campos extras são metadados
+inertes sujeitos ao limite total; não são executados ou usados para acesso externo.
+
+Use `SISTER_SOUND_LAB_ENABLED=0` no ambiente do áudio e reinicie somente seu shell
+para desativar a API. A interface permanece acessível com mensagem de erro.
+Não reinicie o worker de inferência por alterações nesta seção. Ativar não muda
+controle, limites ou agendamento de GPU.
+
+Limites: 200 projetos por proprietário, JSON 256 KiB, 1–32 compassos, até 120 s e
+2048 eventos e soma de envelopes de até 256 s (limite de CPU); BPM 40–240, denominador 4, passos 4–32 divisíveis pelos tempos.
+Limites de texto são em bytes UTF-8. Biblioteca é local e vinculada ao proprietário
+técnico já configurado, na implantação LAN sem login existente.
+
+`Pulso azul` é demonstração nova: não representa o áudio original do EXP01. Os
+arquivos de referência mencionados na proposta não foram recebidos. Comparação
+acústica com esse experimento permanece dependente desses arquivos.

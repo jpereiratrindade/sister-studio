@@ -73,6 +73,7 @@ configure_project_target(sister_podcast)
 add_executable(sister_audio
     src/main.cpp
     src/server.cpp
+    src/sound_lab.cpp
 )
 target_link_libraries(sister_audio PRIVATE sister_audio_core sister_podcast)
 target_include_directories(sister_audio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -176,6 +177,10 @@ include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME sister_sound_lab_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_STUDIO_TEST_SERVER=$<TARGET_FILE:sister_audio>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sound_lab.py)
         add_test(NAME sister_composition_record_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_STUDIO_TEST_SERVER=$<TARGET_FILE:sister_audio>"

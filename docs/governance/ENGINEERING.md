@@ -91,3 +91,18 @@ vídeo pertencem aos CLIs C++20 `sister_record_labels` e `sister_video_records`;
 adaptadores web apenas encaminham dados e mantêm mecanismos existentes de mídia.
 Contrato `studio_records_v1.json` e implantação em `STUDIO_WORKSPACES.md`. Projetos
 legados são preservados; dados novos ficam exclusivamente sob `var/`.
+
+## Sound Lab experimental
+
+Sound Lab usa o shell/porta atuais do áudio, em `sound-lab.html`, e motor C++20
+`src/sound_lab.cpp`. Não inicia serviço nem inferência. `SISTER_SOUND_LAB_ENABLED=0`
+desativa sua API; a seção continua acessível e informa indisponibilidade.
+A home da plataforma é `/`; Composição tem endereço próprio `composition.html`.
+Partitura declarativa `SIS-SOUND-SCORE` tem contrato em `sound_score_v1.json`.
+Síntese procedural usa CPU, oito instrumentos versionados e semente por evento.
+WAV é calculado em memória e exportado explicitamente; não usa GPU, samples,
+FFmpeg, Python, SSA-K ou provedores. Projetos têm IDs opacos, trava por dono,
+versão otimista e gravação atômica privada. Renderização síncrona é limitada a
+120 segundos musicais e 2048 eventos; não representa fila/agendamento de GPU.
+A demonstração Pulso azul foi criada para esta implementação; não é o EXP01
+original, cujos arquivos ainda não foram fornecidos.

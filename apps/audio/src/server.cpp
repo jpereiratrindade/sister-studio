@@ -7,6 +7,7 @@
 #include "sister_audio/midi.hpp"
 #include "sister_audio/music.hpp"
 #include "sister_audio/podcast.hpp"
+#include "sister_audio/sound_lab.hpp"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -585,6 +586,14 @@ void handle_client(int client, const std::filesystem::path& web_root, const std:
             sister_media::MediaCapabilityManager manager;
             send_all(client,response(200,"OK",manager.inventory(diagnose).dump(),"application/json; charset=utf-8"));
         } catch(const std::exception& error) { send_all(client,json_error(503,"MEDIA_UNAVAILABLE",error.what())); }
+        return;
+    }
+    if (request.path.rfind("/api/sound-lab/", 0) == 0) {
+        const auto reply = sound_lab::handle({request.method, request.path, request.body, request.headers},
+                                             generated_root.parent_path() / "sound-lab", request_user(request));
+        send_all(client, response(reply.status, reply.status < 400 ? "OK" : "Error", reply.body,
+                                 reply.media_type.empty() ? "application/json; charset=utf-8" : reply.media_type,
+                                 reply.headers));
         return;
     }
     if (request.path.rfind("/api/podcast/", 0) == 0) {

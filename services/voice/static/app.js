@@ -563,7 +563,7 @@ $("#useFile").addEventListener("click",()=>{
 const dropZone=$(".drop-zone");["dragenter","dragover"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("dragging")}));
 ;["dragleave","drop"].forEach(name=>dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("dragging")}));
 dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(!file)return;const transfer=new DataTransfer();transfer.items.add(file);$("#voiceFile").files=transfer.files;$("#fileLabel").textContent=file.name;$("#useFile").disabled=false;$("#autoTranscribeBtn").hidden=false;});
-const studioHost=location.hostname;$("#podcastLink").href=`http://${studioHost}:18013/podcast.html`;$("#compositionHome").href=`http://${studioHost}:18013/`;$("#compositionLink").href=`http://${studioHost}:18013/`;$("#videoLink").href=`http://${studioHost}:18014/`;
+const studioHost=location.hostname;$("#podcastLink").href=`http://${studioHost}:18013/podcast.html`;$("#compositionHome").href=`http://${studioHost}:18013/`;$("#compositionLink").href=`http://${studioHost}:18013/composition.html`;$("#videoLink").href=`http://${studioHost}:18014/`;
 
 let currentTranscribedSrt = "";
 let currentTranscribeFileName = "transcricao";

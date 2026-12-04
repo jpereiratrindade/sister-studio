@@ -833,3 +833,23 @@ o selecionado; não contém título ou mídia. As
 verificações por proprietário/LAN permanecem. Contrato `studio_records_v1.json`
 registra limites e concorrência. Não há nova porta, banco, modelo, catálogo global
 ou consumidor. Não são gravados nomes, títulos ou conteúdos em logs novos.
+
+## Projetos do Sound Lab
+
+O operador solicitou criação da seção experimental para edição e síntese local
+por partitura JSON. Título, rótulos e partitura podem conter conteúdo pessoal/
+restrito. A finalidade é organizar, reproduzir, corrigir, duplicar e exportar
+composições solicitadas, sem análise de pessoas ou nova coleta de identidade.
+Decisão local: operador solicitante; conteúdo de terceiros permanece sujeito
+à base aplicável definida pelo controlador. Não há compartilhamento externo.
+
+Projetos ficam em `var/audio/sound-lab/<owner>/<id>.json`, diretório 0700 e arquivo
+0600, até exclusão explícita. A identidade técnica LAN existente delimita acesso;
+ID não é autenticação. Importação lê somente JSON selecionado e envia ao motor
+local para validação; não interpreta código, URLs ou caminhos nem carrega samples externos.
+WAV e prévia são produzidos em memória, sem persistência no servidor. Prévia no
+navegador é descartada na troca de projeto, edição ou saída; downloads JSON/WAV
+ficam sob responsabilidade do destino escolhido. Rascunhos ficam na memória da
+aba, com aviso de saída; salvar persiste a partitura, excluir elimina o registro.
+Não há logs de conteúdo, novo banco, consumidor ou porta. Versão otimista impede
+sobrescrita silenciosa entre abas. Limites e retenção: `sound_score_v1.json`.

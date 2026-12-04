@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071e38">
+    <title>Sister-Studio · Composição</title>
+    <link rel="stylesheet" href="styles.css?v=creative-1">
+  <style>
+/* Princípios SisTer: compromissos de desenvolvimento, independentes da saúde do serviço. */
+.sister-principles{grid-column:1/-1;padding:16px 0;font:inherit;color:inherit}
+.sister-principles-title{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;opacity:.8}
+.sister-principles-list{list-style:none!important;display:flex;flex-wrap:wrap;gap:10px 22px;margin:10px 0 0!important;padding:0!important}
+.sister-principles-list li{display:flex!important;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:inherit}
+.sister-principles-list svg{display:block;width:20px!important;height:20px!important;flex:0 0 20px;fill:none!important;stroke:currentColor!important;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+aside .sister-principles-list{display:grid;gap:8px}
+</style>
+<link rel="stylesheet" href="studio-system.css?v=blue-2"><script src="record-tools.js?v=blue-2" defer></script></head>
+  <body>
+    <div class="system-layout">
+      <header class="app-topbar">
+        <a class="mini-brand" href="./" aria-label="Início do Sister-Studio">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2.8">
+              <path d="M32 5 55 18v28L32 59 9 46V18z"/>
+              <path d="M32 5v54M9 18l46 28M55 18 9 46"/>
+            </g>
+            <g fill="currentColor">
+              <circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/>
+              <circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/>
+              <circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/>
+              <circle cx="32" cy="32" r="5"/>
+            </g>
+          </svg>
+          <span class="brand-text">
+            <span class="brand-super">PLATAFORMA</span>
+            <strong>Sister-Studio</strong>
+          </span>
+        </a>
+        <div class="top-center-label">Laboratório integrado de composição, voz e vídeo</div>
+        <div class="top-actions">
+          <span class="status-dot"><i></i><span id="service-status">Verificando motor</span></span>
+          <a id="versionBadge" class="top-button version-badge" href="https://github.com/jpereiratrindade/sister-studio/releases" target="_blank" rel="noreferrer" title="Verificar atualizações no GitHub">v0.3.0</a>
+          <a class="top-button" href="api/health">API</a>
+          <span class="account-name">Rede local · sem login</span>
+        </div>
+      </header>
+
+      <aside class="sidebar">
+        <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
+        <span class="nav-section-title">Estúdios criativos</span>
+        <div class="studio-destinations">
+<a class="studio-destination nav-item app-item" data-studio="podcast" id="podcast-module-link" href="podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="voice" id="voice-module-link" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+          <a class="studio-destination nav-item app-item selected active" data-studio="composition" href="composition.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="video" id="video-module-link" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a><a class="studio-destination nav-item app-item" data-studio="sound-lab" href="sound-lab.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l3-8 4 16 4-13 3 5h2"/></svg><span>Sound Lab<small>Experimente o som</small></span></a>
+        </div>
+        <div class="context-menu active" data-context="composition">
+            <span class="nav-section-title">Área de trabalho</span>
+
+            <button class="nav-item subitem selected" type="button" data-view="home">Início de Composição</button><button class="nav-item subitem" type="button" data-view="studio">Nova composição</button>
+            <button class="nav-item subitem" type="button" data-view="presets">Presets</button>
+            <button class="nav-item subitem" type="button" data-view="history">Meus arquivos</button>
+            <button class="nav-item subitem" type="button" data-view="about">Sobre o motor</button>
+          </div>
+        <a id="media-settings-link" class="studio-settings nav-item" href="settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
+      </nav>
+        <div class="sidebar-footer">
+          <span>Modo local</span>
+          <strong>Sem gateway · sem login</strong>
+          <small>C++20 · voz · vídeo</small>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <section class="view active" id="view-home"><header class="section-head"><div><span class="eyebrow">Seu estúdio · Composição</span><h1>Encontre o ritmo da próxima ideia.</h1><p>Crie trilhas, explore atmosferas e mantenha suas composições organizadas.</p></div><div class="section-actions"><a class="studio-button is-primary" href="#studio">＋ Nova composição</a></div></header><section class="studio-hero "><div><span class="eyebrow">Composição & atmosfera</span><h2>Toda história<br>merece uma trilha.</h2><p>Encontre timbres, harmonias e movimentos. Reutilize uma produção ou explore novas possibilidades sonoras.</p><a class="studio-button" href="#presets">Explorar presets ↗</a></div><svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true"><g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/><path d="M20 110h440" stroke-dasharray="2 8"/></g><g class="wave" stroke-width="4"><path d="M48 102.5v15.0"/><path d="M58 72.9v74.1"/><path d="M68 54.5v110.9"/><path d="M78 53.3v113.3"/><path d="M88 67.5v84.9"/><path d="M98 88.9v42.3"/><path d="M108 98.2v23.6"/><path d="M118 91.1v37.9"/><path d="M128 95.4v29.3"/><path d="M138 99.8v20.5"/><path d="M148 93.3v33.4"/><path d="M158 97.2v25.6"/><path d="M168 92.5v34.9"/><path d="M178 72.0v76.0"/><path d="M188 56.3v107.4"/><path d="M198 54.5v110.9"/><path d="M208 70.0v80.0"/><path d="M218 98.2v23.6"/><path d="M228 76.3v67.4"/><path d="M238 55.2v109.5"/><path d="M248 50.9v118.1"/><path d="M258 63.2v93.5"/><path d="M268 84.8v50.3"/><path d="M278 99.9v20.2"/><path d="M288 89.5v41.0"/><path d="M298 91.3v37.4"/><path d="M308 100.7v18.7"/><path d="M318 96.1v27.8"/><path d="M328 96.9v26.2"/><path d="M338 95.8v28.4"/><path d="M348 76.5v67.0"/><path d="M358 59.8v100.4"/><path d="M368 55.2v109.5"/><path d="M378 67.6v84.7"/><path d="M388 94.0v31.9"/><path d="M398 80.1v59.8"/><path d="M408 56.6v106.8"/><path d="M418 49.2v121.7"/></g><g transform="translate(325 18) rotate(10 56 35)"><rect class="paper" width="106" height="76" rx="12"/><path d="m43 24 23 14-23 14z" fill="#326ce5"/></g><circle class="accent" cx="51" cy="42" r="5"/><circle class="accent" cx="417" cy="182" r="4"/></svg></section><div class="studio-metrics"><div class="studio-metric"><strong id="composition-total">—</strong><span>Composições<br>na biblioteca</span></div><div class="studio-metric"><strong id="composition-presets">—</strong><span>Atmosferas<br>para explorar</span></div><div class="studio-metric"><strong>3</strong><span>Formatos de saída<br>MIDI · WAV · OGG*</span></div></div><div class="studio-shortcuts"><a class="studio-shortcut" href="#studio"><span class="shortcut-icon" aria-hidden="true">≋</span><strong>Criar uma trilha</strong><p>Escolha a atmosfera, os instrumentos e o movimento da sua composição.</p><small>Abrir estúdio ↗</small></a><a class="studio-shortcut" href="#presets"><span class="shortcut-icon" aria-hidden="true">◈</span><strong>Explorar atmosferas</strong><p>Comece por um preset e encontre a combinação que a sua história pede.</p><small>Ver presets ↗</small></a><a class="studio-shortcut" href="#history"><span class="shortcut-icon" aria-hidden="true">▤</span><strong>Minhas composições</strong><p>Ouça, renomeie, reutilize ou baixe suas trilhas em um só lugar.</p><small>Abrir biblioteca ↗</small></a></div><p class="section-footnote">* OGG depende da disponibilidade do codificador local.</p></section><section class="view" id="view-studio">
+          <div class="page-heading">
+            <div>
+              <span class="eyebrow">Composição reprodutível</span>
+              <h1>Dê forma ao pulso.</h1>
+              <p>Escolha a atmosfera. O motor transforma parâmetros explícitos em uma trilha auditável e pronta para vídeo.</p>
+            </div>
+            <div class="seed-badge">
+              <span>SEED ATIVA</span>
+              <strong id="active-seed">12345</strong>
+            </div>
+          </div>
+
+          <div class="studio-grid">
+            <form class="control-panel panel" id="generation-form">
+              <div class="panel-heading">
+                <div>
+                  <span class="step">01</span>
+                  <h2>Direção musical</h2>
+                </div>
+                <button class="quiet-button" id="random-seed" type="button">Nova seed</button>
+              </div>
+
+              <label class="field">
+                <span>Preset</span>
+                <select id="style" name="style">
+                  <option value="minimal">Minimal</option>
+                  <option value="ambient" selected>Ambient</option>
+                  <option value="upbeat">Upbeat</option>
+                </select>
+                <small id="preset-description">Camadas longas e movimento suave.</small>
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Andamento</span>
+                  <div class="input-unit"><input id="bpm" name="bpm" type="number" min="40" max="220" value="76"><b>BPM</b></div>
+                </label>
+                <label class="field">
+                  <span>Duração</span>
+                  <div class="input-unit"><input id="duration" name="duration" type="number" min="5" max="300" value="30"><b>SEG</b></div>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Tonalidade</span>
+                  <select id="key" name="key">
+                    <option>C</option><option>C#</option><option>D</option><option>D#</option>
+                    <option>E</option><option>F</option><option>F#</option><option>G</option>
+                    <option>G#</option><option>A</option><option>A#</option><option>B</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Escala</span>
+                  <select id="scale" name="scale"><option value="minor">Menor</option><option value="major">Maior</option></select>
+                </label>
+              </div>
+
+              <fieldset class="harmonic-controls">
+                <legend>Exploração harmônica</legend>
+                <label class="field">
+                  <span>Progressão</span>
+                  <select id="progression" name="progression">
+                    <option value="auto">Automática pelo preset</option>
+                    <option value="four_chords">Quatro acordes · I–V–vi–IV</option>
+                    <option value="cinematic">Cinemática · ampla e narrativa</option>
+                    <option value="jazz">Jazz · ii–V–I–vi</option>
+                    <option value="pedal">Pedal · I–IV–I–V</option>
+                  </select>
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span>Registro</span>
+                    <select id="register" name="register">
+                      <option value="low">Grave</option>
+                      <option value="middle" selected>Médio</option>
+                      <option value="high">Agudo</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Voicing</span>
+                    <select id="voicing" name="voicing">
+                      <option value="close" selected>Fechado</option>
+                      <option value="open">Aberto</option>
+                      <option value="inverted">Invertido</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="range-field">
+                  <span><b>Tensão harmônica</b><output id="harmonic-tension-value">25%</output></span>
+                  <input id="harmonic-tension" name="harmonic_tension" type="range" min="0" max="100" value="25">
+                </label>
+              </fieldset>
+
+              <label class="range-field">
+                <span><b>Intensidade</b><output id="intensity-value">35%</output></span>
+                <input id="intensity" name="intensity" type="range" min="0" max="100" value="35">
+              </label>
+              <label class="range-field">
+                <span><b>Complexidade</b><output id="complexity-value">40%</output></span>
+                <input id="complexity" name="complexity" type="range" min="0" max="100" value="40">
+              </label>
+              <label class="field">
+                <span>Seed reprodutível</span>
+                <input id="seed" name="seed" type="number" min="0" value="12345">
+              </label>
+              <label class="field">
+                <span>Instrumentos</span>
+                <select id="renderer" name="renderer">
+                  <option value="classic">Clássico · síntese interna</option>
+                  <option value="soundfont" disabled>Natural · SoundFont experimental</option>
+                </select>
+                <small id="renderer-description">Sempre disponível e reprodutível.</small>
+              </label>
+              <label class="field">
+                <span>Conjunto instrumental</span>
+                <select id="ensemble" name="ensemble">
+                  <option value="studio">Studio · timbres originais</option>
+                  <option value="acoustic">Acústico · violão, contrabaixo e flauta</option>
+                  <option value="jazz">Jazz · Rhodes, fretless e sax</option>
+                  <option value="orchestral">Orquestral · cordas, contrabaixo e oboé</option>
+                  <option value="pop">Pop · piano, baixo e guitarra limpa</option>
+                  <option value="rock">Rock · guitarras, baixo com palheta e kit power</option>
+                  <option value="blues">Blues · piano elétrico, baixo e gaita</option>
+                  <option value="chamber">Câmara · cordas, violoncelo e clarinete</option>
+                  <option value="folk">Folk · violão de aço, contrabaixo e rabeca</option>
+                  <option value="brazilian">Brasileiro · violão, contrabaixo e acordeão</option>
+                  <option value="electronic">Eletrônico · pad, synth bass e lead</option>
+                </select>
+                <small id="ensemble-description">O conjunto altera os programas do MIDI e do SoundFont.</small>
+              </label>
+
+              <fieldset class="instrument-mixer">
+                <legend>Instrumentos e volumes do conjunto</legend>
+                <article class="instrument-control">
+                  <label class="instrument-toggle"><input id="drums" type="checkbox"><span><i class="layer-icon drums"></i><b id="drums-instrument-label">Bateria</b></span></label>
+                  <label class="instrument-volume"><span>Volume <output id="drums-volume-value">100%</output></span><input id="drums-volume" type="range" min="0" max="100" value="100" aria-labelledby="drums-instrument-label" disabled></label>
+                </article>
+                <article class="instrument-control">
+                  <label class="instrument-toggle"><input id="percussion" type="checkbox"><span><i class="layer-icon percussion"></i><b id="percussion-instrument-label">Percussão auxiliar</b></span></label>
+                  <label class="instrument-volume"><span>Volume <output id="percussion-volume-value">72%</output></span><input id="percussion-volume" type="range" min="0" max="100" value="72" aria-labelledby="percussion-instrument-label" disabled></label>
+                </article>
+                <article class="instrument-control">
+                  <label class="instrument-toggle"><input id="bass" type="checkbox" checked><span><i class="layer-icon bass"></i><b id="bass-instrument-label">Baixo</b></span></label>
+                  <label class="instrument-volume"><span>Volume <output id="bass-volume-value">100%</output></span><input id="bass-volume" type="range" min="0" max="100" value="100" aria-labelledby="bass-instrument-label"></label>
+                </article>
+                <article class="instrument-control">
+                  <label class="instrument-toggle"><input id="harmony" type="checkbox" checked><span><i class="layer-icon harmony"></i><b id="harmony-instrument-label">Harmonia</b></span></label>
+                  <label class="instrument-volume"><span>Volume <output id="harmony-volume-value">100%</output></span><input id="harmony-volume" type="range" min="0" max="100" value="100" aria-labelledby="harmony-instrument-label"></label>
+                </article>
+                <article class="instrument-control">
+                  <label class="instrument-toggle"><input id="melody" type="checkbox"><span><i class="layer-icon melody"></i><b id="melody-instrument-label">Melodia</b></span></label>
+                  <label class="instrument-volume"><span>Volume <output id="melody-volume-value">100%</output></span><input id="melody-volume" type="range" min="0" max="100" value="100" aria-labelledby="melody-instrument-label" disabled></label>
+                </article>
+                <article class="instrument-control">
+                  <label class="instrument-toggle"><input id="texture" type="checkbox" checked><span><i class="layer-icon texture"></i><b id="texture-instrument-label">Textura</b></span></label>
+                  <label class="instrument-volume"><span>Volume <output id="texture-volume-value">68%</output></span><input id="texture-volume" type="range" min="0" max="100" value="68" aria-labelledby="texture-instrument-label"></label>
+                </article>
+              </fieldset>
+
+              <button class="generate-button" id="generate-button" type="submit">
+                <span class="button-icon">▶</span>
+                <span><b>Gerar composição</b><small>MIDI + WAV + OGG</small></span>
+              </button>
+              <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+            </form>
+
+            <section class="result-panel panel" aria-label="Resultado musical">
+              <div class="panel-heading">
+                <div>
+                  <span class="step">02</span>
+                  <h2>Partitura temporal</h2>
+                </div>
+                <span class="result-state" id="result-state">Aguardando composição</span>
+              </div>
+
+              <div class="composition-stage" id="composition-stage">
+                <div class="stage-grid"></div>
+                <div class="empty-state" id="empty-state">
+                  <div class="pulse-orbit"><span></span><i></i></div>
+                  <strong>O silêncio também é matéria.</strong>
+                  <p>Configure os parâmetros e gere a primeira trilha.</p>
+                </div>
+                <div class="timeline hidden" id="timeline">
+                  <div class="timeline-ruler"><span>0:00</span><span id="half-time">0:15</span><span id="total-time">0:30</span></div>
+                  <div class="tracks" id="tracks"></div>
+                  <div class="playhead" id="playhead"></div>
+                </div>
+              </div>
+
+              <div class="transport">
+                <button class="transport-main" id="play-button" type="button" disabled aria-label="Reproduzir">▶</button>
+                <button id="pause-button" type="button" disabled aria-label="Pausar">Ⅱ</button>
+                <button id="stop-button" type="button" disabled aria-label="Parar">■</button>
+                <div class="transport-copy">
+                  <strong id="track-title">Nenhuma trilha gerada</strong>
+                  <span id="track-summary">Prévia no navegador; exportação MIDI, WAV e OGG.</span>
+                </div>
+                <div class="download-group">
+                  <a class="download-button disabled" id="download-midi" href="#" download aria-disabled="true">MIDI</a>
+                  <a class="download-button disabled" id="download-wav" href="#" download aria-disabled="true">WAV</a>
+                  <a class="download-button disabled" id="download-ogg" href="#" download aria-disabled="true">OGG</a>
+                </div>
+              </div>
+
+              <div class="metrics">
+                <article><span>Compassos</span><strong id="bars-metric">—</strong></article>
+                <article><span>Eventos</span><strong id="events-metric">—</strong></article>
+                <article><span>Camadas</span><strong id="layers-metric">—</strong></article>
+                <article><span>Resolução</span><strong>480 PPQ</strong></article>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-presets">
+          <div class="section-heading"><span class="eyebrow">Pontos de partida</span><h1>Presets do motor</h1></div>
+          <div class="preset-grid" id="preset-grid"></div>
+        </section>
+
+        <section class="view" id="view-history">
+          <div class="section-heading"><span class="eyebrow">Workspace local</span><h1>Composições</h1><p>Baixe, reutilize ou exclua os arquivos deste Studio.</p></div>
+          <div class="record-toolbar" data-record-tools="history-list"><label>Buscar composições<input type="search" aria-label="Buscar composições" placeholder="Pesquisar por nome…"></label><label>Ordenar<select aria-label="Ordenar composições"><option value="recent">Mais recentes</option><option value="title">Nome de A a Z</option></select></label></div><div class="history-list record-grid" id="history-list"></div>
+        </section>
+
+        <section class="view" id="view-about">
+          <div class="section-heading"><span class="eyebrow">Arquitetura verificável</span><h1>Como a música nasce</h1></div>
+          <div class="about-grid">
+            <article class="panel"><span>01</span><h2>Parâmetros</h2><p>BPM, duração, tonalidade, densidade e seed passam por validação no backend.</p></article>
+            <article class="panel"><span>02</span><h2>Regras C++</h2><p>Bateria, baixo, harmonia e melodia são gerados por regras explícitas e determinísticas.</p></article>
+            <article class="panel"><span>03</span><h2>Formatos abertos</h2><p>O motor entrega MIDI e WAV determinísticos, além de OGG para integração direta com Sister-Video.</p></article>
+          </div>
+        </section>
+
+      <section class="sister-principles" aria-label="Princípios de desenvolvimento"><span class="sister-principles-title">PRINCÍPIOS DE DESENVOLVIMENTO</span><ul class="sister-principles-list"><li><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 4C12 2 4 8 5 15l4 4c7 1 13-7 11-15Z"/><path d="M3 21 16 8M8 16v-5m0 5h5"/></svg><span>Simples, leve.</span></li><li><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Sempre pronto.</span></li><li><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8"/><path d="M20 3v6h-6"/></svg><span>Sempre incompleto!</span></li></ul></section></main>
+    </div>
+    <script src="app.js?v=blue-2"></script>
+  <script>document.querySelectorAll('[data-studio="voice"]').forEach(a=>a.href=`https://${location.hostname}:18043/#home`);document.querySelectorAll('[data-studio="video"]').forEach(a=>a.href=`http://${location.hostname}:18014/`);</script></body>
+</html>

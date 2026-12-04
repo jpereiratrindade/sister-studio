@@ -1,0 +1,100 @@
+{
+  "format": "SIS-SOUND-SCORE",
+  "version": "0.1.0",
+  "status": "experimental",
+  "engine": "procedural-0.1.0",
+  "required": [
+    "format",
+    "version",
+    "title",
+    "timing",
+    "bars"
+  ],
+  "title_max_utf8_bytes": 240,
+  "seed": {
+    "default": 1,
+    "min": 0,
+    "max": 2147483647
+  },
+  "timing": {
+    "bpm": [
+      40,
+      240
+    ],
+    "beats_per_bar": [
+      1,
+      7
+    ],
+    "beat_unit": 4,
+    "steps_per_bar": [
+      4,
+      32
+    ],
+    "steps_divisible_by_beats": true
+  },
+  "bars": {
+    "min": 1,
+    "max": 32,
+    "numbering": "contiguous_from_one",
+    "label_max_utf8_bytes": 160,
+    "silence": "boolean; forbids notes and cuts incoming tails"
+  },
+  "tracks": {
+    "instruments": [
+      "kick",
+      "snare",
+      "hat_closed",
+      "hat_open",
+      "tom",
+      "floor_tom",
+      "crash",
+      "rim"
+    ],
+    "event": [
+      "zero_based_integer_step",
+      "integer_velocity_1_to_127"
+    ],
+    "unique_steps_per_track": true
+  },
+  "limits": {
+    "seconds": 120,
+    "events": 2048,
+    "json_bytes": 262144,
+    "projects_per_owner": 200,
+    "sum_instrument_envelope_seconds": 256,
+    "json_depth": 32
+  },
+  "output": {
+    "container": "WAV",
+    "encoding": "PCM_S16LE",
+    "channels": 2,
+    "sample_rate": 44100,
+    "frames": "round(bars * beats_per_bar * 60 / bpm * 44100)",
+    "tails": "cut at musical end and silence bars",
+    "peak": "attenuate only when mixed peak exceeds 1"
+  },
+  "reproducibility": {
+    "prng": "per-event xorshift32; seed XOR bar/instrument/step constants",
+    "event_order": "bar, canonical instrument order, input note array order",
+    "scope": "identical bytes for same score on same engine build and platform; cross-libm bit identity not guaranteed"
+  },
+  "api": {
+    "prefix": "/api/sound-lab/",
+    "POST validate": "score -> normalized score and duration_seconds",
+    "POST render": "score -> WAV, memory only",
+    "GET projects": "owner-scoped catalog",
+    "POST projects": "score -> record {id,version,score}",
+    "GET projects/{id}": "record",
+    "PUT projects/{id}": "{version,score}; 409 on stale version",
+    "DELETE projects/{id}": "{version}; permanent deletion, 409 on stale version"
+  },
+  "storage": {
+    "path": "var/audio/sound-lab/{technical_owner}/{opaque_id}.json",
+    "permissions": "directory 0700, file 0600",
+    "writes": "owner flock, atomic rename, fsync",
+    "retention": "until explicit deletion",
+    "wav": "not persisted; explicit client download",
+    "external_sharing": false
+  },
+  "feature_flag": "SISTER_SOUND_LAB_ENABLED=0 disables API; UI stays discoverable with explicit unavailable message"
+}
