@@ -91,7 +91,23 @@ $('import-text').oninput=()=>{pendingImport=null;$('confirm-import').disabled=tr
 $('validate-import').onclick=async()=>{pendingImport=null;$('confirm-import').disabled=true;try{const text=$('import-text').value;const value=JSON.parse(text);const response=await fetch('/api/sound-lab/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});const result=await response.json();$('import-report').textContent=JSON.stringify(result.report||result,null,2);if(response.ok&&$('import-text').value===text){pendingImport={value,text,score:result.score};$('confirm-import').disabled=false;}}catch(e){$('import-report').textContent=e.message;}};
 $('confirm-import').onclick=()=>run(async()=>{if(!pendingImport)return;if(await leave()){const item=pendingImport;editor(item.score);source=copy(item.value);sourceText=item.text;$('import-dialog').close();status('Importação confirmada. Fonte preservada ao salvar.');}});
 $('bunny-demo').onclick=()=>run(async()=>{const response=await fetch('assets/sound-lab/killer_bunny_groove_original.json');openImport(await response.text());});
-$('lab-theme').onchange=()=>{document.body.classList.toggle('stage-theme',$('lab-theme').value==='bunny');document.querySelector('.lab-workspace').classList.remove('bunny-theme');};
+// Theme selection is local to this page and never changes a score or playback.
+const themePicker = $('lab-theme');
+const themeStorageKey = 'sister-studio.sound-lab.theme';
+const supportedThemes = new Set(['institutional', 'bunny', 'bunny-duo']);
+const defaultTheme = supportedThemes.has(themePicker.value) ? themePicker.value : 'bunny';
+function applyLabTheme(requested, persist = false) {
+ const theme = supportedThemes.has(requested) ? requested : defaultTheme;
+ themePicker.value = theme;
+ document.body.classList.toggle('stage-theme', theme !== 'institutional');
+ document.body.classList.toggle('stage-theme-duo', theme === 'bunny-duo');
+ document.querySelector('.lab-workspace').classList.remove('bunny-theme');
+ if (persist) { try { localStorage.setItem(themeStorageKey, theme); } catch {} }
+}
+let savedTheme = defaultTheme;
+try { savedTheme = localStorage.getItem(themeStorageKey) || defaultTheme; } catch {}
+applyLabTheme(savedTheme);
+themePicker.onchange = () => applyLabTheme(themePicker.value, true);
 $('master-gain').oninput=()=>{score.engine='procedural-0.2.0';score.render||={};score.render.master_gain=Number($('master-gain').value);changed();};
 $('apply-cut').onclick=()=>{const step=Number($('cut-step').value),fade=Number($('cut-fade').value);if(!Number.isInteger(step)||step<0||step>=score.timing.steps_per_bar||!Number.isFinite(fade)||fade<0||fade>1000){status('Passo ou fade inválido.');return;}score.controls||=[];const first=score.controls.findIndex(c=>c.bar===bar+1);if(first>=0)score.controls.splice(first,1);if($('tail-cut').checked)score.controls.push({bar:bar+1,step,action:'cut_all_tails',fade_ms:fade});score.engine='procedural-0.2.0';changed();draw();};
 $('restart-audio').onclick=()=>{$('score-audio').currentTime=0;if(audioUrl)$('score-audio').play().catch(()=>{});};

@@ -84,6 +84,12 @@ std::string content_type(const std::filesystem::path& path) {
     if (extension == ".svg") {
         return "image/svg+xml";
     }
+    if (extension == ".webp") {
+        return "image/webp";
+    }
+    if (extension == ".png") {
+        return "image/png";
+    }
     if (extension == ".wav") {
         return "audio/wav";
     }

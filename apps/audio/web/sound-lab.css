@@ -43,7 +43,8 @@
 .sound-lab-page .stage-production{padding:18px}
 .sound-lab-page .stage-production .lab-transport{margin-top:14px;margin-bottom:12px}
 .sound-lab-page .stage-advanced h2{display:none}
-.sound-lab-page.stage-theme{background:#040a13 url('assets/sound-lab/dark-rabbit-stage.png') center top / 100vw auto no-repeat fixed;color:#e9f1ff;color-scheme:dark}
+.sound-lab-page.stage-theme{--lab-stage-image:url('assets/sound-lab/dark-rabbit-stage.png');background:#040a13 var(--lab-stage-image) center top / 100vw auto no-repeat fixed;color:#e9f1ff;color-scheme:dark}
+.sound-lab-page.stage-theme.stage-theme-duo{--lab-stage-image:url('assets/sound-lab/dark-rabbit-guinea-pig-stage.webp')}
 .sound-lab-page.stage-theme::before{display:none}
 .sound-lab-page.stage-theme .system-layout{margin:40px 32px 64px;min-height:calc(100vh - 104px);grid-template:"topbar topbar" 50px "sidebar workspace" auto / 240px minmax(0,1fr);border:1px solid #3a6581;border-radius:20px 20px 8px 8px;box-shadow:0 0 0 1px #153b5655,0 0 35px #0009;background:#040b1644}
 .sound-lab-page.stage-theme .app-topbar{height:50px;top:0;padding:0 26px;border-radius:19px 19px 0 0;background:linear-gradient(90deg,#06101bed,#081826e8,#050b14ed);border-bottom:1px solid #3c6d87;gap:16px}
@@ -95,7 +96,7 @@
  .sound-lab-page.stage-theme .sidebar{position:relative;top:auto;min-height:0;height:auto;background:#07111de8;border-right:0;border-bottom:1px solid #315170}
  .sound-lab-page.stage-theme .sidebar nav.studio-navigation{padding:10px}.sound-lab-page.stage-theme .sidebar .studio-destinations{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.sound-lab-page.stage-theme .sidebar .studio-destinations a.studio-destination{min-height:66px;align-items:center;padding:8px 3px;gap:7px}.sound-lab-page.stage-theme .sidebar .studio-destination span{font-size:9px}.sound-lab-page.stage-theme .sidebar .studio-destination svg{width:20px;height:20px}
  .sound-lab-page.stage-theme .sidebar .studio-navigation .subitem{min-height:32px;padding:6px 9px;font-size:10px}.sound-lab-page.stage-theme .lab-workspace{padding:0 12px 22px}
- .sound-lab-page .stage-banner{min-height:195px}.sound-lab-page.stage-theme .stage-banner{min-height:200px;background:linear-gradient(90deg,#07111a33,#07111a88),url('assets/sound-lab/dark-rabbit-stage.png') 29% 0 / auto 560px no-repeat;border-radius:0 0 12px 12px;margin:0 -12px 12px}
+ .sound-lab-page .stage-banner{min-height:195px}.sound-lab-page.stage-theme .stage-banner{min-height:200px;background:linear-gradient(90deg,#07111a33,#07111a88),var(--lab-stage-image) 29% 0 / auto 560px no-repeat;border-radius:0 0 12px 12px;margin:0 -12px 12px}
  .sound-lab-page .stage-title,.sound-lab-page.stage-theme .stage-title{width:100%;padding:25px 10px 0;text-align:right}.sound-lab-page .stage-title h1{font-size:clamp(54px,12vw,85px)}.sound-lab-page .stage-brand{font-size:24px;justify-content:flex-end}.sound-lab-page .stage-brand svg{width:32px;height:32px}.sound-lab-page .stage-title p{font-size:11px;max-width:260px;margin-left:auto}.sound-lab-page .stage-theme-picker{right:10px;top:7px}
  .sound-lab-page.stage-theme .stage-sequencer{padding:16px 12px}.sound-lab-page .stage-sequencer .section-head{flex-direction:column;align-items:flex-start}.sound-lab-page .stage-sequencer h2{font-size:22px}.sound-lab-page .stage-help{padding:10px 12px}.sound-lab-page .stage-project-heading{flex-wrap:wrap}.sound-lab-page .stage-cut-options .lab-actions{align-items:flex-start}.sound-lab-page .stage-production .lab-controls input[type=number]{width:110px}
 }
@@ -104,4 +105,25 @@
 /* Reserve the rabbit's full head and paws above the sequencer at desktop widths. */
 @media(min-width:931px){
  .sound-lab-page.stage-theme .stage-banner{min-height:clamp(240px,calc(19vw - 70px),320px);margin-bottom:18px}
+}
+
+/* Duo: leave the illustrated rabbit and drummer unobstructed by the live title. */
+.sound-lab-page.stage-theme-duo .stage-theme-picker{z-index:1}
+@media(min-width:931px){
+ .sound-lab-page.stage-theme-duo .stage-theme-picker{right:23%}
+ .sound-lab-page.stage-theme.stage-theme-duo .stage-title{width:43%;margin-right:23%;padding:0;text-align:center}
+ .sound-lab-page.stage-theme-duo .stage-title h1{font-size:clamp(38px,4.6vw,84px)}
+ .sound-lab-page.stage-theme-duo .stage-brand{font-size:clamp(18px,1.8vw,28px);gap:8px}
+ .sound-lab-page.stage-theme-duo .stage-brand svg{width:32px;height:32px;flex:none}
+ .sound-lab-page.stage-theme-duo .stage-title p{font-size:clamp(11px,1vw,16px)}
+}
+@media(max-width:930px){
+ .sound-lab-page.stage-theme.stage-theme-duo{background-image:none}
+ .sound-lab-page.stage-theme.stage-theme-duo .stage-banner{align-items:flex-start;justify-content:center;min-height:0;padding:clamp(92px,18vw,175px) 10px 52px;background:linear-gradient(to bottom,transparent 5%,transparent 35%,#040a13 85%),var(--lab-stage-image) center top / 100% auto no-repeat,#040a13}
+ .sound-lab-page.stage-theme.stage-theme-duo .stage-title{width:100%;padding:0;text-align:center}
+ .sound-lab-page.stage-theme-duo .stage-title h1{font-size:clamp(42px,10vw,72px)}
+ .sound-lab-page.stage-theme-duo .stage-brand{justify-content:center;font-size:22px}
+ .sound-lab-page.stage-theme-duo .stage-title p{max-width:none;margin:0 auto}
+ .sound-lab-page.stage-theme-duo .stage-theme-picker{top:auto;bottom:8px;right:6px}
+ .sound-lab-page.stage-theme-duo .stage-theme-picker select{max-width:calc(100vw - 64px)}
 }
