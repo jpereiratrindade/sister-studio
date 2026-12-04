@@ -35,11 +35,22 @@ class SoundLabTests(unittest.TestCase):
         (ROOT / 'var/tests').mkdir(parents=True, exist_ok=True)
         cls.temporary = tempfile.TemporaryDirectory(dir=ROOT / 'var/tests')
         cls.directory = Path(cls.temporary.name)
+        import runpy, struct, math
+        packer=runpy.run_path(str(ROOT/'apps/audio/scripts/build_sound_lab_kit.py'))
+        # Original synthetic fixtures, not copyrighted samples; exercise the real packer.
+        samples=[]
+        for i in range(8):
+            frames=22050 if i==6 else 3000
+            pcm=b''.join(struct.pack('<hh',v,v) for n in range(frames)
+                        for v in [int(12000*math.sin(2*math.pi*(140+i*71)*n/44100)*(1-n/frames))])
+            samples.append(packer['wav_bytes'](pcm))
+        cls.kit_directory=cls.directory/'kits'
+        cls.kit_id,cls.kit_path=packer['install'](samples,dict(name='Test PCM Kit',license='Original test fixture',source_type='local-wav'),cls.kit_directory)
         with socket.socket() as allocation:
             allocation.bind(('127.0.0.1', 0))
             cls.port = allocation.getsockname()[1]
         env = dict(os.environ, SISTER_STUDIO_ROOT=str(ROOT), SISTER_STUDIO_LOCAL_USER_ID=OWNER,
-                   SISTER_SOUND_LAB_ENABLED='1')
+                   SISTER_SOUND_LAB_ENABLED='1', SISTER_SOUND_LAB_KITS=str(cls.kit_directory))
         binary = os.environ.get('SISTER_STUDIO_TEST_SERVER', str(ROOT / 'apps/audio/build/sister_audio'))
         cls.process = subprocess.Popen([binary, 'serve', '--host', '127.0.0.1', '--port', str(cls.port),
                                         '--web', str(ROOT / 'apps/audio/web'), '--generated', str(cls.directory / 'audio/generated')],
@@ -83,6 +94,66 @@ class SoundLabTests(unittest.TestCase):
         with response:
             data = response.read()
             return response.status, (json.loads(data) if 'application/json' in response.headers.get('Content-Type', '') else data)
+
+    def test_exp03_sample_bank(self):
+        caps=self.call('/api/sound-lab/capabilities')[1]
+        self.assertIn(self.kit_id,[b['id'] for b in caps['instrument_banks']])
+        value=score(); original=copy.deepcopy(value)
+        value.update(engine='sample-0.1.0',render=dict(instrument_bank=self.kit_id))
+        status,report=self.call('/api/sound-lab/validate','POST',value)
+        self.assertEqual(status,200,report)
+        self.assertEqual(report['score']['bars'],original['bars'])
+        self.assertEqual(report['report']['provenance']['bank_sha256'],self.kit_id.rsplit('-',1)[1])
+        status,wav_data=self.call('/api/sound-lab/render','POST',value)
+        self.assertEqual(status,200)
+        self.assertEqual(wav_data,self.call('/api/sound-lab/render','POST',value)[1])
+        self.assertNotEqual(wav_data,self.call('/api/sound-lab/render','POST',original)[1])
+        with wave.open(io.BytesIO(wav_data)) as w:
+            self.assertEqual(w.getnframes(),6*44100)
+            pcm=w.readframes(w.getnframes())
+        self.assertTrue(any(pcm[:3000*4]))
+        self.assertFalse(any(pcm[2*44100*4:4*44100*4]))
+        cut=copy.deepcopy(value)
+        cut['bars']=[dict(bar=1,tracks={'crash':[[0,100]],'kick':[[8,100]]})]
+        cut['controls']=[dict(bar=1,step=1,action='cut_all_tails',fade_ms=8)]
+        cut['instruments']=[dict(id='crash',pan=-1),dict(id='kick',pan=-1)]
+        status,data=self.call('/api/sound-lab/render','POST',cut)
+        self.assertEqual(status,200)
+        with wave.open(io.BytesIO(data)) as w: raw=w.readframes(w.getnframes())
+        self.assertFalse(any(raw[i] for i in range(2,len(raw),4)))
+        self.assertFalse(any(raw[i] for i in range(3,len(raw),4)))
+        self.assertTrue(any(raw[:5512*4]))
+        self.assertFalse(any(raw[5513*4:44100*4]))
+        self.assertTrue(any(raw[44100*4:47100*4]))
+        status,record=self.call('/api/sound-lab/projects','POST',dict(score=value,source=original))
+        self.assertEqual(status,201,record)
+        self.assertEqual(record['source'],original)
+        self.assertEqual(record['score']['render']['instrument_bank'],self.kit_id)
+        self.assertEqual(self.call('/api/sound-lab/projects/'+record['id'],'DELETE',dict(version=record['version']))[0],200)
+        bad=copy.deepcopy(value);bad['render']['instrument_bank']='sample-kit-v1-'+'0'*64
+        self.assertEqual(self.call('/api/sound-lab/validate','POST',bad)[0],400)
+        bad['render']['instrument_bank']='../../outside'
+        self.assertEqual(self.call('/api/sound-lab/validate','POST',bad)[0],400)
+        content=self.kit_path.read_bytes()
+        try:
+            self.kit_path.write_bytes(content[:-1]+bytes([content[-1]^1]))
+            self.assertEqual(self.call('/api/sound-lab/validate','POST',value)[0],400)
+        finally: self.kit_path.write_bytes(content)
+
+    def test_exp03_long_sample_score_when_supported(self):
+        caps=self.call('/api/sound-lab/capabilities')[1]['limits']
+        if caps.get('bars',32)<182 or caps['seconds']<355.13:
+            self.skipTest('Apply long-score patch to exercise 182 bars')
+        value=score(); value.update(engine='sample-0.1.0',render=dict(instrument_bank=self.kit_id))
+        value['timing']['bpm']=123
+        value['bars']=[dict(bar=i+1,tracks={'kick':[[0,90]]}) for i in range(182)]
+        req=Request(f'http://127.0.0.1:{self.port}/api/sound-lab/render',method='POST',
+                    headers={'Content-Type':'application/json'},data=json.dumps(value).encode())
+        with urlopen(req,timeout=90) as response:
+            with wave.open(io.BytesIO(response.read())) as w:
+                self.assertEqual(w.getnframes(),round(182*4*60/123*44100))
+                w.setpos(round(181*4*60/123*44100))
+                self.assertTrue(any(w.readframes(3000)))
 
     def test_pcm_determinism_silence_and_seed(self):
         status, data = self.call('/api/sound-lab/render', 'POST', score())

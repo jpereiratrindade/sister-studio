@@ -1,4 +1,6 @@
 #include "sister_audio/sound_lab.hpp"
+#include "sound_lab_samples.hpp"
+#include <optional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -115,9 +117,39 @@ void keys(const Json& object, std::initializer_list<const char*> allowed, const 
               path + "/" + key, "Campo não suportado no modo fiel: " + key, "UNSUPPORTED_FIELD");
     }
 }
+std::string bank_id(const Json& score) {
+    return score.value("render",Json::object()).value("instrument_bank",std::string{"procedural-drums-v1"});
+}
+Json bank_metadata(const sample_bank::Bank& bank) {
+    const auto m=Json::parse(bank.metadata);
+    check(m.is_object() && m.value("format",std::string{})=="SIS-SOUND-KIT" &&
+          m.value("version",std::string{})=="0.1.0" && m.value("sample_rate_hz",0)==rate &&
+          m.value("channels",0)==2 && m.value("velocity_reference",0)==100 &&
+          m.contains("name") && m["name"].is_string() && m.contains("license") && m["license"].is_string(),
+          "/render/instrument_bank","Metadados do banco inválidos.","BANK_INVALID");
+    check(m.contains("instruments") && m["instruments"].is_array() && m["instruments"].size()==instruments.size(),
+          "/render/instrument_bank","Lista de amostras inválida.","BANK_INVALID");
+    for(std::size_t i=0;i<instruments.size();++i) {
+        const auto& entry=m["instruments"][i];
+        check(entry.is_object() && entry.value("id",std::string{})==instruments[i] &&
+              entry.value("sha256",std::string{})==bank.wav_hashes[i],"/render/instrument_bank","Hash ou ordem da amostra divergente.","BANK_INVALID");
+    }
+    return m;
+}
+Json installed_banks() {
+    Json banks=Json::array({{{"id","procedural-drums-v1"},{"name","Procedural Classic"},{"engine","procedural-0.2.0"}}});
+    for(const auto& id:sample_bank::ids()) {
+        try {
+            const auto b=sample_bank::load(id); const auto m=bank_metadata(b);
+            banks.push_back({{"id",id},{"name",m.at("name")},{"engine","sample-0.1.0"},{"metadata",m}});
+        } catch(const std::exception&) { /* invalid local kits are never advertised as available */ }
+    }
+    return banks;
+}
 Json capabilities() {
     return {{"engine", "procedural-0.2.0"}, {"legacy_engine", "procedural-0.1.0"},
         {"contract_version", "0.1.0"}, {"instrument_bank", "procedural-drums-v1"},
+        {"instrument_banks",installed_banks()},
         {"instruments", instruments}, {"aliases", {{"tom_high", "tom"}}},
         {"applied", {"gain", "pan", "master_gain", "cut_all_tails", "silence", "seed"}},
         {"limits", {{"bars",max_bars},{"events",max_events},{"seconds",max_duration},
@@ -135,11 +167,19 @@ Json provenance(const Json& source, const Json& normalized) {
         effective.push_back({{"id",instruments[n]},{"gain",gain},{"pan",pan}});
     }
     auto music=normalized;music.erase("title");music.erase("description");for(auto& bar:music["bars"])bar.erase("label");
-    return {{"musical_sha256",hash(music.dump())},{"source_sha256",hash(source.dump())},{"normalized_sha256",hash(normalized.dump())},
+    Json result={{"musical_sha256",hash(music.dump())},{"source_sha256",hash(source.dump())},{"normalized_sha256",hash(normalized.dump())},
         {"canonicalization","sister-json-sorted-v1"},{"source_hash_scope","parsed JSON canonical content; not original file bytes"},
-        {"engine",normalized.at("engine")},{"instrument_bank","procedural-drums-v1"},
+        {"engine",normalized.at("engine")},{"instrument_bank",bank_id(normalized)},
         {"seed",normalized.at("seed")},{"duration_seconds",duration(normalized)},{"events",events},
         {"parameters", {{"sample_rate_hz",44100},{"channels",2},{"master_gain",normalized.value("render",Json::object()).value("master_gain",1.0)}, {"instruments",effective},{"controls",normalized.value("controls",Json::array())}}}};
+    if(normalized.at("engine")=="sample-0.1.0") {
+        const auto bank=sample_bank::load(bank_id(normalized));
+        result["bank_sha256"]=bank.id.substr(sample_bank::prefix.size());
+        result["bank_metadata"]=bank_metadata(bank);
+        result["parameters"]["peak_policy"]="global attenuation only above unity; no clipping";
+        result["parameters"]["velocity_policy"]="single layer at velocity 100, gain 0.8 * velocity / 100, no timing variation";
+    }
+    return result;
 }
 Json report(const Json& source, const Json& normalized) {
     Json diagnostics=Json::array();
@@ -162,14 +202,20 @@ Json validate(Json score) {
     text(score.at("title"), 240);
     const bool modern = score.value("engine", std::string{}) == "procedural-0.2.0" ||
         score.contains("render") || score.contains("instruments") || score.contains("controls") || score.contains("event_encoding");
-    check(!score.contains("engine") || score["engine"]=="procedural-0.1.0" || score["engine"]=="procedural-0.2.0","/engine","Motor incompatível.");
-    if (modern) score["engine"] = "procedural-0.2.0";
+    check(!score.contains("engine") || score["engine"]=="procedural-0.1.0" || score["engine"]=="procedural-0.2.0" || score["engine"]=="sample-0.1.0","/engine","Motor incompatível.");
+    const bool sampled=score.value("engine",std::string{})=="sample-0.1.0";
+    if (modern && !sampled) score["engine"] = "procedural-0.2.0";
     if (score.contains("render")) {
         const auto& r=score["render"];
         keys(r,{"sample_rate_hz","channels","seed","instrument_bank","master_gain"},"/render");
         check((!r.contains("sample_rate_hz") || (r["sample_rate_hz"].is_number_integer() && r["sample_rate_hz"]==44100)),"/render/sample_rate_hz","Somente 44100 Hz.");
         check((!r.contains("channels") || (r["channels"].is_number_integer() && r["channels"]==2)),"/render/channels","Somente dois canais.");
-        check(r.value("instrument_bank",std::string{"procedural-drums-v1"})=="procedural-drums-v1","/render/instrument_bank","Banco não suportado.");
+        const auto id=bank_id(score);
+        if(sampled) {
+            check(sample_bank::valid_id(id),"/render/instrument_bank","Banco amostrado inválido.","BANK_INVALID");
+            try { (void)bank_metadata(sample_bank::load(id)); }
+            catch(const std::exception& e) { throw Diagnostic("BANK_UNAVAILABLE","/render/instrument_bank",e.what()); }
+        } else check(id=="procedural-drums-v1","/render/instrument_bank","Banco não suportado pelo motor procedural.");
         if(r.contains("seed")) {
             check(!score.contains("seed") || score["seed"]==r["seed"],"/render/seed","Sementes divergentes.","SEED_CONFLICT");
             score["seed"]=r["seed"];
@@ -190,7 +236,7 @@ Json validate(Json score) {
             for(const auto* k:{"gain","pan"}) if(i.contains(k)) check(i[k].is_number() && i[k]>=(std::string(k)=="pan"?-1:0) && i[k]<=1,"/instruments/"+id+"/"+k,"Parâmetro fora do limite.");
         }
     }
-    require(score.value("engine", std::string{"procedural-0.1.0"}) == "procedural-0.1.0" || score.value("engine", std::string{}) == "procedural-0.2.0", "Motor incompatível.");
+    check(!sampled || score.contains("render"),"/render","Motor de amostras exige banco instalado.","BANK_INVALID");
     if(!score.contains("engine")) score["engine"] = "procedural-0.1.0";
     if (!score.contains("seed")) score["seed"] = 1;
     integer(score["seed"], 0, 2147483647);
@@ -257,8 +303,10 @@ Json validate(Json score) {
     return score;
 }
 
-std::string render(const Json& input) {
+static std::string render_impl(const Json& input, double* attenuation) {
     const auto score = validate(input);
+    const bool sampled=score["engine"]=="sample-0.1.0";
+    const auto bank=sampled ? std::optional<sample_bank::Bank>(sample_bank::load(bank_id(score))) : std::nullopt;
     const auto count = static_cast<std::size_t>(std::llround(duration(score) * rate));
     std::vector<std::array<double, 2>> samples(count, {0, 0});
     const auto& timing = score["timing"];
@@ -279,16 +327,29 @@ std::string render(const Json& input) {
             for (const auto& note : tracks[instruments[instrument]]) {
                 const int step = note[0].get<int>();
                 double gain = note[1].get<int>() / 127.0 * 0.42;
+                if(sampled) gain=note[1].get<int>() / 100.0 * 0.8;
                 double pan = (static_cast<int>(instrument % 3) - 1) * 0.22;
                 for(const auto& i:score.value("instruments",Json::array())) if(i["id"]==instruments[instrument]) {gain*=i.value("gain",1.0);pan=i.value("pan",pan);}
                 gain*=master;
                 const auto start = static_cast<std::size_t>(std::llround((b * bar_seconds + step * step_seconds) * rate));
                 const std::array<double, 8> lengths = {0.7, 0.3, 0.09, 0.5, 0.5, 0.8, 1.5, 0.12};
-                auto end = std::min(stop, start + static_cast<std::size_t>(lengths[instrument] * rate));
+                auto end = std::min(stop, start + (sampled ? bank->voices[instrument].size() : static_cast<std::size_t>(lengths[instrument] * rate)));
                 double fade=0.003;
                 for(const auto& c:score.value("controls",Json::array())) {
                     const auto cut=static_cast<std::size_t>(std::llround(((c["bar"].get<int>()-1)*bar_seconds+c["step"].get<int>()*step_seconds)*rate));
                     if(cut>start && cut<=end) {end=cut;fade=c["fade_ms"].get<double>()/1000;}
+                }
+                // Sample engine shares exact timing, gain, pan and cut boundaries.
+                // Legacy oscillator path below remains byte-for-byte unchanged.
+                if(sampled) {
+                    const auto& voice=bank->voices[instrument];
+                    const double left=std::sqrt(1-pan),right=std::sqrt(1+pan);
+                    for(auto frame=start;frame<end;++frame) {
+                        const double release=std::min(1.0,fade==0 ? 1.0 : (end-frame)/(rate*fade));
+                        samples[frame][0]+=voice[frame-start][0]*gain*left*release;
+                        samples[frame][1]+=voice[frame-start][1]*gain*right*release;
+                    }
+                    continue;
                 }
                 std::uint32_t random = score["seed"].get<std::uint32_t>() ^
                     (static_cast<std::uint32_t>(b + 1) * 73856093u) ^
@@ -325,6 +386,7 @@ std::string render(const Json& input) {
     }
     double peak = 1;
     for (const auto& frame : samples) for (double value : frame) peak = std::max(peak, std::abs(value));
+    if(attenuation) *attenuation=sampled ? 1.0/peak : 1.0;
     std::string output;
     output.reserve(44 + count * 4);
     const auto put = [&output](std::uint32_t value, int bytes) {
@@ -339,6 +401,8 @@ std::string render(const Json& input) {
     }
     return output;
 }
+
+std::string render(const Json& input) { return render_impl(input,nullptr); }
 
 PodcastResponse handle(const PodcastRequest& request, const std::filesystem::path& root, const std::string& owner) {
     const auto enabled = std::getenv("SISTER_SOUND_LAB_ENABLED");
@@ -384,9 +448,11 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
             const auto score = validate(body);
             if (action == "validate") return reply(200, {{"score", score}, {"duration_seconds", duration(score)}, {"report",report(body,score)}});
             PodcastResponse result;
-            result.body = render(score);
+            double attenuation=1.0;
+            result.body = render_impl(score,&attenuation);
             result.media_type = "audio/wav";
             result.headers = "X-Sound-Lab-Wav-SHA256: " + hash(result.body) + "\r\n";
+            if(score.at("engine")=="sample-0.1.0") result.headers += "X-Sound-Lab-Sample-Attenuation: " + std::to_string(attenuation) + "\r\n";
             result.headers += "Content-Disposition: attachment; filename=\"sound-lab.wav\"\r\n";
             return result;
         }

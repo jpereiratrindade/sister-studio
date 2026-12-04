@@ -77,6 +77,7 @@ add_executable(sister_audio
 )
 target_link_libraries(sister_audio PRIVATE sister_audio_core sister_podcast)
 target_include_directories(sister_audio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_definitions(sister_audio PRIVATE SISTER_SOUND_LAB_DEFAULT_KITS="${CMAKE_CURRENT_SOURCE_DIR}/../../var/sound-lab-kits")
 configure_project_target(sister_audio)
 
 add_executable(sister_studio_gateway src/studio_gateway.cpp)

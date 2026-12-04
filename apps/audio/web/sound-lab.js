@@ -14,7 +14,10 @@ const status = (message, persistent=false) => { clearTimeout(statusTimer);$('lab
 async function api(path, method='GET', data) {
  const response = await fetch('/api/sound-lab/'+path,{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
  if (!response.ok) { let message='Falha ao acessar o Sound Lab.'; try { const error=await response.json(); message=error.error||message; } catch {} throw Object.assign(Error(message),{status:response.status}); }
- return path==='render' ? response.blob() : response.json();
+ if(path==='render')return response.blob();
+ const result=await response.json();
+ if(path==='capabilities' && Array.isArray(result.instrument_banks)) bankCatalog=result.instrument_banks;
+ return result;
 }
 async function run(action) {
  if (busy) return;
@@ -36,11 +39,23 @@ function demo() {
 function stop() { $('score-audio').pause(); $('score-audio').currentTime=0; sounding=null; if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl='';} $('score-audio').removeAttribute('src');$('score-audio').hidden=true; }
 function changed() {dirty=true;$('render-state').textContent=audioUrl?'A reprodução corresponde à última renderização. Prepare novamente para ouvir as alterações.':'';$('save-state').textContent='Alterações não salvas';$('editor-heading').textContent=score.title;metrics();}
 function metrics() { const t=score.timing;$('score-meter').textContent=t.beats_per_bar+'/'+t.beat_unit;$('score-duration').textContent=(score.bars.length*t.beats_per_bar*60/t.bpm).toFixed(2)+' s'; }
+let bankCatalog=[{id:'procedural-drums-v1',name:'Procedural Classic',engine:'procedural-0.2.0'}];
+const bankPicker=document.createElement('select');bankPicker.id='instrument-bank';bankPicker.setAttribute('aria-label','Banco instrumental');
+const bankLabel=document.createElement('label');bankLabel.textContent='Banco instrumental';bankLabel.append(bankPicker);
+$('score-title').closest('.lab-controls').append(bankLabel);
+function syncBankPicker(){
+ const selected=score.render?.instrument_bank||'procedural-drums-v1';
+ const options=bankCatalog.map(bank=>{const o=document.createElement('option');o.value=bank.id;o.textContent=bank.name;return o;});
+ if(!bankCatalog.some(bank=>bank.id===selected)){const o=document.createElement('option');o.value=selected;o.textContent='Banco não instalado · '+selected.slice(0,26);o.disabled=true;options.push(o);}
+ bankPicker.replaceChildren(...options);bankPicker.value=selected;
+}
+bankPicker.onchange=()=>{const choice=bankCatalog.find(bank=>bank.id===bankPicker.value);if(!choice)return;score.render||={};score.render.instrument_bank=choice.id;score.engine=choice.engine;changed();syncBankPicker();status('Banco selecionado: '+choice.name+' · prepare novamente o áudio.');};
 function draw() {
+ syncBankPicker();
  const t=score.timing, current=score.bars[bar];
  const cuts=(score.controls||[]).filter(c=>c.bar===bar+1);$('cut-list').textContent=cuts.length?'Controles deste compasso: '+JSON.stringify(cuts):'Sem cortes neste compasso.';const cut=cuts[0];$('tail-cut').checked=!!cut;$('cut-step').value=cut?.step??14;$('cut-fade').value=cut?.fade_ms??8;
  $('master-gain').value=score.render?.master_gain??1;
- $('instrument-mixer').replaceChildren(...Object.entries(names).map(([id,name])=>{const row=document.createElement('div');row.className='mixer-row';const title=document.createElement('span');title.textContent=name;row.append(title);for(const key of ['gain','pan']){const label=document.createElement('label');label.textContent=key==='gain'?'Ganho':'Pan';const input=document.createElement('input');input.type='range';input.min=key==='pan'?-1:0;input.max=1;input.step=.01;const declared=(score.instruments||[]).find(i=>i.id===id);input.value=declared?.[key]??(key==='gain'?1:(Object.keys(names).indexOf(id)%3-1)*.22);input.setAttribute('aria-label',name+' '+label.textContent);input.oninput=()=>{score.engine='procedural-0.2.0';if(!score.instruments)score.instruments=Object.keys(names).map(id=>({id}));if(!score.instruments.some(i=>i.id===id))score.instruments.push({id});score.instruments.find(i=>i.id===id)[key]=Number(input.value);changed();};label.append(input);row.append(label);}return row;}));
+ $('instrument-mixer').replaceChildren(...Object.entries(names).map(([id,name])=>{const row=document.createElement('div');row.className='mixer-row';const title=document.createElement('span');title.textContent=name;row.append(title);for(const key of ['gain','pan']){const label=document.createElement('label');label.textContent=key==='gain'?'Ganho':'Pan';const input=document.createElement('input');input.type='range';input.min=key==='pan'?-1:0;input.max=1;input.step=.01;const declared=(score.instruments||[]).find(i=>i.id===id);input.value=declared?.[key]??(key==='gain'?1:(Object.keys(names).indexOf(id)%3-1)*.22);input.setAttribute('aria-label',name+' '+label.textContent);input.oninput=()=>{if(score.engine!=='sample-0.1.0')score.engine='procedural-0.2.0';if(!score.instruments)score.instruments=Object.keys(names).map(id=>({id}));if(!score.instruments.some(i=>i.id===id))score.instruments.push({id});score.instruments.find(i=>i.id===id)[key]=Number(input.value);changed();};label.append(input);row.append(label);}return row;}));
  $('bar-heading').textContent='Compasso '+(bar+1)+' / '+score.bars.length;
  $('bar-label').value=current.label||'';$('bar-silence').checked=!!current.silence;
  $('prev-bar').disabled=bar===0;$('next-bar').disabled=bar===score.bars.length-1;
@@ -72,7 +87,7 @@ function projectCards() {
 }
 async function list(){records=await api('projects');projectCards();}
 function download(blob,extension){const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=(score.title.replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,80)||'sound-lab')+'.'+extension;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-async function listen(value,track=true){status('Preparando áudio procedural…');const snapshot=copy(value);const blob=await api('render','POST',snapshot);stop();audioUrl=URL.createObjectURL(blob);$('score-audio').src=audioUrl;$('score-audio').hidden=false;sounding=track?snapshot:null;$('render-state').textContent='Reprodução da última renderização · '+snapshot.engine;try{await $('score-audio').play();status('Áudio pronto. Use o player para pausar ou navegar.');}catch{status('Áudio pronto. Pressione reproduzir no player.');}}
+async function listen(value,track=true){status('Preparando interpretação sonora…');const snapshot=copy(value);const blob=await api('render','POST',snapshot);stop();audioUrl=URL.createObjectURL(blob);$('score-audio').src=audioUrl;$('score-audio').hidden=false;sounding=track?snapshot:null;$('render-state').textContent='Reprodução da última renderização · '+snapshot.engine;try{await $('score-audio').play();status('Áudio pronto. Use o player para pausar ou navegar.');}catch{status('Áudio pronto. Pressione reproduzir no player.');}}
 $('new-project').onclick=$('nav-lab-new').onclick=()=>run(async()=>{if(await leave())editor(blank());});
 $('demo-project').onclick=()=>run(async()=>{if(await leave()){editor(demo());status('Demonstração nova do Studio: Pulso azul. Não é o arquivo original do EXP01.');}});
 $('back-home').onclick=()=>run(home);$('nav-lab-home').onclick=$('resume-editor').onclick=()=>{if(!score)return;hideLibrary();};$('nav-library').onclick=()=>run(async()=>{await home();if($('lab-editor').hidden)$('projects').scrollIntoView({behavior:'instant'});});
@@ -112,8 +127,8 @@ let savedTheme = defaultTheme;
 try { savedTheme = localStorage.getItem(themeStorageKey) || defaultTheme; } catch {}
 applyLabTheme(savedTheme);
 themePicker.onchange = () => applyLabTheme(themePicker.value, true);
-$('master-gain').oninput=()=>{score.engine='procedural-0.2.0';score.render||={};score.render.master_gain=Number($('master-gain').value);changed();};
-$('apply-cut').onclick=()=>{const step=Number($('cut-step').value),fade=Number($('cut-fade').value);if(!Number.isInteger(step)||step<0||step>=score.timing.steps_per_bar||!Number.isFinite(fade)||fade<0||fade>1000){status('Passo ou fade inválido.');return;}score.controls||=[];const first=score.controls.findIndex(c=>c.bar===bar+1);if(first>=0)score.controls.splice(first,1);if($('tail-cut').checked)score.controls.push({bar:bar+1,step,action:'cut_all_tails',fade_ms:fade});score.engine='procedural-0.2.0';changed();draw();};
+$('master-gain').oninput=()=>{if(score.engine!=='sample-0.1.0')score.engine='procedural-0.2.0';score.render||={};score.render.master_gain=Number($('master-gain').value);changed();};
+$('apply-cut').onclick=()=>{const step=Number($('cut-step').value),fade=Number($('cut-fade').value);if(!Number.isInteger(step)||step<0||step>=score.timing.steps_per_bar||!Number.isFinite(fade)||fade<0||fade>1000){status('Passo ou fade inválido.');return;}score.controls||=[];const first=score.controls.findIndex(c=>c.bar===bar+1);if(first>=0)score.controls.splice(first,1);if($('tail-cut').checked)score.controls.push({bar:bar+1,step,action:'cut_all_tails',fade_ms:fade});if(score.engine!=='sample-0.1.0')score.engine='procedural-0.2.0';changed();draw();};
 $('restart-audio').onclick=()=>{$('score-audio').currentTime=0;if(audioUrl)$('score-audio').play().catch(()=>{});};
 $('score-audio').ontimeupdate=()=>{$('audio-time').textContent=$('score-audio').currentTime.toFixed(2)+' / '+(Number.isFinite($('score-audio').duration)?$('score-audio').duration.toFixed(2):'0.00')+' s';};
 $('export-source').onclick=()=>{download(new Blob([sourceText||JSON.stringify(source,null,2)],{type:'application/json'}),'source.json');};
