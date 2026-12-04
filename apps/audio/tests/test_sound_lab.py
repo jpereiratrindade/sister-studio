@@ -46,6 +46,20 @@ class SoundLabTests(unittest.TestCase):
             samples.append(packer['wav_bytes'](pcm))
         cls.kit_directory=cls.directory/'kits'
         cls.kit_id,cls.kit_path=packer['install'](samples,dict(name='Test PCM Kit',license='Original test fixture',source_type='local-wav'),cls.kit_directory)
+        # EXP03-C: distinct synthetic PCM waveforms; no FluidSynth dependency.
+        layers=[]
+        for i in range(8):
+            instrument=[]
+            frames=16000 if i==3 else (22050 if i==6 else 3000)
+            for velocity in packer['VELOCITIES']:
+                variants=[]
+                for variant in range(2):
+                    pcm=b''.join(struct.pack('<hh',v,v) for n in range(frames)
+                                for v in [int(100*velocity*math.sin(2*math.pi*(140+i*71+velocity*2+variant*43)*n/44100)*(1-n/frames))])
+                    variants.append(packer['wav_bytes'](pcm))
+                instrument.append(variants)
+            layers.append(instrument)
+        cls.layered_id,cls.layered_path=packer['install_layered'](layers,dict(name='Test Layered Kit',license='Original test fixture',source_type='local-wav'),cls.kit_directory)
         with socket.socket() as allocation:
             allocation.bind(('127.0.0.1', 0))
             cls.port = allocation.getsockname()[1]
@@ -139,6 +153,62 @@ class SoundLabTests(unittest.TestCase):
             self.kit_path.write_bytes(content[:-1]+bytes([content[-1]^1]))
             self.assertEqual(self.call('/api/sound-lab/validate','POST',value)[0],400)
         finally: self.kit_path.write_bytes(content)
+
+    def test_exp03c_layered_bank(self):
+        caps=self.call('/api/sound-lab/capabilities')[1]
+        bank=next(b for b in caps['instrument_banks'] if b['id']==self.layered_id)
+        self.assertEqual(bank['engine'],'sample-0.2.0')
+        self.assertEqual(bank['metadata']['velocity_layers'],[15,35,60,95,127])
+        self.assertTrue(all(len(layer['sha256'])==2 for i in bank['metadata']['instruments'] for layer in i['layers']))
+        value=score(); value.update(engine='sample-0.2.0',render=dict(instrument_bank=self.layered_id))
+        value['bars']=[dict(bar=1,tracks={'kick':[[0,35],[4,35],[8,95],[12,35]]})]
+        status,report=self.call('/api/sound-lab/validate','POST',value)
+        self.assertEqual(status,200,report)
+        self.assertEqual(report['score']['bars'],value['bars'])
+        self.assertEqual(report['report']['provenance']['bank_sha256'],self.layered_id.rsplit('-',1)[1])
+        data,_,pcm=self.pcm(value)
+        self.assertEqual(data,self.pcm(value)[0])
+        first,second,strong,third=[pcm[n*22050*2:n*22050*2+3000*2] for n in range(4)]
+        self.assertNotEqual(first,second)
+        self.assertEqual(first,third)
+        self.assertGreater(sum(v*v for v in strong),sum(v*v for v in first))
+        reversed_score=copy.deepcopy(value); reversed_score['bars'][0]['tracks']['kick'].reverse()
+        self.assertEqual(data,self.pcm(reversed_score)[0])
+        other_seed=copy.deepcopy(value);other_seed['seed']+=1
+        self.assertNotEqual(data,self.pcm(other_seed)[0])
+        wrong=copy.deepcopy(value);wrong['engine']='sample-0.1.0'
+        self.assertEqual(self.call('/api/sound-lab/validate','POST',wrong)[0],400)
+        wrong=copy.deepcopy(value);wrong['render']['instrument_bank']=self.kit_id
+        self.assertEqual(self.call('/api/sound-lab/validate','POST',wrong)[0],400)
+        original=score()
+        status,record=self.call('/api/sound-lab/projects','POST',dict(score=value,source=original))
+        self.assertEqual(status,201,record)
+        self.assertEqual(record['source'],original)
+        self.assertEqual(record['score']['render']['instrument_bank'],self.layered_id)
+        self.assertEqual(self.call('/api/sound-lab/projects/'+record['id'],'DELETE',dict(version=record['version']))[0],200)
+        content=self.layered_path.read_bytes()
+        try:
+            self.layered_path.write_bytes(content[:-1]+bytes([content[-1]^1]))
+            self.assertEqual(self.call('/api/sound-lab/validate','POST',value)[0],400)
+        finally: self.layered_path.write_bytes(content)
+
+    def test_exp03c_closed_hat_choke(self):
+        value=score();value.update(engine='sample-0.2.0',render=dict(instrument_bank=self.layered_id))
+        value['bars']=[dict(bar=1,tracks={'hat_open':[[0,95]]}),dict(bar=2,silence=True,tracks={})]
+        _,_,open_pcm=self.pcm(value)
+        self.assertTrue(any(open_pcm[10000*2:15000*2]))
+        value['bars'][0]['tracks']['hat_closed']=[[1,95]]
+        _,_,closed_pcm=self.pcm(value)
+        self.assertFalse(any(closed_pcm[10000*2:15000*2]))
+        self.assertFalse(any(closed_pcm[88200*2:]))
+        value['bars'][0]['tracks']['hat_closed']=[[0,95]]
+        _,_,simultaneous=self.pcm(value)
+        del value['bars'][0]['tracks']['hat_open']
+        self.assertEqual(simultaneous,self.pcm(value)[2])
+        value['bars'][0]['tracks']={'hat_open':[[0,95]]}
+        value['controls']=[dict(bar=1,step=1,action='cut_all_tails',fade_ms=8)]
+        _,_,cut=self.pcm(value)
+        self.assertFalse(any(cut[5513*2:]))
 
     def test_exp03_long_sample_score_when_supported(self):
         caps=self.call('/api/sound-lab/capabilities')[1]['limits']

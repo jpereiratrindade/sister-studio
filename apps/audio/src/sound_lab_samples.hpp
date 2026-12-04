@@ -10,17 +10,43 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <utility>
 #include <openssl/sha.h>
 
 namespace sister_audio::sound_lab::sample_bank {
 inline constexpr std::string_view prefix = "sample-kit-v1-";
+inline constexpr std::string_view layered_prefix = "sample-kit-v2-";
+inline constexpr std::array<int,5> velocities{15,35,60,95,127};
+inline constexpr std::size_t max_variants = 4;
+inline constexpr std::size_t max_layered_bytes = 16*1024*1024;
+inline constexpr std::size_t max_layered_metadata = 32768;
+inline bool layered(std::string_view id) { return id.starts_with(layered_prefix); }
+inline std::size_t layer_for(int velocity) {
+    std::size_t best=0;
+    for(std::size_t i=1;i<velocities.size();++i)
+        if(std::abs(velocity-velocities[i])<std::abs(velocity-velocities[best])) best=i;
+    return best;
+}
 inline constexpr std::array<int,8> max_frames{30870,13230,3969,22050,22050,35280,66150,5292};
 inline constexpr std::size_t max_bytes = 1024*1024;
 inline constexpr std::size_t max_banks = 32;
+using Voice = std::vector<std::array<double,2>>;
+struct Variant { std::string hash; Voice voice; };
 struct Bank {
     std::string id, metadata;
     std::array<std::string,8> wav_hashes;
-    std::array<std::vector<std::array<double,2>>,8> voices;
+    std::array<Voice,8> voices;
+    std::array<std::array<std::vector<Variant>,5>,8> layers;
+    bool is_layered() const { return layered(id); }
+};
+// Independent per-instrument/layer counters; a seed fixes the starting offset.
+struct RoundRobin {
+    std::array<std::array<std::size_t,5>,8> hits{};
+    const Variant& next(const Bank& bank, std::size_t instrument, std::size_t layer, std::uint32_t seed) {
+        const auto& variants=bank.layers[instrument][layer];
+        const auto offset=(static_cast<std::uint64_t>(seed)+instrument*17+layer*7)%variants.size();
+        return variants[(offset+hits[instrument][layer]++)%variants.size()];
+    }
 };
 inline void ensure(bool ok, const char* message) { if(!ok) throw std::invalid_argument(message); }
 inline std::string digest(std::string_view bytes) {
@@ -31,8 +57,9 @@ inline std::string digest(std::string_view bytes) {
     return result;
 }
 inline bool valid_id(std::string_view id) {
-    return id.starts_with(prefix) && id.size()==prefix.size()+64 &&
-        id.substr(prefix.size()).find_first_not_of("0123456789abcdef")==std::string_view::npos;
+    const auto p=layered(id)?layered_prefix:prefix;
+    return id.starts_with(p) && id.size()==p.size()+64 &&
+        id.substr(p.size()).find_first_not_of("0123456789abcdef")==std::string_view::npos;
 }
 inline std::filesystem::path root() {
     if(const char* p=std::getenv("SISTER_SOUND_LAB_KITS"); p && *p) return p;
@@ -66,23 +93,40 @@ inline Bank load(const std::string& id) {
     ensure(!std::filesystem::is_symlink(directory,ec) && !ec,"Diretório de bancos inválido.");
     ensure(!std::filesystem::is_symlink(path,ec) && !ec && std::filesystem::is_regular_file(path,ec) && !ec,"Banco não instalado.");
     const auto size=std::filesystem::file_size(path,ec);
-    ensure(!ec && size>=12 && size<=max_bytes,"Tamanho do banco inválido.");
+    ensure(!ec && size>=12 && size<=(layered(id)?max_layered_bytes:max_bytes),"Tamanho do banco inválido.");
     std::ifstream in(path,std::ios::binary);
     std::string bytes(static_cast<std::size_t>(size),'\0');
     ensure(bool(in.read(bytes.data(),static_cast<std::streamsize>(bytes.size()))) && in.peek()==EOF,"Banco indisponível ou alterado.");
-    ensure(digest(bytes)==id.substr(prefix.size()),"Hash do banco divergente.");
+    ensure(digest(bytes)==id.substr(layered(id)?layered_prefix.size():prefix.size()),"Hash do banco divergente.");
     const std::string_view data(bytes);
-    ensure(data.substr(0,8)=="SISKIT01","Formato de banco incompatível.");
+    ensure(data.substr(0,8)==(layered(id)?"SISKIT02":"SISKIT01"),"Formato de banco incompatível.");
     const auto metadata_size=le(data,8,4);
-    ensure(metadata_size>0 && metadata_size<=16384 && metadata_size<=data.size()-12,"Metadados inválidos.");
+    ensure(metadata_size>0 && metadata_size<=(layered(id)?max_layered_metadata:16384) && metadata_size<=data.size()-12,"Metadados inválidos.");
     Bank bank; bank.id=id; bank.metadata=std::string(data.substr(12,metadata_size));
     std::size_t pos=12+metadata_size;
-    for(std::size_t i=0;i<8;++i) {
+    const auto read_sample=[&](std::size_t i) {
         const auto length=le(data,pos,4); pos+=4;
         ensure(length<=data.size()-pos,"Amostra truncada.");
-        const auto bytes=data.substr(pos,length);
-        bank.wav_hashes[i]=digest(bytes);
-        bank.voices[i]=wav(bytes,max_frames[i]); pos+=length;
+        const auto sample=data.substr(pos,length); pos+=length;
+        return Variant{digest(sample),wav(sample,max_frames[i])};
+    };
+    for(std::size_t i=0;i<8;++i) {
+        if(!bank.is_layered()) {
+            auto sample=read_sample(i);
+            bank.wav_hashes[i]=std::move(sample.hash);
+            bank.voices[i]=std::move(sample.voice);
+            continue;
+        }
+        for(auto& layer:bank.layers[i]) {
+            const auto count=le(data,pos,4); pos+=4;
+            ensure(count>=1 && count<=max_variants,"Quantidade de variações inválida.");
+            for(std::size_t n=0;n<count;++n) {
+                auto sample=read_sample(i);
+                ensure(std::none_of(layer.begin(),layer.end(),[&](const auto& v){return v.hash==sample.hash;}),"Variação duplicada.");
+                ensure(std::any_of(sample.voice.begin(),sample.voice.end(),[](const auto& f){return f[0]!=0 || f[1]!=0;}),"Amostra silenciosa.");
+                layer.push_back(std::move(sample));
+            }
+        }
     }
     ensure(pos==data.size(),"Dados excedentes no banco.");
     return bank;
