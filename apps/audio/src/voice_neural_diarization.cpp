@@ -22,7 +22,7 @@ std::vector<float> waveform(const fs::path& file) {
     while(input) {
         unsigned char chunk[8]{};input.read(reinterpret_cast<char*>(chunk),8);if(!input)break;
         const auto size=little(chunk+4);const std::string type(reinterpret_cast<char*>(chunk),4);
-        if(size>16000*3600*2)throw std::runtime_error("Invalid WAV size");
+        if(size>16000*10800*2)throw std::runtime_error("Invalid WAV size");
         if(type=="fmt ") {
             if(size<16||size>1024)throw std::runtime_error("Invalid WAV format");
             std::vector<unsigned char> fmt(size);input.read(reinterpret_cast<char*>(fmt.data()),size);
@@ -65,7 +65,7 @@ int main(int argc,char** argv) {
             progress(cancel,offset,audio.size());
             check(nemo_speech_diar_stream_push_f32(stream.get(),audio.data()+offset,std::min(step,audio.size()-offset),16000));
             const auto begin=nemo_speech_diar_frame_probs_start(stream.get()),end=nemo_speech_diar_frame_count(stream.get());
-            if(begin<0||end<begin||end>360000)throw std::runtime_error("Invalid neural frames");
+            if(begin<0||end<begin||end>1080000)throw std::runtime_error("Invalid neural frames");
             std::vector<float> retained(static_cast<std::size_t>(end-begin)*8);
             if(!retained.empty())check(nemo_speech_diar_frame_probs(stream.get(),retained.data(),retained.size()));
             const auto previous=probabilities.size()/8;
@@ -74,7 +74,7 @@ int main(int argc,char** argv) {
         }
         check(nemo_speech_diar_stream_finish(stream.get()));
         const auto begin=nemo_speech_diar_frame_probs_start(stream.get()),end=nemo_speech_diar_frame_count(stream.get());
-        if(begin<0||end<begin||end>360000)throw std::runtime_error("Invalid final neural frames");
+        if(begin<0||end<begin||end>1080000)throw std::runtime_error("Invalid final neural frames");
         std::vector<float> retained(static_cast<std::size_t>(end-begin)*8);
         if(!retained.empty())check(nemo_speech_diar_frame_probs(stream.get(),retained.data(),retained.size()));
         if(static_cast<std::size_t>(begin)>probabilities.size()/8)throw std::runtime_error("Final neural frame gap");

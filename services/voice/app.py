@@ -107,6 +107,7 @@ QWEN_ENGINES = DynamicQwenEngines()
 MAX_TEXT_LENGTH = 10_000
 MAX_VOICE_SIZE = 50 * 1024 * 1024
 MAX_TRANSCRIPTION_SIZE = 100 * 1024 * 1024
+MAX_TRANSCRIPTION_DURATION = 3 * 60 * 60
 MAX_VOICE_DURATION = 60.0
 MIN_VOICE_DURATION = 2.0
 RECOMMENDED_VOICE_DURATION_MIN = 5.0
@@ -1462,8 +1463,8 @@ def transcrever_com_vozes(
         normalized.touch(mode=0o600, exist_ok=False)
         normalizar_amostra_voz(raw, normalized, allow_long=True)
         normalized.chmod(0o600)
-        if sf.info(normalized).duration > 3600:
-            raise HTTPException(status_code=400, detail="A comparação de falantes aceita até uma hora de áudio.")
+        if sf.info(normalized).duration > MAX_TRANSCRIPTION_DURATION:
+            raise HTTPException(status_code=400, detail="A comparação de falantes aceita até 3 horas de áudio.")
         if isinstance(job_id, str) and job_id:
             transcription_job("attach-audio", actor["user_id"], job_id, audio_path=normalized)
         try:

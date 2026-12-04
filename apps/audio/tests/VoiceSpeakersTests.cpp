@@ -8,6 +8,19 @@ json feature(const json& embedding) { return {{"available", true}, {"embedding",
 }
 int main() {
     try {
+        for (double duration : {9001.0, 10800.0}) {
+            const json asr = {{"audio_seconds", duration}, {"timestamp_granularity", "word"},
+                {"chunks", {{{"text", "Final"}, {"timestamp", {duration-1, duration}}}}}};
+            const auto long_windows = sister_audio::speaker_windows(asr);
+            require(long_windows.size()==1 && long_windows[0]["end_seconds"]==duration, "Long recordings retain final words");
+            const auto aligned = sister_audio::align_speaker_turns(asr,
+                {{"turns", {{{"start_seconds", duration-1}, {"end_seconds", duration}, {"speaker", 0}, {"confidence", .9}}}}});
+            require(aligned["segments"].size()==1, "Long recordings retain aligned turns");
+        }
+        bool rejected = false;
+        try { sister_audio::speaker_windows({{"audio_seconds", 10801}}); }
+        catch (const std::runtime_error&) { rejected = true; }
+        require(rejected, "Recordings over three hours remain bounded");
         const auto windows = sister_audio::speaker_windows({{"audio_seconds", 12}, {"timestamp_granularity", "word"},
             {"chunks", {{{"text", "Olá"}, {"timestamp", {0, 1}}}, {{"text", " Maria"}, {"timestamp", {1, 2}}},
                          {{"text", "Oi"}, {"timestamp", {5, 7}}}, {{"text", " sem tempo"}, {"timestamp", {nullptr, nullptr}}}}}});

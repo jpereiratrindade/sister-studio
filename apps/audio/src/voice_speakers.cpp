@@ -12,7 +12,7 @@ using nlohmann::json;
 namespace sister_audio {
 json speaker_windows(const json& asr) {
     const double duration = asr.at("audio_seconds").get<double>();
-    if (!std::isfinite(duration) || duration <= 0 || duration > 3600) {
+    if (!std::isfinite(duration) || duration <= 0 || duration > 10800) {
         throw std::runtime_error("Invalid audio duration");
     }
     if (asr.value("timestamp_granularity", "") != "word") {
@@ -39,7 +39,7 @@ json speaker_windows(const json& asr) {
         } else {
             windows.push_back({{"text", text}, {"start_seconds", start}, {"end_seconds", end}});
         }
-        if (windows.size() > 4000) { throw std::runtime_error("Too many speech windows"); }
+        if (windows.size() > 12000) { throw std::runtime_error("Too many speech windows"); }
     }
     return windows;
 }

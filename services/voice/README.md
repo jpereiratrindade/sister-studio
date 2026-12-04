@@ -235,7 +235,7 @@ vídeos sem áudio. A imagem não é analisada. A transcrição simples continua
 
 Para comparar falantes, marque a opção experimental e selecione de 1 a 12 perfis
 com referência original. O fluxo `POST /api/transcribe-speakers` aceita até 100 MB
-e uma hora. O executável C++20 `sister_voice_speakers` coordena transcrição
+e 3 horas. O executável C++20 `sister_voice_speakers` coordena transcrição
 Whisper com tempos por palavra, agrupa janelas de até 4 segundos e compara
 características WavLM com as referências selecionadas. O worker Python extrai
 somente as características neurais; vetores não são persistidos nem exportados.

@@ -82,15 +82,15 @@ class QualityRequest(BaseModel):
 
 
 class SpeakerWindow(BaseModel):
-    start_seconds: float | None = Field(None, ge=0, le=3600)
-    end_seconds: float | None = Field(None, ge=0, le=3600)
+    start_seconds: float | None = Field(None, ge=0, le=10800)
+    end_seconds: float | None = Field(None, ge=0, le=10800)
 
 
 class SpeakerFeaturesRequest(BaseModel):
     cancel_file: str = ""
     audio_path: str
     references: list[str] = Field(max_length=12)
-    windows: list[SpeakerWindow] = Field(max_length=4000)
+    windows: list[SpeakerWindow] = Field(max_length=12000)
 
 
 @app.post("/speaker-features")

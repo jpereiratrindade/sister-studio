@@ -10,7 +10,7 @@ inline nlohmann::json validate_review(const nlohmann::json& input, const nlohman
     using nlohmann::json;
     const auto& originals=source.at("speaker_analysis").at("segments");
     const auto& reviews=input.at("segments");
-    if(!reviews.is_array() || reviews.size()!=originals.size() || reviews.size()>4000) throw std::runtime_error("Invalid review segments");
+    if(!reviews.is_array() || reviews.size()!=originals.size() || reviews.size()>12000) throw std::runtime_error("Invalid review segments");
     json output={{"segments",json::array()},{"references",json::array()},{"group_reviews",json::object()}};
     auto name=[](const json& value) {return value.is_string() && !value.get<std::string>().empty() && value.get<std::string>().size()<=640 && value.get<std::string>().find_first_of("\r\n")==std::string::npos;};
     for(std::size_t i=0;i<reviews.size();++i) {
@@ -31,7 +31,7 @@ inline nlohmann::json validate_review(const nlohmann::json& input, const nlohman
     const auto refs=input.value("references",json::array());
     if(!refs.is_array()||refs.size()>60)throw std::runtime_error("Too many reference samples");
     std::set<std::string> people;
-    const double duration=source.value("audio_seconds",3600.0);
+    const double duration=source.value("audio_seconds",10800.0);
     for(const auto& r:refs) {
         const double start=r.at("start_seconds"),end=r.at("end_seconds");
         if(!name(r.at("label"))||!std::isfinite(start)||!std::isfinite(end)||start<0||end>duration||end-start<2||end-start>30||r.value("confirmed",false)!=true)throw std::runtime_error("Invalid confirmed reference");

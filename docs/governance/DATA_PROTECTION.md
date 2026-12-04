@@ -772,3 +772,10 @@ O limite de upload da transcrição com comparação/separação de falantes pas
 pelo operador. O limite de uma hora, armazenamento privado, finalidade local,
 retenção e eliminação existentes permanecem aplicáveis. Amostras de clonagem
 continuam limitadas a 50 MiB. Não há novo compartilhamento ou consumidor.
+
+
+Por solicitação do operador para a gravação do Leandro com pouco mais de 2h30,
+a transcrição com comparação/separação de falantes aceita até 3 horas e 12.000
+trechos, inclusive revisão e reabertura local. O limite de upload permanece
+100 MiB; armazenamento privado, finalidade local, retenção, exclusão e ausência
+de compartilhamento externo seguem os controles existentes.

@@ -18,7 +18,7 @@ int main(int argc,char** argv) {
     SherpaOnnxSpeakerEmbeddingExtractorConfig config{};config.model=argv[2];config.num_threads=4;config.provider="cpu";
     const std::unique_ptr<const SherpaOnnxSpeakerEmbeddingExtractor,decltype(&SherpaOnnxDestroySpeakerEmbeddingExtractor)> extractor(SherpaOnnxCreateSpeakerEmbeddingExtractor(&config),SherpaOnnxDestroySpeakerEmbeddingExtractor);
     const std::unique_ptr<const SherpaOnnxWave,decltype(&SherpaOnnxFreeWave)> wave(SherpaOnnxReadWave(argv[1]),SherpaOnnxFreeWave);
-    if(!extractor||!wave||wave->sample_rate!=16000||wave->num_samples<=0||wave->num_samples>16000*3600)throw std::runtime_error("Invalid inference input");
+    if(!extractor||!wave||wave->sample_rate!=16000||wave->num_samples<=0||wave->num_samples>16000*10800)throw std::runtime_error("Invalid inference input");
     const auto dim=SherpaOnnxSpeakerEmbeddingExtractorDim(extractor.get());if(dim<=0||dim>2048)throw std::runtime_error("Invalid embedding dimension");
     json output=json::array();
     for(const auto& r:ranges) {

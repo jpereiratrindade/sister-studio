@@ -50,6 +50,29 @@ class TranscriptionTests(unittest.TestCase):
                 self.assertFalse(Path(payload["audio_path"]).exists())
                 self.assertEqual(list((root / OWNER).iterdir()), [])
 
+    def test_long_transcription_duration_and_cleanup(self):
+        for duration in (9001, 10800, 10801):
+            with self.subTest(duration=duration), tempfile.TemporaryDirectory(dir=TEST_ROOT) as tmp:
+                root = Path(tmp)
+                with patch('app.VOICES', root), patch('app.normalizar_amostra_voz'), \
+                     patch('app.sf.info', return_value=SimpleNamespace(duration=duration)), \
+                     patch('app.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='{"text":"final"}')) as run:
+                    def transcribe():
+                        return app.transcrever_com_vozes(UploadFile(filename='audio.mp3', file=io.BytesIO(b'fixture')),
+                            language='portuguese', profile_ids='[]', diarize=True, actor={'user_id': OWNER})
+                    if duration <= 10800:
+                        self.assertEqual(transcribe()['text'], 'final')
+                        run.assert_called_once()
+                    else:
+                        with self.assertRaises(HTTPException) as error:
+                            transcribe()
+                        self.assertEqual(error.exception.status_code, 400)
+                        run.assert_not_called()
+                self.assertEqual(list((root / OWNER).iterdir()), [])
+        self.assertEqual(worker.SpeakerWindow(start_seconds=9000, end_seconds=10800).end_seconds, 10800)
+        with self.assertRaises(ValueError):
+            worker.SpeakerWindow(end_seconds=10801)
+
     def test_foreign_profile_is_rejected_before_upload_or_inference(self):
         with patch("app.authdb.voice_for", return_value=None), patch("app.subprocess.run") as run:
             with self.assertRaises(HTTPException) as error:

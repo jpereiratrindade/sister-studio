@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
             diarizer(SherpaOnnxCreateOfflineSpeakerDiarization(&config), SherpaOnnxDestroyOfflineSpeakerDiarization);
         if (!diarizer) throw std::runtime_error("Diarization models unavailable");
         const std::unique_ptr<const SherpaOnnxWave, decltype(&SherpaOnnxFreeWave)> wave(SherpaOnnxReadWave(argv[1]), SherpaOnnxFreeWave);
-        if (!wave || wave->sample_rate != 16000 || wave->num_samples <= 0 || wave->num_samples > 16000*3600)
+        if (!wave || wave->sample_rate != 16000 || wave->num_samples <= 0 || wave->num_samples > 16000*10800)
             throw std::runtime_error("Expected mono 16kHz WAV up to one hour");
         const std::unique_ptr<const SherpaOnnxOfflineSpeakerDiarizationResult, decltype(&SherpaOnnxOfflineSpeakerDiarizationDestroyResult)>
             result(SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(diarizer.get(), wave->samples, wave->num_samples, progress, &cancel),

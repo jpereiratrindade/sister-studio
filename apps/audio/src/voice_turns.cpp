@@ -9,7 +9,7 @@ using nlohmann::json;
 namespace sister_audio {
 json align_speaker_turns(const json& asr, const json& native) {
     const auto duration = asr.at("audio_seconds").get<double>();
-    if (asr.value("timestamp_granularity", "") != "word" || !std::isfinite(duration) || duration <= 0 || duration > 3600)
+    if (asr.value("timestamp_granularity", "") != "word" || !std::isfinite(duration) || duration <= 0 || duration > 10800)
         throw std::runtime_error("Word-aligned ASR required");
     struct Turn { double start, end; int speaker; json confidence; bool model_review; };
     const bool neural=native.value("confidence_measure",std::string{})=="speaker_activity_posterior";
@@ -78,7 +78,7 @@ json align_speaker_turns(const json& asr, const json& native) {
             segments.back()["text"] = segments.back()["text"].get<std::string>()+text;
             segments.back()["end_seconds"] = std::max(end.get<double>(),segments.back()["end_seconds"].get<double>());
         } else segments.push_back({{"text",text},{"start_seconds",start},{"end_seconds",end},{"diarization",diarization}});
-        if (segments.size()>4000) throw std::runtime_error("Too many speech windows");
+        if (segments.size()>12000) throw std::runtime_error("Too many speech windows");
     }
     json clusters=json::array();
     for (unsigned n=1;n<=numbering.size();++n) {

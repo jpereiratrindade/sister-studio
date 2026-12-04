@@ -447,7 +447,7 @@
   }
   function validate(data) {
     const all = data?.speaker_analysis?.segments;
-    if (!Array.isArray(all) || !all.length || all.length > 4000) throw new Error("A transcrição deve conter de 1 a 4.000 trechos.");
+    if (!Array.isArray(all) || !all.length || all.length > 12000) throw new Error("A transcrição deve conter de 1 a 12.000 trechos.");
     all.forEach(s => {
       if (typeof s.text !== "string" || !s.text.trim() || s.text.length > 20000 || !(timed(s) || (s.start_seconds === null && s.end_seconds === null))
           || !["suggested","unidentified"].includes(s.speaker?.status) || typeof s.speaker.label !== "string"
