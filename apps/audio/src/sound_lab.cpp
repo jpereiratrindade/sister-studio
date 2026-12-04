@@ -1,5 +1,6 @@
 #include "sister_audio/sound_lab.hpp"
 #include "sound_lab_samples.hpp"
+#include "sound_lab_layers.hpp"
 #include <optional>
 #include <algorithm>
 #include <array>
@@ -489,6 +490,23 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
                 } else if (character == '}' || character == ']') --depth;
             }
             body = Json::parse(request.body);
+        }
+        // Separate contracts: the percussion 0.1.0 path stays unchanged.
+        if ((action == "bass/validate" || action == "bass/render" ||
+             action == "arrangement/validate" || action == "arrangement/render") && request.method == "POST") {
+            const bool bass = action.rfind("bass/", 0) == 0;
+            const auto score = bass ? layers::validate_bass(body) :
+                layers::validate_arrangement(body, [](Json s) { return validate(std::move(s)); });
+            if (action.ends_with("/validate")) return reply(200, {{"score", score}});
+            PodcastResponse result;
+            double attenuation = 1.0;
+            result.body = bass ? layers::wav(layers::bass_pcm(score), &attenuation) :
+                layers::arrangement_wav(score, [](const Json& s) { return render(s); }, &attenuation);
+            result.media_type = "audio/wav";
+            result.headers = "X-Sound-Lab-Wav-SHA256: " + hash(result.body) + "\r\n";
+            result.headers += "X-Sound-Lab-Mix-Attenuation: " + std::to_string(attenuation) + "\r\n";
+            result.headers += "Content-Disposition: attachment; filename=\"sound-lab-layers.wav\"\r\n";
+            return result;
         }
         if ((action == "validate" || action == "render") && request.method == "POST") {
             const auto score = validate(body);

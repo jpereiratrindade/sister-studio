@@ -483,6 +483,59 @@ class SoundLabTests(unittest.TestCase):
         self.assertIn('view-studio', composition)
         self.assertIn('sound-lab.html', home)
 
+    def test_instrument_layers(self):
+        base = score()
+        bass = dict(format='SIS-SOUND-BASS', version='0.1.0', title='Bass original',
+                    instrument='bass', timbre='procedural-finger-v1', timing=copy.deepcopy(base['timing']),
+                    bar_count=1, notes=[dict(step=0,pitch=28,velocity=100,duration_steps=4)])
+        prefix = '/api/sound-lab/'
+        status, result = self.call(prefix+'bass/validate','POST',bass)
+        self.assertEqual(status,200,result)
+        status, data = self.call(prefix+'bass/render','POST',bass)
+        self.assertEqual(status,200)
+        self.assertEqual(data,self.call(prefix+'bass/render','POST',bass)[1])
+        with wave.open(io.BytesIO(data)) as w:
+            self.assertEqual((w.getframerate(),w.getnchannels(),w.getnframes()),(44100,2,88200))
+            pcm = array.array('h',w.readframes(w.getnframes()))
+            self.assertTrue(any(pcm[:44100]))
+            self.assertFalse(any(pcm[44100:]))
+        invalid=copy.deepcopy(bass)
+        invalid['notes'].append(dict(step=2,pitch=32,velocity=100,duration_steps=2))
+        self.assertEqual(self.call(prefix+'bass/validate','POST',invalid)[0],400)
+        arr=dict(format='SIS-SOUND-ARRANGEMENT',version='0.1.0',title='Teste de camadas',
+                 timing=copy.deepcopy(base['timing']),bar_count=4,layers=[
+                 dict(kind='percussion',start_bar=1,gain=0.7,pan=0,mute=False,score=base),
+                 dict(kind='bass',start_bar=4,gain=0.8,pan=0,mute=False,score=bass)])
+        legacy_before=self.call(prefix+'render','POST',base)[1]
+        status, mixed=self.call(prefix+'arrangement/render','POST',arr)
+        self.assertEqual(status,200)
+        self.assertEqual(mixed,self.call(prefix+'arrangement/render','POST',arr)[1])
+        with wave.open(io.BytesIO(mixed)) as w:
+            self.assertEqual(w.getnframes(),352800)
+            w.setpos(264600)
+            self.assertTrue(any(w.readframes(44100)))
+        arr['layers'][1]['mute']=True
+        status, muted=self.call(prefix+'arrangement/render','POST',arr)
+        self.assertEqual(status,200)
+        with wave.open(io.BytesIO(muted)) as w:
+            w.setpos(264600)
+            self.assertFalse(any(w.readframes(88200)))
+        # Both instruments active at the same musical instant, then mute bass.
+        arr['layers'][1].update(start_bar=1,mute=False)
+        status, overlap=self.call(prefix+'arrangement/render','POST',arr)
+        self.assertEqual(status,200)
+        arr['layers'][1]['mute']=True
+        self.assertNotEqual(overlap,self.call(prefix+'arrangement/render','POST',arr)[1])
+        self.assertEqual(legacy_before,self.call(prefix+'render','POST',base)[1])
+        arr['layers'][1]['score']['timing']['bpm']=90
+        self.assertEqual(self.call(prefix+'arrangement/validate','POST',arr)[0],400)
+        arr['layers'][1]['score']['timing']['bpm']=120
+        arr['layers'][1]['start_bar']=5
+        self.assertEqual(self.call(prefix+'arrangement/validate','POST',arr)[0],400)
+        status, page = self.call('/sound-lab-layers.html')
+        self.assertEqual(status,200)
+        self.assertIn(b'id="bass"',page)
+
 
 if __name__ == '__main__':
     unittest.main()
