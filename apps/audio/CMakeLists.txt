@@ -197,6 +197,11 @@ if(BUILD_TESTING)
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_GPU_CONTROL_LIBRARY=$<TARGET_FILE:sister_gpu_control>"
                 ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/tests/test_gpu_control.py)
+        add_test(NAME sister_media_terminal_probe_tests
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/tests/test_media_terminal_probe.py
+                $<TARGET_FILE:sister_media_cli>)
+        set_tests_properties(sister_media_terminal_probe_tests PROPERTIES TIMEOUT 120)
     endif()
     find_program(NODE_EXE NAMES node)
     if(NODE_EXE)

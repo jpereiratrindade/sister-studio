@@ -29,22 +29,47 @@ struct Work {
 };
 Json run(const std::vector<std::string>& args, int timeout=30) {
     Work work;
+    // Probes are autonomous jobs, never interactive terminal processes. A child
+    // in its own process group can otherwise be stopped by SIGTTIN on stdin.
+    const int in=open("/dev/null",O_RDONLY);
     const int out=open((work.path/"out").c_str(),O_CREAT|O_WRONLY|O_TRUNC,0600), err=open((work.path/"err").c_str(),O_CREAT|O_WRONLY|O_TRUNC,0600);
-    if(out<0||err<0) throw std::runtime_error("Cannot capture media process");
+    if(in<0||out<0||err<0) {
+        for(const int fd:{in,out,err}) if(fd>=0) close(fd);
+        throw std::runtime_error("Cannot prepare non-interactive media process");
+    }
     std::vector<char*> argv; for(const auto& arg:args) argv.push_back(const_cast<char*>(arg.c_str())); argv.push_back(nullptr);
     const auto pid=fork();
-    if(pid==0) { setpgid(0,0); dup2(out,1); dup2(err,2); close(out);close(err); execv(argv[0],argv.data()); _exit(127); }
-    close(out);close(err); if(pid<0) throw std::runtime_error("Cannot launch media process"); setpgid(pid,pid);
-    int status=0; bool timedout=false;
+    if(pid==0) {
+        if(setpgid(0,0)<0||dup2(in,STDIN_FILENO)<0||dup2(out,STDOUT_FILENO)<0||dup2(err,STDERR_FILENO)<0) _exit(126);
+        for(const int fd:{in,out,err}) if(fd>STDERR_FILENO) close(fd);
+        execv(argv[0],argv.data()); _exit(127);
+    }
+    close(in);close(out);close(err); if(pid<0) throw std::runtime_error("Cannot launch media process"); setpgid(pid,pid);
+    int status=0, stop_signal=0; bool timedout=false;
+    const auto terminate_and_reap=[&] {
+        kill(-pid,SIGKILL);
+        // Also target the child if process-group creation failed.
+        kill(pid,SIGKILL);
+        while(waitpid(pid,&status,0)<0&&errno==EINTR) {}
+    };
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(timeout);
     while(true) {
-        const auto waited=waitpid(pid,&status,WNOHANG);
-        if(waited==pid)break;
-        if(waited<0) { if(errno==EINTR)continue; kill(-pid,SIGKILL);waitpid(pid,&status,0);throw std::runtime_error("Cannot wait for media process"); }
-        if(std::chrono::steady_clock::now()>deadline) { timedout=true; kill(-pid,SIGKILL); waitpid(pid,&status,0); break; }
+        const auto waited=waitpid(pid,&status,WNOHANG|WUNTRACED);
+        if(waited==pid) {
+            if(WIFSTOPPED(status)) { stop_signal=WSTOPSIG(status); terminate_and_reap(); }
+            break;
+        }
+        if(waited<0) {
+            if(errno==EINTR)continue;
+            if(errno!=ECHILD) terminate_and_reap();
+            throw std::runtime_error("Cannot wait for media process");
+        }
+        if(std::chrono::steady_clock::now()>deadline) { timedout=true; terminate_and_reap(); break; }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    return {{"exit_code",!timedout&&WIFEXITED(status)?WEXITSTATUS(status):-1},{"timeout",timedout},{"stdout",read(work.path/"out")},{"stderr",read(work.path/"err").substr(0,16000)}};
+    return {{"exit_code",!timedout&&!stop_signal&&WIFEXITED(status)?WEXITSTATUS(status):-1},
+            {"timeout",timedout},{"stop_signal",stop_signal},{"term_signal",WIFSIGNALED(status)?WTERMSIG(status):0},
+            {"stdout",read(work.path/"out")},{"stderr",read(work.path/"err").substr(0,16000)}};
 }
 Json names(const std::string& listing) {
     Json result=Json::array(); std::istringstream input(listing); std::string line;
@@ -189,9 +214,14 @@ Json MediaCapabilityManager::provenance(const Selection& s)const {return {{"ffmp
 Json MediaCapabilityManager::sample(const Selection& s,const std::string& destination) {
     Work work;const auto output=destination.empty()?(work.path/("sample."+s.container)).string():destination;
     const bool audio=s.codec!="h264"&&s.codec!="hevc"&&s.codec!="av1"&&s.codec!="vp9";
-    auto args=apply({ffmpeg_,"-v","error","-y","-f","lavfi","-i",audio?"sine=frequency=440:duration=0.3":"testsrc2=s=320x180:r=30:d=0.2",audio?"-vn":"-an","-threads","1",output},s);
+    auto args=apply({ffmpeg_,"-v","error","-nostdin","-y","-f","lavfi","-i",audio?"sine=frequency=440:duration=0.3":"testsrc2=s=320x180:r=30:d=0.2",audio?"-vn":"-an","-threads","1",output},s);
     const auto encoded=run(args,30); Json result=provenance(s);result["encode_exit_code"]=encoded.at("exit_code"); result["error"]=encoded.at("stderr");
-    if(encoded.at("exit_code")!=0) {result["status"]="unavailable";result["reason"]="runtime_probe_failed";return result;}
+    result["encode_timeout"]=encoded.at("timeout");result["encode_stop_signal"]=encoded.at("stop_signal");result["encode_term_signal"]=encoded.at("term_signal");
+    if(encoded.at("exit_code")!=0) {
+        result["status"]="unavailable";
+        result["reason"]=encoded.at("timeout").get<bool>()?"runtime_probe_timeout":encoded.at("stop_signal").get<int>()?"runtime_probe_stopped":encoded.at("term_signal").get<int>()?"runtime_probe_signalled":"runtime_probe_failed";
+        return result;
+    }
     result["validation"]=validate(output,s.container,s.codec);result["status"]=result.at("validation").at("valid").get<bool>()?"available":"validation_failed";return result;
 }
 Selection MediaCapabilityManager::select(const Json& request) {
