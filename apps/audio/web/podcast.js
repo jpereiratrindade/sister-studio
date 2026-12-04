@@ -84,33 +84,34 @@ function add(asset) {
   changed(); drawClips();
 }
 const compatiblePreviews = new Map();
-function compatibleVideo(id, status) {
-  if (compatiblePreviews.has(id)) return compatiblePreviews.get(id);
+function compatibleVideo(id, status, resource = "assets") {
+  const key = `${resource}/${id}`;
+  if (compatiblePreviews.has(key)) return compatiblePreviews.get(key);
   const promise = (async () => {
-    let state = await post(`/assets/${id}/preview`, {});
+    let state = await post(`/${resource}/${id}/preview`, {});
     const deadline = Date.now() + 20 * 60 * 1000;
     while (['queued','running'].includes(state.status)) {
       status(`${state.phase}…`);
       if (Date.now() > deadline) throw new Error('A preparação da prévia continua no servidor. Tente novamente em alguns instantes.');
-      await new Promise(resolve => setTimeout(resolve,1200)); state = await api(`/assets/${id}/preview-status`);
+      await new Promise(resolve => setTimeout(resolve,1200)); state = await api(`/${resource}/${id}/preview-status`);
     }
     if (state.status !== 'completed') throw new Error(state.phase || 'Não foi possível preparar a prévia.');
-    return `${apiRoot}/assets/${id}/preview`;
+    return `${apiRoot}/${resource}/${id}/preview`;
   })();
-  compatiblePreviews.set(id,promise); promise.catch(() => compatiblePreviews.delete(id)); return promise;
+  compatiblePreviews.set(key,promise); promise.catch(() => compatiblePreviews.delete(key)); return promise;
 }
-function attachVideoSource(video, id, status = notice) {
+function attachVideoSource(video, id, status = notice, resource = "assets") {
   video.dataset.asset = id; let fallback = false;
   video.onerror = async () => {
     if (fallback) { status('A prévia não pôde ser reproduzida. Consulte o diagnóstico multimídia.'); return; }
     fallback = true; status('Preparando uma prévia compatível para este navegador…');
     try {
-      const source = await compatibleVideo(id,status);
+      const source = await compatibleVideo(id,status,resource);
       if (video.dataset.asset !== id || !video.isConnected) return;
       video.src = source; video.load(); status('Prévia compatível pronta. Clique em reproduzir. Original preservado.');
     } catch (error) { status(error.message); }
   };
-  video.preload = 'metadata'; video.src = `${apiRoot}/assets/${id}/audio`;
+  video.preload = 'metadata'; video.src = `${apiRoot}/${resource}/${id}/${resource === "jobs" ? "mp4" : "audio"}`;
 }
 function drawAssets() {
   const episodeAssets = assets.filter(asset => episodeAssetIds.includes(asset.id));
@@ -226,7 +227,7 @@ async function poll() {
       const hasVideo = report.exports.includes('mp4');
       $('player').hidden = hasVideo; $('video-player').hidden = !hasVideo;
       $('player').src = `${apiRoot}/jobs/${jobId}/wav`;
-      if (hasVideo) $('video-player').src = `${apiRoot}/jobs/${jobId}/mp4`;
+      if (hasVideo) attachVideoSource($('video-player'),jobId,notice,'jobs');
       const measured = report.after;
       $('metrics').textContent = `${report.duration_seconds.toFixed(1)} s · ${measured.integrated_lufs === null ? 'Volume não mensurável (silêncio ou trecho muito curto)' : measured.integrated_lufs.toFixed(1) + ' LUFS'} · pico ${measured.true_peak_dbfs === null ? 'não mensurável' : measured.true_peak_dbfs.toFixed(1) + ' dBTP'}${report.loudness_target_met === false ? '. O volume final não atingiu a tolerância de ±1 LU; confira o áudio e o relatório.' : ''}`;
       $('downloads').replaceChildren();

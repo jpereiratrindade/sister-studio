@@ -754,3 +754,14 @@ associações dos trechos até próximo salvamento. Remover do episódio desfaz 
 a associação, sem apagar original usado por outra edição. Exclusão física permanece
 protegida por referências e pela mesma retenção da sessão. Campo não amplia
 consumidores ou finalidade; mantém classificação e controles já definidos.
+
+
+## Prévia compatível do resultado de podcast
+
+Por solicitação do operador, falha de reprodução do MP4 no navegador pode gerar
+prévia WebM VP9/Opus local a partir do resultado concluído. São os mesmos dados
+audiovisuais restritos, sem nova finalidade, consumidor ou compartilhamento.
+C++20 usa fila e sessão existentes; prévia e temporários ficam sob `var/`,
+com limite de 100 MiB e 30 minutos. A retenção segue os 30 dias da sessão;
+excluir trabalho remove também prévia, aguardando preparação ativa. Original e
+download MP4 permanecem preservados. Responsável local: operador solicitante.

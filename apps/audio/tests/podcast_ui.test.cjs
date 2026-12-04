@@ -152,10 +152,21 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     await page.locator('#sequence-play').click();
     await page.locator('#sequence-monitor').waitFor({state:'visible'});
     await page.locator('#sequence-stop').click();
+    await page.route('**/api/podcast/jobs/*/mp4', route => route.request().resourceType() === 'media' ? route.fulfill({status:200,contentType:'video/mp4',body:'unsupported native result'}) : route.continue());
     await page.locator('#render').click();
     await page.waitForFunction(old => sessionStorage.getItem('podcast.job') !== old,retriedId);
     await page.locator('#video-player').waitFor({state:'visible',timeout:60000});
-    await page.waitForFunction(() => document.querySelector('#video-player').readyState > 0);
+    await page.waitForFunction(() => document.querySelector('#video-player').src.endsWith('/preview') && document.querySelector('#video-player').readyState > 0);
+    await page.locator('#video-player').evaluate(async video => {video.muted=true; await video.play();});
+    await page.waitForFunction(() => document.querySelector('#video-player').getVideoPlaybackQuality().totalVideoFrames > 0);
+    const resultId = await page.evaluate(() => sessionStorage.getItem('podcast.job'));
+    const resultRange = await context.request.get(`${base}/api/podcast/jobs/${resultId}/preview`,{headers:{Range:'bytes=0-1023'}});
+    assert.equal(resultRange.status(),206);
+    assert.equal(resultRange.headers()['content-type'],'video/webm');
+    const outsider = await browser.newContext();
+    await json(await outsider.request.get(`${base}/api/podcast/session`));
+    assert.equal((await outsider.request.get(`${base}/api/podcast/jobs/${resultId}/preview`)).status(),404);
+    await outsider.close();
     assert.ok(await page.getByRole('link',{name:'Baixar MP4',exact:true}).isVisible());
     assert.ok((await page.locator('#video-player').evaluate(video=>video.duration)) > 6.8);
     // Episode lifecycle: a blank new edit, saved reopening and duplicate preserve originals.

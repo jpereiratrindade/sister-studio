@@ -41,6 +41,9 @@
     {"method":"POST", "path":"/api/podcast/jobs/{id}/cancel", "result":"Solicita interrupção e elimina saídas parciais"},
     {"method":"GET", "path":"/api/podcast/jobs/{id}/recipe|report", "result":"Receita; relatório somente após conclusão"},
     {"method":"GET|HEAD", "path":"/api/podcast/jobs/{id}/wav|mp3|ogg|mp4", "result":"Resultado privado com Range; formato ausente retorna 404"},
+    {"method":"POST", "path":"/api/podcast/jobs/{id}/preview", "result":"Enfileira prévia local WebM VP9/Opus do MP4 concluído; mesma sessão e fila, até 3 prévias pendentes"},
+    {"method":"GET", "path":"/api/podcast/jobs/{id}/preview-status", "result":"Estado da prévia compatível do resultado"},
+    {"method":"GET|HEAD", "path":"/api/podcast/jobs/{id}/preview", "result":"WebM privado com Range após conclusão; original MP4 preservado; até 640x640, 24 fps, 100 MiB e 30 minutos; exclusão acompanha trabalho, bloqueada durante preparação"},
     {"method":"DELETE", "path":"/api/podcast/jobs/{id}", "result":"Exclui trabalho terminado, receita e resultados"}
   ],
   "recipe": {

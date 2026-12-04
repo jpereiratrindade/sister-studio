@@ -4,6 +4,11 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
 ## [Não lançado]
 
+### Corrigido
+
+- player do podcast final prepara prévia WebM local quando o navegador não
+  reproduz MP4; download original preservado e prévia excluída com o trabalho.
+
 ### Adicionado
 
 - análise automática do WAV de novas locuções Qwen com relatório de execução,
