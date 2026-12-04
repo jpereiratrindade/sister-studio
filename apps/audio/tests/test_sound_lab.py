@@ -11,8 +11,11 @@ import tempfile
 import time
 import unittest
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request, ProxyHandler, build_opener
 import wave
+
+# This suite only contacts its own loopback HTTP server, never a proxy.
+urlopen = build_opener(ProxyHandler({})).open
 
 ROOT = Path(__file__).resolve().parents[3]
 OWNER = '00000000-0000-4000-8000-000000000001'
@@ -43,13 +46,22 @@ class SoundLabTests(unittest.TestCase):
                                        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try:
-                cls.call('/api/health')
-                break
+                status, health = cls.call('/api/health')
+                if status == 200 and isinstance(health, dict) and health.get('status') == 'ok':
+                    break
             except OSError:
-                time.sleep(.03)
+                pass
+            if cls.process.poll() is not None:
+                break
+            time.sleep(.03)
         else:
             cls.process.terminate()
-            raise RuntimeError('Server unavailable')
+            cls.process.wait(timeout=5)
+            cls.temporary.cleanup()
+            raise RuntimeError('Isolated Sound Lab server did not become ready')
+        if cls.process.poll() is not None:
+            cls.temporary.cleanup()
+            raise RuntimeError('Isolated Sound Lab server exited during startup')
 
     @classmethod
     def tearDownClass(cls):

@@ -127,3 +127,35 @@
  .sound-lab-page.stage-theme-duo .stage-theme-picker{top:auto;bottom:8px;right:6px}
  .sound-lab-page.stage-theme-duo .stage-theme-picker select{max-width:calc(100vw - 64px)}
 }
+
+/* Theme selector belongs to the live title bar, not to the illustrated stage. */
+.sound-lab-page .app-topbar .topbar-theme-picker{display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#dbe8f8;font-size:11px;flex:0 1 auto;min-width:0}
+.sound-lab-page .app-topbar #lab-theme{font:inherit;color:#f1f6ff;background:#12263c;border:1px solid #7899b8;border-radius:7px;padding:5px 8px;min-height:30px;width:auto;max-width:100%;color-scheme:dark}
+.sound-lab-page .app-topbar #lab-theme:focus-visible{outline:3px solid #9edaff;outline-offset:2px}
+.sound-lab-page .app-topbar .top-actions{margin-left:auto;gap:8px;min-width:0}
+.sound-lab-page .app-topbar .mini-brand{flex-shrink:0}
+.sound-lab-page .app-topbar .top-center-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:1250px){
+ .sound-lab-page .app-topbar .top-center-label{display:none}
+}
+@media(max-width:900px){
+ .sound-lab-page .app-topbar .top-actions>span.top-button,.sound-lab-page .app-topbar .account-name{display:none}
+}
+@media(max-width:930px){
+ .sound-lab-page.stage-theme.stage-theme-duo .stage-banner{padding-bottom:16px}
+}
+@media(max-width:620px){
+ .sound-lab-page .app-topbar{gap:8px;padding-inline:10px}
+ .sound-lab-page .app-topbar .top-actions{gap:4px;flex:1;justify-content:flex-end}
+ .sound-lab-page .app-topbar .topbar-theme-picker{flex:0 1 auto;gap:4px}
+ .sound-lab-page .app-topbar .top-actions>a.top-button{display:none}
+ .sound-lab-page .app-topbar #lab-theme{width:clamp(112px,43vw,186px)}
+}
+@media(max-width:400px){
+ .sound-lab-page .app-topbar .mini-brand{gap:5px}
+ .sound-lab-page .app-topbar .mini-brand svg{width:24px;height:24px}
+ .sound-lab-page .app-topbar .brand-text strong{font-size:12px}
+ .sound-lab-page .app-topbar .brand-super{font-size:8px}
+ .sound-lab-page .app-topbar .topbar-theme-picker{font-size:10px}
+ .sound-lab-page .app-topbar #lab-theme{width:clamp(100px,39vw,155px);padding-inline:4px}
+}

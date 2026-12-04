@@ -195,11 +195,14 @@ Json MediaCapabilityManager::sample(const Selection& s,const std::string& destin
     result["validation"]=validate(output,s.container,s.codec);result["status"]=result.at("validation").at("valid").get<bool>()?"available":"validation_failed";return result;
 }
 Selection MediaCapabilityManager::select(const Json& request) {
-    const auto listed=inventory(false);Json attempts=Json::array();
+    // Selection needs only the encoder listing and the real encode/decode probe.
+    const auto listing=run({ffmpeg_,"-hide_banner","-encoders"},10);
+    if(listing.at("exit_code")!=0)throw std::runtime_error("Could not enumerate media encoders: "+listing.at("stderr").get<std::string>());
+    const auto encoders=names(listing.at("stdout"));Json attempts=Json::array();
     for(auto s:candidates(request)) {
         if(request.contains("exclude")&&contains(request.at("exclude"),s.encoder+"@"+s.device)) continue;
         if(request.contains("encoder")&&request.at("encoder")!=s.encoder)continue;
-        if(!contains(listed.at("encoders"),s.encoder)){attempts.push_back({{"encoder",s.encoder},{"status","unavailable"},{"reason","encoder_not_advertised"}});continue;}
+        if(!contains(encoders,s.encoder)){attempts.push_back({{"encoder",s.encoder},{"status","unavailable"},{"reason","encoder_not_advertised"}});continue;}
         auto test=sample(s);attempts.push_back(test);
         if(test.at("status")=="available") {s.evidence={{"request",request},{"attempts",attempts}};return s;}
         if(test.at("status")=="validation_failed")throw std::runtime_error("Encoder produced an invalid file: "+s.encoder);

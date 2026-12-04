@@ -56,3 +56,12 @@ test('all options and both image references are available', () => {
   assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
   assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
 });
+
+test('theme picker is in the title bar and the band keeps its internal id', () => {
+  const html = fs.readFileSync(path.join(web, 'sound-lab.html'), 'utf8');
+  const topbar = html.match(/<header class="app-topbar">[\s\S]*?<\/header>/);
+  assert.ok(topbar, 'title bar must exist');
+  assert.match(topbar[0], /<select id="lab-theme">/);
+  assert.match(topbar[0], /<option value="bunny-duo">The Killer Bunny Band<\/option>/);
+  assert.equal((html.match(/id="lab-theme"/g) || []).length, 1);
+});

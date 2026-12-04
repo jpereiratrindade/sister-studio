@@ -200,6 +200,8 @@ if(BUILD_TESTING)
     endif()
     find_program(NODE_EXE NAMES node)
     if(NODE_EXE)
+        add_test(NAME sister_sound_lab_theme_tests
+            COMMAND ${NODE_EXE} --test ${CMAKE_CURRENT_SOURCE_DIR}/tests/sound_lab_themes.test.cjs)
         add_test(NAME sister_gpu_observe_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_GPU_OBSERVE=$<TARGET_FILE:sister_gpu_observe>"
@@ -208,6 +210,7 @@ if(BUILD_TESTING)
     add_test(NAME sister_voice_speakers_tests COMMAND sister_voice_speakers_tests)
     add_test(NAME sister_voice_fidelity_tests COMMAND sister_voice_fidelity_tests)
     add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)
+    set_tests_properties(sister_podcast_tests PROPERTIES TIMEOUT 900)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
     add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)
 endif()
