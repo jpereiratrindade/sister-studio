@@ -4,6 +4,10 @@ const $ = id => document.getElementById(id);
 let names = {kick:'Bumbo',snare:'Caixa',hat_closed:'Chimbal fechado',hat_open:'Chimbal aberto',tom:'Tom',floor_tom:'Surdo',crash:'Crash',rim:'Aro'};
 let score = null, record = null, bar = 0, dirty = false, busy = false, records = [], audioUrl = '', sounding = null;
 const copy = value => JSON.parse(JSON.stringify(value));
+// Fall back to legacy limits until the server publishes its actual capabilities.
+let limits = {bars:32,seconds:120,json_bytes:262144};
+const scoreSeconds = (bars,bpm=score.timing.bpm) => bars*score.timing.beats_per_bar*60/bpm;
+const mayAddBar = () => score.bars.length<limits.bars && scoreSeconds(score.bars.length+1)<=limits.seconds;
 let source=null, sourceText=null, pendingImport=null;
 let statusTimer;
 const status = (message, persistent=false) => { clearTimeout(statusTimer);$('lab-status').textContent = message;if(!persistent)statusTimer=setTimeout(()=>{$('lab-status').textContent='';},8000); };
@@ -40,7 +44,7 @@ function draw() {
  $('bar-heading').textContent='Compasso '+(bar+1)+' / '+score.bars.length;
  $('bar-label').value=current.label||'';$('bar-silence').checked=!!current.silence;
  $('prev-bar').disabled=bar===0;$('next-bar').disabled=bar===score.bars.length-1;
- $('remove-bar').disabled=score.bars.length===1;$('add-bar').disabled=score.bars.length===32;
+ $('remove-bar').disabled=score.bars.length===1;$('add-bar').disabled=!mayAddBar();
  $('bar-select').replaceChildren(...score.bars.map((item,i)=>{const option=document.createElement('option');option.value=i;option.textContent=(i+1)+' · '+(item.label||'Sem nome');return option;}));$('bar-select').value=bar;
  const grid=document.createElement('div');grid.className='sequence-grid';grid.style.gridTemplateColumns=`140px repeat(${t.steps_per_bar},minmax(30px,1fr))`;
  const corner=document.createElement('span');grid.append(corner);
@@ -74,12 +78,12 @@ $('demo-project').onclick=()=>run(async()=>{if(await leave()){editor(demo());sta
 $('back-home').onclick=()=>run(home);$('nav-lab-home').onclick=$('resume-editor').onclick=()=>{if(!score)return;hideLibrary();};$('nav-library').onclick=()=>run(async()=>{await home();if($('lab-editor').hidden)$('projects').scrollIntoView({behavior:'instant'});});
 $('save-project').onclick=()=>run(async()=>{const snapshot=copy(score);const saved=record?await api('projects/'+record.id,'PUT',{version:record.version,score:snapshot}):await api('projects','POST',{score:snapshot,source:source||snapshot,...(sourceText?{source_text:sourceText}:{})});record=saved;dirty=JSON.stringify(score)!==JSON.stringify(snapshot);$('save-state').textContent=dirty?'Alterações não salvas':'Projeto salvo · versão '+saved.version;status('Projeto salvo neste Studio.');});
 $('score-title').oninput=()=>{score.title=$('score-title').value;changed();};
-$('score-bpm').onchange=()=>{const value=Number($('score-bpm').value);if(!Number.isInteger(value)||value<40||value>240||score.bars.length*score.timing.beats_per_bar*60/value>120){$('score-bpm').value=score.timing.bpm;status('Use BPM de 40 a 240 e duração de até 120 segundos.');return;}score.timing.bpm=value;changed();};
+$('score-bpm').onchange=()=>{const value=Number($('score-bpm').value);if(!Number.isInteger(value)||value<40||value>240||scoreSeconds(score.bars.length,value)>limits.seconds){$('score-bpm').value=score.timing.bpm;status('Use BPM de 40 a 240 e duração de até '+limits.seconds+' segundos.');return;}score.timing.bpm=value;changed();$('add-bar').disabled=!mayAddBar();};
 $('score-seed').onchange=()=>{const value=Number($('score-seed').value);if(!Number.isInteger(value)||value<0||value>2147483647){$('score-seed').value=score.seed; $('render-state').textContent='';status('Semente deve ser um inteiro de 0 a 2147483647.');return;}score.seed=value;if(score.render?.seed!==undefined)score.render.seed=value;changed();};
 $('bar-label').oninput=()=>{const value=$('bar-label').value;if(value)score.bars[bar].label=value;else delete score.bars[bar].label;changed();};
 $('bar-silence').onchange=()=>{const current=score.bars[bar];if($('bar-silence').checked&&Object.values(current.tracks).some(notes=>notes.length)&&!window.confirm('Marcar silêncio absoluto remove as notas deste compasso. Continuar?')){$('bar-silence').checked=false;return;}current.silence=$('bar-silence').checked;if(current.silence)current.tracks={};changed();draw();};
 $('bar-select').onchange=()=>{bar=Number($('bar-select').value);draw();};$('prev-bar').onclick=()=>{if(bar>0){bar--;draw();}};$('next-bar').onclick=()=>{if(bar<score.bars.length-1){bar++;draw();}};
-$('add-bar').onclick=()=>{if(score.bars.length>=32||(score.bars.length+1)*score.timing.beats_per_bar*60/score.timing.bpm>120){status('Limite: 32 compassos e 120 segundos.');return;}if(score.timing.bar_count!==undefined)score.timing.bar_count=score.bars.length+1;score.bars.push({bar:score.bars.length+1,tracks:{}});bar=score.bars.length-1;changed();draw();};
+$('add-bar').onclick=()=>{if(!mayAddBar()){status('Limite: '+limits.bars+' compassos e '+limits.seconds+' segundos.');return;}if(score.timing.bar_count!==undefined)score.timing.bar_count=score.bars.length+1;score.bars.push({bar:score.bars.length+1,tracks:{}});bar=score.bars.length-1;changed();draw();};
 $('remove-bar').onclick=()=>{if(score.bars.length===1||!window.confirm('Remover este compasso e suas notas?'))return;if((score.controls||[]).some(c=>c.bar>=bar+1)){status('Remova os cortes deste compasso e dos seguintes antes de remover o compasso.');return;}score.bars.splice(bar,1);if(score.timing.bar_count!==undefined)score.timing.bar_count=score.bars.length;score.bars.forEach((item,index)=>item.bar=index+1);bar=Math.min(bar,score.bars.length-1);changed();draw();};
 $('play-score').onclick=()=>run(async()=>listen(score));$('export-wav').onclick=()=>run(async()=>{status('Renderizando WAV…');download(await api('render','POST',copy(score)),'wav');status('WAV exportado.');});$('export-json').onclick=()=>run(async()=>{const result=await api('validate','POST',score);download(new Blob([JSON.stringify(result.score,null,2)],{type:'application/json'}),'json');status('Partitura JSON exportada.');});
 function openImport(text='') {pendingImport=null;$('import-text').value=text;$('import-report').textContent='Valide para conferir compatibilidade antes de importar.';$('confirm-import').disabled=true;$('import-dialog').showModal();}
@@ -118,5 +122,5 @@ window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();
 window.addEventListener('hashchange',()=>{if(location.hash==='#home'&&!$('lab-editor').hidden)run(async()=>{if(await leave()){dirty=false;stop();$('lab-home').hidden=false;$('lab-editor').hidden=true;await list();}else location.hash='editor';});});
 function cursor(){if(sounding&&!$('score-audio').paused){const t=sounding.timing;const steps=$('score-audio').currentTime/(60/t.bpm*t.beats_per_bar/t.steps_per_bar);const activeBar=Math.floor(steps/t.steps_per_bar);if(!$('lab-editor').hidden&&$('follow-playback').checked&&activeBar<score.bars.length&&activeBar!==bar){bar=activeBar;draw();}for(const cell of document.querySelectorAll('.sequence-step'))cell.classList.toggle('playing',activeBar===bar&&Number(cell.dataset.step)===Math.floor(steps)%t.steps_per_bar);}else document.querySelectorAll('.playing').forEach(cell=>cell.classList.remove('playing'));requestAnimationFrame(cursor);}requestAnimationFrame(cursor);
 function hideLibrary(){if(!$('lab-editor').hidden)return;if(record)editor(record.score,record);else{editor(demo());dirty=false;bar=1;draw();$('save-state').textContent='Demonstração Pulso azul · salve para guardar sua edição';}}
-run(async()=>{editor(demo());dirty=false;bar=1;draw();$('save-state').textContent='Demonstração Pulso azul · salve para guardar sua edição';try{const caps=await api('capabilities');const labels=names;names=Object.fromEntries(caps.instruments.map(id=>[id,labels[id]||id]));draw();}catch(error){if(error.status!==404)throw error;}await list();});
+run(async()=>{editor(demo());dirty=false;bar=1;draw();$('save-state').textContent='Demonstração Pulso azul · salve para guardar sua edição';try{const caps=await api('capabilities');limits={...limits,...caps.limits};const labels=names;names=Object.fromEntries(caps.instruments.map(id=>[id,labels[id]||id]));draw();}catch(error){if(error.status!==404)throw error;}await list();});
 })();

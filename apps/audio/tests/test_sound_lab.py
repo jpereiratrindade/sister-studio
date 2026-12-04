@@ -135,7 +135,7 @@ class SoundLabTests(unittest.TestCase):
                      lambda s: s['bars'][0]['tracks'].update(kick=[[0, 128]]),
                      lambda s: s['bars'][0]['tracks'].update(kick=[[0, 90], [0, 80]]),
                      lambda s: s['bars'][0].update(bar=2), lambda s: s.update(title='<unsafe>\n'),
-                     lambda s: s.update(bars=[dict(bar=i+1, tracks={}) for i in range(33)])]
+                     lambda s: s.update(bars=[dict(bar=i+1, tracks={}) for i in range(257)])]
         for mutate in mutations:
             value = score()
             mutate(value)
@@ -162,8 +162,53 @@ class SoundLabTests(unittest.TestCase):
         self.assertEqual(self.call('/api/sound-lab/projects/' + 'e'*32)[0], 404)
         value = score()
         value['timing']['bpm'] = 40
-        value['bars'] = [dict(bar=i+1, tracks={}) for i in range(32)]
+        value['bars'] = [dict(bar=i+1, tracks={}) for i in range(71)]
         self.assertEqual(self.call('/api/sound-lab/validate', 'POST', value)[0], 400)
+
+    def test_long_score_import_render_save(self):
+        # Original synthetic fixture: tests capacity without copying a musical work.
+        value = score()
+        value['title'] = 'Long score capacity fixture'
+        value['timing']['bpm'] = 123
+        value['bars'] = [dict(bar=i+1, label=f'Capacity test {i+1}', tracks={}) for i in range(182)]
+        for item in value['bars'][:8]:
+            item['silence'] = True
+        for item in value['bars'][8:]:
+            item['tracks'] = {'kick': [[0,80],[3,80],[8,80],[11,80]],
+                              'snare': [[4,90],[12,90]],
+                              'hat_closed': [[i,60] for i in range(0,16,2)]}
+        caps = self.call('/api/sound-lab/capabilities')[1]['limits']
+        self.assertEqual(caps['bars'], 256)
+        self.assertEqual(caps['seconds'], 420)
+        status, validated = self.call('/api/sound-lab/validate', 'POST', value)
+        self.assertEqual(status, 200, validated)
+        normalized = validated['score']
+        self.assertEqual(normalized['bars'], value['bars'])
+        source_text = json.dumps(value, indent=2, ensure_ascii=False)
+        # Valid whitespace is retained as part of the original source; exercise the larger envelope.
+        source_text += ' ' * max(0, 220000-len(source_text.encode()))
+        payload = dict(score=normalized, source=value, source_text=source_text)
+        self.assertGreater(len(json.dumps(payload).encode()), 262144)
+        status, saved = self.call('/api/sound-lab/projects', 'POST', payload)
+        self.assertEqual(status, 201, str(saved)[:400])
+        try:
+            status, recovered = self.call('/api/sound-lab/projects/'+saved['id'])
+            self.assertEqual(status, 200)
+            self.assertEqual(recovered['source_text'], source_text)
+            self.assertEqual(recovered['score']['bars'], value['bars'])
+            request = Request(f'http://127.0.0.1:{self.port}/api/sound-lab/render',
+                              data=json.dumps(normalized).encode(), headers={'Content-Type':'application/json'}, method='POST')
+            with urlopen(request, timeout=90) as response:
+                data = response.read()
+            with wave.open(io.BytesIO(data)) as audio:
+                self.assertEqual(audio.getnframes(), round(182*4*60/123*44100))
+                self.assertEqual(audio.getnchannels(), 2)
+                self.assertEqual(audio.getframerate(), 44100)
+                self.assertFalse(any(audio.readframes(44100)))
+                audio.setpos(round(181*4*60/123*44100))
+                self.assertTrue(any(audio.readframes(44100)))
+        finally:
+            self.call('/api/sound-lab/projects/'+saved['id'], 'DELETE', {'version':saved['version']})
 
     def fixture(self):
         return json.loads((ROOT / 'apps/audio/web/assets/sound-lab/killer_bunny_groove_original.json').read_text())

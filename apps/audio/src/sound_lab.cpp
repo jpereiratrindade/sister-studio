@@ -17,6 +17,12 @@ namespace sister_audio::sound_lab {
 using Json = nlohmann::json;
 namespace {
 constexpr int rate = 44100;
+constexpr std::size_t max_bars = 256;
+constexpr double max_duration = 420;
+constexpr std::size_t max_events = 4096;
+constexpr double max_voice_seconds = 1536;
+constexpr std::size_t max_score_bytes = 262144;
+constexpr std::size_t max_project_request_bytes = 1024 * 1024;
 constexpr double pi = 3.14159265358979323846;
 const std::array<std::string, 8> instruments = {
     "kick", "snare", "hat_closed", "hat_open", "tom", "floor_tom", "crash", "rim"};
@@ -114,7 +120,9 @@ Json capabilities() {
         {"contract_version", "0.1.0"}, {"instrument_bank", "procedural-drums-v1"},
         {"instruments", instruments}, {"aliases", {{"tom_high", "tom"}}},
         {"applied", {"gain", "pan", "master_gain", "cut_all_tails", "silence", "seed"}},
-        {"limits", {{"events",2048},{"seconds",120},{"json_bytes",262144},{"json_depth",32}}},
+        {"limits", {{"bars",max_bars},{"events",max_events},{"seconds",max_duration},
+                     {"voice_seconds",max_voice_seconds},{"json_bytes",max_score_bytes},
+                     {"project_request_bytes",max_project_request_bytes},{"json_depth",32}}},
         {"canonicalization", "sister-json-sorted-v1: nlohmann compact sorted-key UTF-8 dump"}};
 }
 Json provenance(const Json& source, const Json& normalized) {
@@ -194,9 +202,9 @@ Json validate(Json score) {
     const int steps = integer(timing.at("steps_per_bar"), 4, 32);
     require(steps % beats == 0, "Passos devem ser divisíveis pelo número de tempos.");
     auto& bars = score.at("bars");
-    require(bars.is_array() && !bars.empty() && bars.size() <= 32, "Use de 1 a 32 compassos.");
+    check(bars.is_array() && !bars.empty() && bars.size() <= max_bars,"/bars","Use de 1 a "+std::to_string(max_bars)+" compassos.","BAR_LIMIT");
     if(timing.contains("bar_count")) check(timing["bar_count"].is_number_integer() && timing["bar_count"]==bars.size(),"/timing/bar_count","Número de compassos divergente.");
-    require(duration(score) <= 120, "Duração máxima: 120 segundos.");
+    check(duration(score) <= max_duration,"/timing","Duração máxima: "+std::to_string(static_cast<int>(max_duration))+" segundos.","DURATION_LIMIT");
     std::size_t events = 0;
     double voice_seconds = 0;
     for (std::size_t index = 0; index < bars.size(); ++index) {
@@ -243,7 +251,9 @@ Json validate(Json score) {
             for(const auto& notes:bars[b-1]["tracks"]) for(const auto& note:notes) check(note[0]!=step,"/controls","Ataque simultâneo ao corte é ambíguo.","CUT_ATTACK_COLLISION");
         }
     }
-    require(events <= 2048 && voice_seconds <= 256 && score.dump().size() <= 262144, "Partitura excede o limite.");
+    check(events <= max_events,"/bars","Quantidade de eventos excede "+std::to_string(max_events)+".","EVENT_LIMIT");
+    check(voice_seconds <= max_voice_seconds,"/bars","Orçamento de síntese excede "+std::to_string(static_cast<int>(max_voice_seconds))+" segundos de voz.","VOICE_BUDGET_LIMIT");
+    check(score.dump().size() <= max_score_bytes,"","Partitura excede 256 KiB.","SCORE_SIZE_LIMIT");
     return score;
 }
 
@@ -350,7 +360,11 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
         if(action=="capabilities" && request.method=="GET") return reply(200,capabilities());
         Json body;
         if (request.method == "POST" || request.method == "PUT" || request.method == "DELETE") {
-            require(request.body.size() <= 262144, "Requisição excede 256 KiB.");
+            // A criação preserva score, source e source_text; cada partitura mantém seu limite.
+            const auto request_limit = ((action == "projects" && request.method == "POST") ||
+                (action.rfind("projects/", 0) == 0 && request.method == "PUT"))
+                ? max_project_request_bytes : max_score_bytes;
+            check(request.body.size() <= request_limit,"","Requisição excede "+std::to_string(request_limit/1024)+" KiB.","REQUEST_SIZE_LIMIT");
             int depth = 0;
             bool quoted = false, escaped = false;
             for (const char character : request.body) {
@@ -398,6 +412,7 @@ PodcastResponse handle(const PodcastRequest& request, const std::filesystem::pat
             if(body.contains("score") && body.contains("source_text")) {
                 check(body["source_text"].is_string(),"/source_text","Esperado texto JSON original.");
                 const auto original=body["source_text"].get<std::string>();
+                check(original.size()<=max_score_bytes,"/source_text","Fonte original excede 256 KiB.","SOURCE_SIZE_LIMIT");
                 check(Json::parse(original)==source,"/source_text","Texto original difere da fonte.");
                 record["source_text"]=original;record["source_bytes_sha256"]=hash(original);
             }
