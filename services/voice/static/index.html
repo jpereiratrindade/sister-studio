@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
-  <link rel="stylesheet" href="/static/style.css?v=voice-settings-1">
+  <link rel="stylesheet" href="/static/style.css?v=creative-1">
 </head>
 <body>
   <div class="app-shell">
@@ -22,15 +22,16 @@
     </header>
 
     <aside class="sidebar" aria-label="Navegação principal">
-      <nav>
-        <span class="nav-section-title">Funcionalidades</span>
-<a id="podcast-module-link" class="nav-item app-item" href="http://127.0.0.1:18013/podcast.html">Podcast</a><a id="media-settings-link" class="nav-item app-item" href="http://127.0.0.1:18013/settings.html">Configurações</a>
-        <a id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
-        <a id="podcastLink" href="http://127.0.0.1:18013/podcast.html"><svg viewBox="0 0 24 24"><path d="M4 8h6v8H4zM14 5h6v14h-6M10 12h4"/></svg>Montar podcast</a>
-        <a class="active" href="/"><svg viewBox="0 0 24 24"><path d="M4 13h3l2-7 4 13 2-8 2 5h3"/></svg>Voz</a>
-        <a id="videoLink" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2z"/></svg>Vídeo</a>
+      <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
+        <span class="nav-section-title">Estúdios criativos</span>
+        <div class="studio-destinations">
+<a class="studio-destination nav-item app-item" data-studio="podcast" id="podcastLink" href="http://127.0.0.1:18013/podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
+          <a class="studio-destination nav-item app-item selected active" data-studio="voice" id="voiceLink" href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="composition" id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="video" id="videoLink" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a>
+        </div>
         <div class="context-nav">
-          <span class="nav-section-title">Voz</span>
+          <span class="nav-section-title">Área de trabalho</span>
           <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
           <a class="context-link subitem" href="#voiceLab">Perfis de voz</a>
           <a class="context-link subitem" href="#transcription">Transcrição de áudio e vídeo</a>
@@ -38,6 +39,7 @@
           <a class="context-link subitem" href="#voiceSettings">Configurações de voz</a>
           <a class="context-link subitem" href="#tips">Boas práticas</a>
         </div>
+        <a id="media-settings-link" class="studio-settings nav-item" href="http://127.0.0.1:18013/settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
       </nav>
       <div class="sidebar-meta">
         <span>PROCESSAMENTO</span>

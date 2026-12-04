@@ -90,7 +90,7 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     await page.reload();
     assert.equal(await page.evaluate(() => sessionStorage.getItem('podcast.job')),id);
     await page.waitForFunction(()=>window.podcastReady);
-    if(await page.locator('#episodes-home').isVisible()) { await page.locator('.episode-record').first().getByRole('button',{name:'Abrir',exact:true}).click(); await page.getByRole('button',{name:'Acompanhar / ouvir',exact:true}).first().click(); }
+    if(await page.locator('#episodes-home').isVisible()) { await page.locator('.episode-record').first().getByRole('button',{name:/^Abrir episódio:/}).click(); await page.getByRole('button',{name:'Acompanhar / ouvir',exact:true}).first().click(); }
     assert.equal(await page.locator('#clip-dialog').isVisible(),false);
     await page.locator('#result').waitFor({state:'visible',timeout:35000}).catch(async error => { console.log(await page.locator('#notice').textContent(), await page.locator('#phase').textContent(), await json(await context.request.get(`${base}/api/podcast/jobs/${id}`))); throw error; });
     assert.equal(await page.locator('#cancel').isVisible(),false);
@@ -184,14 +184,14 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     await page.waitForFunction(() => !episodes.dirty && !episodes.saving);
     if (!(await page.locator('#episodes-home').isVisible())) await page.locator('#open-episode').click();
     await page.locator('#episode-search').fill(savedTitle);
-    await page.locator('.episode-record:visible').getByRole('button',{name:'Abrir',exact:true}).click();
+    await page.locator('.episode-record:visible').getByRole('button',{name:/^Abrir episódio:/}).click();
     await page.waitForFunction(id => episodes.current?.id === id,savedEpisode);
     assert.equal(await page.locator('.clip').count(),3);
     await page.reload();
     await page.waitForFunction(id => episodes.ready && episodes.current?.id === id,savedEpisode);
     assert.equal(await page.locator('.clip').count(),3);
     await page.locator('#episode-search').fill(savedTitle);
-    await page.locator('.episode-record:visible').getByRole('button',{name:'Abrir',exact:true}).click();
+    await page.locator('.episode-record:visible').getByRole('button',{name:/^Abrir episódio:/}).click();
     // A remote update must surface a conflict, never overwrite silently.
     const record = await json(await context.request.get(`${base}/api/podcast/episodes/${savedEpisode}`));
     await json(await context.request.put(`${base}/api/podcast/episodes/${savedEpisode}`,{data:{version:record.version,recipe:{...record.recipe,title:'Título em outra aba'}}}));
@@ -205,6 +205,7 @@ test('podcast: upload, edit, refresh, render, range, session scope and cancellat
     assert.equal(await page.locator('.clip').count(),3);
     if (!(await page.locator('#episodes-home').isVisible())) await page.locator('#open-episode').click();
     await page.locator('#episode-search').fill('Outro episódio');
+    await page.locator('.episode-record:visible summary').click();
     await page.locator('.episode-record:visible').getByRole('button',{name:'Excluir',exact:true}).click();
     await page.locator('#confirm-delete-episode').click();
     await page.waitForFunction(()=>!document.querySelector('#episode-delete-dialog').open);

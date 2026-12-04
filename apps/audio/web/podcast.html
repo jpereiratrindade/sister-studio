@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Montar podcast</title>
-  <link rel="stylesheet" href="styles.css?v=0.3.0-alpha.10">
-  <link rel="stylesheet" href="podcast.css?v=0.3.0-alpha.20">
+  <link rel="stylesheet" href="styles.css?v=creative-1">
+  <link rel="stylesheet" href="podcast.css?v=creative-1">
   <script src="podcast-editor.js?v=0.3.0-alpha.20" defer></script>
-  <script src="podcast-episodes.js?v=0.3.0-alpha.20" defer></script>
+  <script src="podcast-episodes.js?v=creative-1" defer></script>
   <script src="podcast.js?v=0.3.0-alpha.20" defer></script>
 </head>
 <body>
@@ -42,23 +42,17 @@
     </header>
 
     <aside class="sidebar">
-      <nav aria-label="Navegação do Sister-Studio">
-        <span class="nav-section-title">Funcionalidades</span>
-        <a class="nav-item app-item" href="./">
-          <svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/><circle cx="4" cy="8" r="2"/><circle cx="9" cy="4" r="2"/><circle cx="14" cy="11" r="2"/><circle cx="19" cy="6" r="2"/></svg>
-          Composição
-        </a>
-        <a class="nav-item app-item" id="voice-module-link" href="https://127.0.0.1:18043/">
-          <svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>
-          Voz
-        </a>
-        <a class="nav-item app-item" id="video-module-link" href="http://127.0.0.1:18014/">
-          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2zM7 9h6M7 13h4"/></svg>
-          Vídeo
-        </a>
-        <a class="nav-item app-item selected" href="podcast.html">Podcast</a>
-        <a class="nav-item app-item" href="settings.html">Configurações</a>
-        <div class="context-menu active" data-context="podcast"><span class="nav-section-title">Podcast</span><button id="podcast-home-link" class="nav-item subitem selected" type="button">Meus episódios</button></div>
+      <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
+        <span class="nav-section-title">Estúdios criativos</span>
+        <div class="studio-destinations">
+<a class="studio-destination nav-item app-item selected active" data-studio="podcast" id="podcast-module-link" href="podcast.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="voice" id="voice-module-link" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="composition" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="video" id="video-module-link" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a>
+        </div>
+        <div class="context-menu active" data-context="podcast">
+        <span class="nav-section-title">Área de trabalho</span><button id="podcast-home-link" class="nav-item subitem selected" type="button">Meus episódios</button></div>
+        <a id="media-settings-link" class="studio-settings nav-item" href="settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
       </nav>
       <div class="sidebar-footer">
         <span>Modo local</span>
@@ -76,9 +70,9 @@
         <header class="home-heading"><div><span class="eyebrow">Podcast · Biblioteca de produção</span><h1 id="episodes-title">Seus episódios. Seu estúdio.</h1><p>Organize produções de áudio e vídeo. Abra um episódio para continuar ou comece uma nova história.</p></div><div class="editor-toolbar"><button id="resume-episode" type="button" hidden>Retomar rascunho</button><button id="home-new-episode" type="button" class="transport-primary">+ Novo episódio</button></div></header>
         <div class="creative-banner"><div><span class="eyebrow">Ideias ganham voz. Histórias ganham forma.</span><h2>Um espaço para experimentar.</h2><p>Combine vozes, imagens e pausas. Encontre o ritmo da sua próxima produção.</p></div><svg class="creative-art" viewBox="0 0 580 180" aria-hidden="true"><defs><linearGradient id="creative-flow" x1="0" x2="1"><stop stop-color="#169b98"/><stop offset="1" stop-color="#3884b6"/></linearGradient></defs><g fill="none" stroke="#bfd8e6"><ellipse cx="290" cy="90" rx="225" ry="66"/><ellipse cx="290" cy="90" rx="155" ry="83" transform="rotate(-12 290 90)"/><path d="M12 90h556" stroke-dasharray="3 8"/></g><g stroke="url(#creative-flow)" stroke-width="6" stroke-linecap="round"><path d="M55 82v16m14-28v40m14-52v64m14-39v14m14-64v114m14-91v68m14-105v142m14-113v84m14-60v36m14-26v16m14-60v104m14-87v70m14-51v32m14-72v112m14-127v142m14-104v66m14-41v16m14-31v46m14-65v84m14-115v146m14-123v100m14-73v48m14-31v14m14-60v106m14-88v70m14-102v134m14-98v62m14-43v24m14-61v98m14-73v48m14-32v16"/></g><g transform="translate(425 23) rotate(9)"><rect width="115" height="82" rx="14" fill="#fff" stroke="#bed4e3"/><rect x="10" y="10" width="95" height="62" rx="8" fill="#e0f0ef"/><path d="m49 27 25 14-25 14z" fill="#15827f"/></g><circle cx="48" cy="34" r="8" fill="#d2b870"/><circle cx="537" cy="140" r="5" fill="#169b98"/><path d="M495 142h18m-9-9v18" stroke="#4384ae" stroke-width="2"/></svg></div>
         <div class="home-metrics"><div><span>Episódios salvos</span><strong id="home-total">0</strong></div><div><span>Podcasts de áudio</span><strong id="home-audio">0</strong></div><div><span>Podcasts com vídeo</span><strong id="home-video">0</strong></div></div>
-        <section class="panel home-library"><div class="home-library-heading"><div><h2>Biblioteca de episódios</h2><p class="hint">Cada registro mantém sua própria edição. Salvar um episódio não altera os demais.</p></div><a href="settings.html">Diagnóstico multimídia</a></div>
+        <section class="panel home-library"><div class="home-library-heading"><div><h2>Biblioteca de episódios</h2><p class="hint">Escolha uma capa e continue sua história.</p></div><a href="settings.html">Diagnóstico multimídia</a></div>
         <div class="home-filters"><label for="episode-search">Buscar episódio<input id="episode-search" type="search" placeholder="Pesquisar pelo título…"></label><label for="episode-type-filter">Tipo<select id="episode-type-filter"><option value="all">Todos os formatos</option><option value="audio">Áudio</option><option value="video">Vídeo</option></select></label><label for="episode-sort">Ordenar<select id="episode-sort"><option value="recent">Alterados recentemente</option><option value="title">Título de A a Z</option></select></label></div>
-        <p id="episodes-error" role="alert"></p><div class="record-columns" aria-hidden="true"><span>Episódio</span><span>Ações</span></div><div id="episode-records"></div><p id="episode-search-empty" class="empty" hidden>Nenhum episódio corresponde aos filtros. Tente outro título ou formato.</p></section>
+        <p id="episodes-error" role="alert"></p><div id="episode-records"></div><p id="episode-search-empty" class="empty" hidden>Nenhum episódio corresponde aos filtros. Tente outro título ou formato.</p></section>
         <p class="hint home-retention">Armazenamento local · Episódios vinculados à sessão deste navegador · Retenção de 30 dias sem atividade. Exporte os resultados para arquivar.</p>
       </section>
       <div id="episode-workspace" hidden>

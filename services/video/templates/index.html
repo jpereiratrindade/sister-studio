@@ -102,7 +102,53 @@
     .nav-section-title { display:block; padding:10px 12px 5px; color:#63849d; font-size:7px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }.context-nav { margin-top:8px; padding-top:7px; border-top:1px solid #ffffff12; }.nav-item.subitem { padding:7px 12px 7px 29px; font-size:11px; }.nav-item.subitem::before { width:5px; height:5px; margin-left:-13px; content:""; background:currentColor; border-radius:50%; opacity:.55; }
     .sidebar-footer { display:flex; flex-direction:column; padding:0 10px; }.sidebar-footer span { color:#63849d; font-size:7px; font-weight:800; letter-spacing:.13em; }.sidebar-footer strong { margin-top:5px; color:#bbd3e2; font-size:10px; }.sidebar-footer small { margin-top:4px; color:#58778f; font-size:8px; }
     @media(max-width:850px) { .system-layout { padding-left:0; }.app-topbar { grid-template-columns:1fr auto; }.top-center-label { display:none; }.sidebar { display:none; }.workspace { padding:24px 16px 52px; }.page-heading { align-items:start; flex-direction:column; } .layout { grid-template-columns:1fr; } .scene-grid { grid-template-columns:1fr; } body::before { left:0; } }
-  </style>
+  /* Consistent studio switcher across the three isolated web shells. */
+.sidebar { background: radial-gradient(ellipse at 0 0,#203b4b 0,transparent 65%),#101f2c; overflow-y:auto; }
+.sidebar nav.studio-navigation { display:flex; flex:1; flex-direction:column; gap:0; padding:24px 14px; }
+.studio-navigation > .nav-section-title { padding:0 6px 16px; color:#90acae; font-size:9px; letter-spacing:.16em; }
+.studio-destinations { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.sidebar .studio-destinations a.studio-destination { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:13px; min-height:112px; margin:0; padding:14px 10px; border:1px solid #ffffff12; border-radius:14px; background:#ffffff03; color:#b1c2cc; text-decoration:none; transition:background .18s,border-color .18s,transform .18s; }
+.sidebar .studio-destinations a.studio-destination:hover { background:#ffffff0c; border-color:#ffffff35; transform:translateY(-2px); }
+.sidebar .studio-destinations a.studio-destination:is(.selected,.active) { color:#a9f0db; background:linear-gradient(140deg,#284c50,#1c353f); border-color:#73cfb76b; box-shadow:inset 0 1px #ffffff12; }
+.sidebar .studio-destination svg { width:22px; height:22px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.sidebar .studio-destination span { font-size:12px; font-weight:750; }
+.sidebar .studio-destination small { display:block; margin-top:5px; color:#92a9b3; font-size:9px; font-weight:400; line-height:1.4; }
+.sidebar .studio-navigation :is(.context-menu,.context-nav) { display:grid; gap:4px; margin-top:28px; padding:0; border:0; }
+.sidebar .studio-navigation :is(.context-menu,.context-nav) > .nav-section-title { padding:0 8px 12px; color:#90acae; font-size:9px; letter-spacing:.14em; }
+.sidebar .studio-navigation :is(a,button).subitem { width:100%; min-height:42px; padding:11px 12px; border:0; border-radius:9px; background:transparent; color:#a4b9c5; font-size:12px; font-weight:500; text-decoration:none; text-align:left; cursor:pointer; }
+.sidebar .studio-navigation .subitem::before { display:none; }
+.sidebar .studio-navigation .subitem:is(.active,.selected),.sidebar .studio-navigation .subitem:hover { background:#ffffff0b; color:#f1f7f5; box-shadow:inset 2px 0 #8bdac0; }
+.sidebar .studio-navigation .studio-settings { display:flex; gap:10px; min-height:44px; margin-top:28px; padding:12px; color:#9eb2bc; font-size:12px; border:0; border-top:1px solid #ffffff12; border-radius:0; text-decoration:none; background:transparent; }
+.sidebar .studio-navigation :is(a,button):focus-visible { outline:2px solid #a9f0db; outline-offset:3px; }
+@media(prefers-reduced-motion:reduce) { .sidebar .studio-destinations a.studio-destination { transition:none; } }
+
+
+.system-layout { padding-left:240px; }
+.sidebar { width:240px; padding:0; }
+.app-topbar { grid-template-columns:240px 1fr auto; }
+@media(max-width:930px) {
+  .system-layout { grid-template:"topbar" 56px "sidebar" auto "workspace" auto / minmax(0,1fr); }
+  .app-shell { grid-template:"top" 56px "side" auto "main" auto / minmax(0,1fr); }
+  .sidebar { display:block; grid-area:sidebar; position:relative; inset:auto; height:auto; width:auto; padding:0; }
+  .app-shell .sidebar { grid-area:side; }
+  .sidebar nav.studio-navigation { padding:12px; }
+  .studio-navigation > .nav-section-title,.sidebar-footer,.sidebar-meta { display:none; }
+  .studio-destinations { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .sidebar .studio-destinations a.studio-destination { min-height:70px; align-items:center; gap:8px; padding:10px 4px; border-radius:10px; }
+  .sidebar .studio-destination span { font-size:10px; }
+  .sidebar .studio-destination small { display:none; }
+  .sidebar .studio-navigation :is(.context-menu,.context-nav) { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; }
+  .sidebar .studio-navigation :is(.context-menu,.context-nav) > .nav-section-title { display:none; }
+  .sidebar .studio-navigation :is(a,button).subitem { width:auto; min-height:36px; font-size:11px; padding:8px 10px; }
+  .sidebar .studio-navigation .studio-settings { min-height:36px; margin:6px 0 0; padding:10px 4px 0; font-size:11px; }
+  .mobile-modules,.voice-mobile-nav { display:none; }
+}
+
+@media(max-width:930px) { .system-layout { padding-left:0; } .sidebar { width:auto; } .app-topbar { grid-template-columns:1fr auto; } .top-center-label { display:none; } }
+
+.layout > div { min-width:0; }
+@media(max-width:600px) { .status,.status-actions,.scenes-head,.scene-actions { flex-wrap:wrap; } .layout { grid-template-columns:minmax(0,1fr); } }
+</style>
 </head>
 <body>
 <div class="system-layout">
@@ -115,21 +161,23 @@
     <div class="top-actions"><span class="status-dot"><i></i>Motor FFmpeg disponível</span><a class="top-button" href="/api/health">API</a><span class="account-name">Rede local · sem login</span></div>
   </header>
   <aside class="sidebar">
-    <nav aria-label="Navegação do Sister-Studio">
-      <span class="nav-section-title">Funcionalidades</span>
-          <a class="nav-item app-item" href="http://127.0.0.1:18013/podcast.html" id="podcast-module-link">Podcast</a>
-          <a class="nav-item app-item" href="http://127.0.0.1:18013/settings.html" id="media-settings-link">Configurações</a>
-      <a class="nav-item" id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6"/></svg>Composição</a>
-      <a class="nav-item" id="voiceLink" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Voz</a>
-      <a class="nav-item selected" href="/"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM8 6l2-3h4l2 3M8 12h8"/></svg>Vídeo</a>
-      <div class="context-nav">
-        <span class="nav-section-title">Vídeo</span>
+    <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
+        <span class="nav-section-title">Estúdios criativos</span>
+        <div class="studio-destinations">
+<a class="studio-destination nav-item app-item" data-studio="podcast" id="podcast-module-link" href="http://127.0.0.1:18013/podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="voice" id="voiceLink" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="composition" id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+          <a class="studio-destination nav-item app-item selected active" data-studio="video" id="videoLink" href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a>
+        </div>
+        <div class="context-nav">
+        <span class="nav-section-title">Área de trabalho</span>
         <a class="nav-item subitem selected" href="#studio">Estúdio audiovisual</a>
         <a class="nav-item subitem" href="#scenes">Cenas</a>
         <a class="nav-item subitem" href="#production">Produção</a>
         <a class="nav-item subitem" href="#media">Mídia</a>
       </div>
-    </nav>
+        <a id="media-settings-link" class="studio-settings nav-item" href="http://127.0.0.1:18013/settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
+      </nav>
     <div class="sidebar-footer"><span>SISTER-STUDIO</span><strong>video/0.3.0-alpha.10</strong><small>Python · Flask · FFmpeg</small></div>
   </aside>
 <main class="workspace" id="studio">

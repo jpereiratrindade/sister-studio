@@ -4,6 +4,13 @@ Todas as mudanças relevantes do Sister-Studio serão registradas neste arquivo.
 
 ## [Não lançado]
 
+### Interface
+
+- navegação consistente entre Podcast, Voz, Composição e Vídeo, com ferramentas
+  locais separadas e acesso aos estúdios também em telas pequenas;
+- biblioteca de episódios em capas clicáveis, com arte vetorial por episódio,
+  busca, filtros e exclusão em menu secundário acessível pelo teclado.
+
 ### Corrigido
 
 - player do podcast final prepara prévia WebM local quando o navegador não

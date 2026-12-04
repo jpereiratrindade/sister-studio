@@ -29,13 +29,17 @@ class PodcastEpisodes {
   enterEdit() {
     this.home.hidden = true; document.getElementById('episode-workspace').hidden = false;
     document.getElementById('podcast-home-link').classList.remove('selected');
+    document.getElementById('podcast-home-link').removeAttribute('aria-current');
+    const heading=document.querySelector('#episode-workspace h1'); heading.tabIndex=-1; heading.focus({preventScroll:true});
   }
   async showHome() {
     if (this.host.busy()) throw new Error('Aguarde ou interrompa a montagem antes de voltar à lista.');
     this.host.stop?.(); document.getElementById('episode-workspace').hidden = true; this.home.hidden = false;
     document.getElementById('resume-episode').hidden = !this.dirty;
     document.getElementById('podcast-home-link').classList.add('selected');
+    document.getElementById('podcast-home-link').setAttribute('aria-current','page');
     await this.list(); this.home.scrollIntoView({block:'start'});
+    const heading=document.getElementById('episodes-title'); heading.tabIndex=-1; heading.focus({preventScroll:true});
   }
   status(message, state = '') { const node = document.getElementById('episode-save-status'); node.textContent = message; node.dataset.state = state; }
   reference() { sessionStorage.setItem('podcast.episode', JSON.stringify({id:this.current?.id, version:this.current?.version, dirty:this.dirty})); }
@@ -119,18 +123,36 @@ class PodcastEpisodes {
     document.getElementById('home-video').textContent = records.filter(record=>record.output==='video').length;
     if (!records.length) { const empty = this.host.element('div',undefined,'home-empty'); empty.append(this.host.element('strong','Seu próximo episódio começa aqui.'),this.host.element('p','Clique em Novo episódio, escolha áudio ou vídeo e adicione suas gravações.')); root.append(empty); }
     for (const record of records.sort((a,b)=>b.updated_at-a.updated_at)) {
-      const row = this.host.element('div',undefined,'episode-record'); row.dataset.title = record.title.toLocaleLowerCase('pt-BR'); row.dataset.type=record.output; row.dataset.updated=record.updated_at;
+      const row = this.host.element('article',undefined,'episode-record');
+      const seed = [...record.id].reduce((sum,char)=>sum+char.charCodeAt(0),0);
+      row.style.setProperty('--cover-hue',String((seed * 37) % 360)); row.dataset.title = record.title.toLocaleLowerCase('pt-BR'); row.dataset.type=record.output; row.dataset.updated=record.updated_at;
       const info = this.host.element('div'); info.append(this.host.element('strong',record.title),this.host.element('small',`${record.output === 'video' ? 'Vídeo' : 'Áudio'} · ${record.clips} trechos · ${new Date(record.updated_at*1000).toLocaleString('pt-BR')}`));
-      const open = this.host.element('button','Abrir'); open.type='button'; open.onclick=()=>this.run(async()=>{
+      const open = this.host.element('button',undefined,'episode-open'); open.type='button'; open.setAttribute('aria-label',`Abrir episódio: ${record.title}`); open.onclick=()=>this.run(async()=>{
         this.checkSwitch();
         // Explicitly reopening the current record resolves a conflict after user confirmation.
         if (this.conflict && this.current?.id === record.id) { if (!window.confirm('Reabrir a versão salva descartará as alterações locais deste episódio. Continuar?')) return; }
         else await this.prepare();
         const saved = await this.host.api(`/episodes/${record.id}`); this.activate(saved);
       });
-      const remove = this.host.element('button','Excluir','danger'); remove.type='button'; remove.onclick=()=>{ this.deleting=record; document.getElementById('delete-episode-name').textContent=record.title; this.confirm.showModal(); };
-      const icon = this.host.element('span', record.output === 'video' ? '▶' : '♫', 'episode-art'); icon.setAttribute('aria-hidden','true');
-      row.append(icon,info,open,remove); root.append(row);
+      const remove = this.host.element('button','Excluir','danger'); remove.type='button'; remove.onclick=()=>{ menu.open=false; this.deleting=record; document.getElementById('delete-episode-name').textContent=record.title; this.confirm.showModal(); };
+      const cover = this.host.element('div',undefined,'episode-cover'); cover.setAttribute('aria-hidden','true');
+      const wave = document.createElementNS('http://www.w3.org/2000/svg','svg'); wave.setAttribute('viewBox','0 0 400 180');
+      for (let i=0;i<45;i++) {
+        const height=12+Math.abs(Math.sin(i*.61+seed)*Math.cos(i*.17))*112;
+        const line=document.createElementNS(wave.namespaceURI,'path');
+        line.setAttribute('d',`M${24+i*8} ${90-height/2}v${height}`); wave.append(line);
+      }
+      cover.append(wave,this.host.element('span',record.output==='video'?'FILME & VOZ':'SESSÃO SONORA','cover-caption'));
+      const badge=this.host.element('span',record.output==='video'?'Vídeo':'Áudio','episode-badge');
+      info.className='episode-card-copy';
+      info.replaceChildren(badge,this.host.element('h3',record.title),this.host.element('small',`${record.clips} ${record.clips===1?'trecho':'trechos'} · ${new Date(record.updated_at*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'})}`));
+      const cue=this.host.element('span','Continuar edição ↗','episode-cue');
+      open.append(cover,info,cue);
+      const menu=this.host.element('details',undefined,'episode-card-menu');
+      const summary=this.host.element('summary','•••'); summary.setAttribute('aria-label',`Ações do episódio: ${record.title}`);
+      menu.append(summary,remove);
+      menu.addEventListener('toggle',()=>{if(menu.open)root.querySelectorAll('.episode-card-menu').forEach(other=>{if(other!==menu)other.open=false;});});
+      row.append(open,menu); root.append(row);
     }
     this.sort();
   }

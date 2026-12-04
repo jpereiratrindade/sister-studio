@@ -745,3 +745,56 @@ video[hidden] { display: none !important; }
 #episodes-home:not([hidden]) ~ .history-panel { display: none; }
 .mobile-modules { display: none; }
 @media(max-width:850px) { .mobile-modules { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; } .mobile-modules a { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); text-decoration: none; font-size: .8rem; background: #fff; } .mobile-modules [aria-current] { border-color: var(--teal); color: #126a67; } }
+
+/* Episode gallery: the cover itself opens the edit. */
+.episodes-home .home-library { padding:28px; background:#ffffffb8; box-shadow:none; border-radius:20px; }
+.episodes-home #episode-records { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:24px; margin-top:26px; }
+.episodes-home .episode-record { position:relative; display:block; min-width:0; padding:0; border:1px solid #d8e4e8; border-radius:18px; background:white; transition:transform .2s,box-shadow .2s; }
+.episodes-home .episode-record[hidden] { display:none; }
+.episodes-home .episode-record:hover { transform:translateY(-4px); box-shadow:0 16px 35px #17394912; }
+.episodes-home .episode-record > button.episode-open { display:block; width:100%; padding:0; overflow:hidden; border:0; border-radius:17px; text-align:left; color:var(--ink); background:white; cursor:pointer; }
+.episode-cover { position:relative; height:190px; overflow:hidden; color:hsl(var(--cover-hue) 50% 80%); background:radial-gradient(ellipse at 80% 20%,hsl(var(--cover-hue) 28% 40%),transparent 70%),hsl(var(--cover-hue) 25% 19%); }
+.episode-cover::before { position:absolute; content:''; width:220px; height:220px; right:-65px; top:-85px; border:1px solid #ffffff20; border-radius:50%; box-shadow:0 0 0 30px #ffffff06,0 0 0 60px #ffffff04; }
+.episode-cover svg { position:absolute; width:100%; height:100%; inset:0; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; opacity:.7; }
+.episode-record[data-type="video"] .episode-cover svg { transform:perspective(350px) rotateY(-28deg) rotate(-8deg) scale(1.2); }
+.cover-caption { position:absolute; left:22px; bottom:18px; color:#ffffffa8; font-size:9px; letter-spacing:.22em; font-weight:600; }
+.episode-card-copy { padding:22px 22px 8px; min-height:141px; }
+.episode-badge { display:inline-block; color:#49716f; font-size:10px; font-weight:750; letter-spacing:.1em; text-transform:uppercase; }
+.episode-card-copy h3 { margin:10px 0; font-size:1.07rem; line-height:1.5; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.episode-card-copy small { font-size:11px; font-weight:400; color:#6c7f8b; }
+.episode-cue { display:block; margin:12px 22px 22px; color:#26776b; font-size:12px; font-weight:600; }
+.episode-card-menu { position:absolute; top:12px; right:12px; z-index:2; }
+.episode-card-menu summary { display:grid; place-items:center; width:36px; height:36px; border:1px solid #ffffff35; border-radius:50%; color:#fff; background:#10232d66; cursor:pointer; list-style:none; letter-spacing:2px; }
+.episode-card-menu summary::-webkit-details-marker { display:none; }
+.episode-card-menu > button.danger { position:absolute; top:43px; right:0; padding:12px 24px; color:#9b3443; background:white; border:1px solid #eadcde; box-shadow:0 8px 24px #10283f20; font-size:12px; }
+.episode-open:focus-visible,.episode-card-menu :is(summary,button):focus-visible { outline:3px solid #218d79; outline-offset:4px; }
+#episode-records .home-empty { grid-column:1/-1; border:1px dashed #bfd5d5; border-radius:16px; }
+.home-metrics { display:flex; gap:32px; padding:0 4px; }
+.home-metrics > div { display:flex; align-items:baseline; flex-direction:row-reverse; gap:10px; border:0; padding:0; background:transparent; }
+.home-metrics strong { font-size:1.4rem; }
+.home-metrics span { font-size:.75rem; }
+.creative-banner { background:radial-gradient(ellipse at right,#33594f 0,transparent 70%),#142f35; border:0; border-radius:20px; padding:32px; }
+.creative-banner h2 { color:#eef8f2; font-size:1.8rem; }
+.creative-banner :is(p,.eyebrow) { color:#acc9c1; }
+.creative-art { opacity:.8; }
+.home-filters :is(input,select) { border-radius:10px; background:#f8fbfa; }
+@media(max-width:600px) { .episodes-home .home-library { padding:16px; } .home-metrics { flex-wrap:wrap; gap:8px 20px; } .home-metrics span { font-size:11px; } .creative-banner h2 { font-size:1.45rem; } }
+@media(prefers-reduced-motion:reduce) { .episodes-home .episode-record { transition:none; } .episodes-home .episode-record:hover { transform:none; } }
+
+@media(max-width:930px) {
+  .system-layout { grid-template:"topbar" 56px "sidebar" auto "workspace" auto / minmax(0,1fr); }
+  .app-shell { grid-template:"top" 56px "side" auto "main" auto / minmax(0,1fr); }
+  .sidebar { display:block; grid-area:sidebar; position:relative; inset:auto; height:auto; width:auto; padding:0; }
+  .app-shell .sidebar { grid-area:side; }
+  .sidebar nav.studio-navigation { padding:12px; }
+  .studio-navigation > .nav-section-title,.sidebar-footer,.sidebar-meta { display:none; }
+  .studio-destinations { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .sidebar .studio-destinations a.studio-destination { min-height:70px; align-items:center; gap:8px; padding:10px 4px; border-radius:10px; }
+  .sidebar .studio-destination span { font-size:10px; }
+  .sidebar .studio-destination small { display:none; }
+  .sidebar .studio-navigation :is(.context-menu,.context-nav) { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; }
+  .sidebar .studio-navigation :is(.context-menu,.context-nav) > .nav-section-title { display:none; }
+  .sidebar .studio-navigation :is(a,button).subitem { width:auto; min-height:36px; font-size:11px; padding:8px 10px; }
+  .sidebar .studio-navigation .studio-settings { min-height:36px; margin:6px 0 0; padding:10px 4px 0; font-size:11px; }
+  .mobile-modules,.voice-mobile-nav { display:none; }
+}
