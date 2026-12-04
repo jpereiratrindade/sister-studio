@@ -15,6 +15,7 @@ if command -v node >/dev/null 2>&1; then
     node --check web/podcast-editor.js
     node --check web/podcast-episodes.js
     node --check web/settings.js
+    node --check web/gpu-usage.js
     python3 -m py_compile ../../packages/media/python/sister_media.py
     node --test ../../packages/media/tests/capabilities.test.cjs
 fi

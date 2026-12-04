@@ -1,0 +1,50 @@
+{
+  "schema": "sister.gpu-control/1.0",
+  "owner": "packages/media C++20; inference mechanisms only in services/voice",
+  "route": {"method": "GET", "path": "/api/gpu/usage", "schema": "sister.gpu-usage/1.0"},
+  "telemetry": {
+    "source": "/sys/class/drm/card*/device",
+    "scope": "whole_device_not_studio_attribution",
+    "fields": ["busy_percent", "vram_total_bytes", "vram_used_bytes", "temperature_millicelsius", "power_microwatts"],
+    "missing_or_invalid": null,
+    "ui_sample_interval_seconds": 5,
+    "ui_history_seconds": 300
+  },
+  "configuration": {
+    "SISTER_GPU_CONTROL_ENABLED": "Opt-in 1; default 0",
+    "SISTER_GPU_DRM_CARD": "Explicit cardN matching the inference device; no implicit HIP-to-DRM mapping",
+    "SISTER_GPU_DUTY_PERCENT": {"default":80, "minimum":10, "maximum":100},
+    "SISTER_GPU_RESERVE_MIB": {"default":2048, "minimum":256, "maximum":65536},
+    "SISTER_GPU_ADMIT_BELOW_PERCENT": {"default":90, "minimum":1, "maximum":100},
+    "SISTER_GPU_CONTROL_LIBRARY": "Optional C ABI library path; default var/tools/gpu/lib/libsister_gpu_control.so"
+  },
+  "admission": {
+    "max_inferences": 1,
+    "lease": "Kernel flock in inference process, held across GPU synchronization and all model work",
+    "missing_telemetry": "Refuse admission when enabled",
+    "pressure": "HTTP 503 with Retry-After 30; request is NOT retained or automatically scheduled",
+    "model_peak_memory_guarantee": false,
+    "exclusive_device_ownership": false
+  },
+  "pacing": {
+    "mechanism": "Synchronized guarded operation then elapsed_active_us * (100-target)/target pause",
+    "coverage": ["Qwen talker forward calls", "Whisper pipeline _forward including evaluation ASR"],
+    "not_covered": ["model loading", "Qwen preparation outside talker", "CPU speaker feature extraction", "FFmpeg/VA-API", "other GPU processes"],
+    "cancel_poll_max_pause_seconds": 0.05,
+    "non_preemptible_operation": "A running operation must complete before a cooperative pause/cancellation",
+    "sync_failure": "Retain lease until worker exit; fail closed",
+    "hard_gpu_percent_limit": false,
+    "quality_parameters_modified": false
+  },
+  "state": {
+    "path": "var/run/gpu/control.json",
+    "atomic_private_write": true,
+    "fields": ["phase", "updated_at_unix_ms", "pid", "card", "target_duty_percent", "active_microseconds", "paused_microseconds", "completed_steps", "metrics"],
+    "public_pid": false,
+    "phases": ["admitted", "pacing", "running", "released"],
+    "lease_held": "Live kernel lock check in HTTP response, null when unavailable; historical state alone never proves control is active"
+  },
+  "automatic_scheduling": false,
+  "security": "Read-only LAN HTTP on existing port; no new port, cloud, driver writes, power/clock changes, user content, identities or embeddings",
+  "activation": "Build and test isolated first; opt in only with drained queues and measured performance; no automatic restart by setup script"
+}

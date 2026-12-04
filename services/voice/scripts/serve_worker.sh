@@ -9,6 +9,12 @@ IMAGE="${VOICE_ROCM_IMAGE:-localhost/sister-studio-voice-rocm:7.2.1}"
 
 mkdir -p "$ROOT_DIR/var/run" "$ROOT_DIR/.run"
 
+# Opt-in only after isolated validation and a drained production queue.
+if [[ "${SISTER_GPU_CONTROL_ENABLED:-0}" == "1" ]]; then
+  [[ "${SISTER_GPU_DRM_CARD:-}" =~ ^card[0-9]+$ ]] || { echo "Configure SISTER_GPU_DRM_CARD antes de ativar controle GPU." >&2; exit 1; }
+  "$ROOT_DIR/scripts/setup_gpu_control.sh"
+fi
+
 # Interrompe qualquer instância anterior
 "$ROOT_DIR/services/voice/scripts/stop_worker.sh" >/dev/null 2>&1 || true
 
@@ -22,6 +28,11 @@ if command -v podman >/dev/null 2>&1 && [[ -e /dev/kfd ]] && podman image exists
     --device=/dev/kfd --device=/dev/dri \
     --group-add keep-groups --security-opt=label=disable --ipc=host \
     -e HIP_VISIBLE_DEVICES="${HIP_VISIBLE_DEVICES:-0}" \
+    -e SISTER_GPU_CONTROL_ENABLED="${SISTER_GPU_CONTROL_ENABLED:-0}" \
+    -e SISTER_GPU_DRM_CARD="${SISTER_GPU_DRM_CARD:-}" \
+    -e SISTER_GPU_DUTY_PERCENT="${SISTER_GPU_DUTY_PERCENT:-80}" \
+    -e SISTER_GPU_RESERVE_MIB="${SISTER_GPU_RESERVE_MIB:-2048}" \
+    -e SISTER_GPU_ADMIT_BELOW_PERCENT="${SISTER_GPU_ADMIT_BELOW_PERCENT:-90}" \
     -e HF_HOME="$ROOT_DIR/var/models/huggingface" \
     -e CHATTERBOX_PT_BR_ROOT="$ROOT_DIR/var/models/chatterbox-pt-br-space" \
     -v "$ROOT_DIR:$ROOT_DIR" -w "$ROOT_DIR" \

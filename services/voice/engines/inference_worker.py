@@ -31,11 +31,15 @@ try:
     from .inference_progress import QwenProgress
     from .transcription_progress import TranscriptionProgress
     from .model_download import resolve_qwen_snapshot, local_qwen_snapshot
+    from .gpu_control import GpuControl, configuration as gpu_control_configuration
+    from .gpu_control import before_step as gpu_before_step, after_step as gpu_after_step
 except ImportError:
     from hardware import detect_hardware_profile, apply_runtime_tuning, get_gpu_info
     from inference_progress import QwenProgress
     from transcription_progress import TranscriptionProgress
     from model_download import resolve_qwen_snapshot, local_qwen_snapshot
+    from gpu_control import GpuControl, configuration as gpu_control_configuration
+    from gpu_control import before_step as gpu_before_step, after_step as gpu_after_step
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 _ADAPTER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -357,6 +361,8 @@ def health():
         "device": gpu_data["name"] if gpu_data["available"] else "cpu",
         "vram_allocated_mb": gpu_data["vram_allocated_mb"],
         "hardware_profile": _HARDWARE_PROFILE,
+        "busy": _SYNTHESIS_LOCK.locked(),
+        "gpu_control": gpu_control_configuration(),
     }
 
 
@@ -391,7 +397,8 @@ def synthesize(req: SynthesisRequest):
     if not _SYNTHESIS_LOCK.acquire(blocking=False):
         raise HTTPException(status_code=503, detail="Motor ocupado com outra síntese. Aguarde a conclusão.")
     try:
-        return _synthesize(req)
+        with GpuControl(_HARDWARE_PROFILE.get('gpu', {}).get('available', False)):
+            return _synthesize(req)
     finally:
         _SYNTHESIS_LOCK.release()
 
@@ -498,12 +505,19 @@ def transcribe(req: TranscribeRequest):
     if not _SYNTHESIS_LOCK.acquire(blocking=False):
         raise HTTPException(status_code=503, detail="Motor ocupado; aguarde a inferência terminar.")
     try:
-        return _transcribe(req)
+        with GpuControl(_HARDWARE_PROFILE.get('gpu', {}).get('available', False)):
+            return _transcribe(req)
     finally:
         _SYNTHESIS_LOCK.release()
 
 
 def _transcribe(req: TranscribeRequest):
+    # Also cover quality evaluation, which calls this helper directly.
+    with GpuControl(_HARDWARE_PROFILE.get('gpu', {}).get('available', False)):
+        return _transcribe_inference(req)
+
+
+def _transcribe_inference(req: TranscribeRequest):
     audio_path = Path(req.audio_path)
     if not audio_path.is_file():
         raise HTTPException(status_code=400, detail="Arquivo de áudio não encontrado.")
@@ -531,19 +545,22 @@ def _transcribe(req: TranscribeRequest):
         factor = gcd(rate, target_rate)
         audio = resample_poly(audio, target_rate // factor, rate // factor)
     progress.update("transcribing")
-    original_forward = asr._forward if req.cancel_file else None
+    # Pacing also applies to calls without a cancellation/progress file.
+    original_forward = asr._forward
     completed = 0
     def monitored_forward(*args, **kwargs):
         nonlocal completed
         progress.check()
+        gpu_before_step(progress.check)
         result = original_forward(*args, **kwargs)
+        gpu_after_step(progress.check)
         completed += 1
         progress.update("transcribing", completed)
         return result
     hook = None
     try:
+        asr._forward = monitored_forward
         if req.cancel_file:
-            asr._forward = monitored_forward
             hook = asr.model.get_decoder().register_forward_pre_hook(progress.check)
         with contextlib.redirect_stdout(sys.stderr):
             res = asr(

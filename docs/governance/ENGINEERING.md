@@ -75,3 +75,12 @@ binding fino, sem política Python duplicada. Executáveis podem ser configurado
 explicitamente; ausências e falhas são distintas. Nenhum instalador de pacotes é
 executado. Fronteira SSA-K, instalação manual e evidências são descritas em
 `MEDIA_CAPABILITIES.md`; contrato em `contracts/media_capabilities_v1.json`.
+
+
+`packages/media` também é proprietário da telemetria e política cooperativa de GPU
+em C++20. O shell expõe análise técnica somente leitura na porta existente; o
+worker usa binding C ABI fino para sincronização/pausas, mantendo sua trava de
+modelos. Controle é opt-in e recusa novos pedidos sob pressão, sem fila implícita.
+Não altera driver, clocks, potência ou parâmetros dos modelos. Contrato em
+`contracts/gpu_control_v1.json`, implantação em `GPU_RESOURCES.md`; ativação requer
+validação de desempenho e filas drenadas. Dados operacionais ficam em `var/`.

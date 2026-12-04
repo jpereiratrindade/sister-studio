@@ -1,4 +1,6 @@
 #include "sister_media/capabilities.hpp"
+#include "sister_media/gpu_control.h"
+#include <sys/file.h>
 #include "sister_audio/server.hpp"
 
 #include "sister_audio/audio.hpp"
@@ -302,6 +304,29 @@ bool local_service_available(std::uint16_t port) {
 
 std::string route_api(const HttpRequest& request, std::map<std::string, Generation>& generations,
                       const std::filesystem::path& generated_root, std::uint64_t& sequence) {
+    if (request.method == "GET" && request.path == "/api/gpu/usage") {
+        auto data = nlohmann::json::parse(sister_gpu_inventory("/sys/class/drm"));
+        const auto directory = generated_root.parent_path().parent_path() / "run/gpu";
+        data["control"] = nullptr;
+        const auto contents = read_file(directory / "control.json");
+        if (!contents.empty()) {
+            auto control = nlohmann::json::parse(contents, nullptr, false);
+            if (!control.is_discarded() && control.is_object() && control.contains("schema") && control["schema"] == "sister.gpu-control/1.0") {
+                const int descriptor = open((directory / "admission.lock").c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+                if (descriptor >= 0) {
+                    const int result = flock(descriptor, LOCK_EX | LOCK_NB);
+                    if (result == 0) control["lease_held"] = false;
+                    else if (errno == EWOULDBLOCK || errno == EAGAIN) control["lease_held"] = true;
+                    else control["lease_held"] = nullptr;
+                    close(descriptor);
+                } else { control["lease_held"] = nullptr; }
+                control.erase("pid");
+                data["control"] = control;
+            }
+        }
+        data["automatic_scheduling"] = false;
+        return response(200, "OK", data.dump(), "application/json; charset=utf-8");
+    }
     if (request.method == "GET" && request.path == "/api/health") {
         const std::string formats = ffmpeg_available() ? R"(["midi","wav","ogg"])" : R"(["midi","wav"])";
         const auto soundfont_available = soundfont_renderer_available();

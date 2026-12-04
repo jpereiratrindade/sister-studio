@@ -5,6 +5,10 @@ import time
 from pathlib import Path
 
 from fastapi import HTTPException
+try:
+    from . import gpu_control
+except ImportError:
+    import gpu_control
 
 
 class QwenProgress:
@@ -61,8 +65,10 @@ class QwenProgress:
 
     def before_step(self, module, args):
         self.check()
+        gpu_control.before_step(self.check)
 
     def after_step(self, module, args, output):
+        gpu_control.after_step(self.check)
         with self.lock:
             self.completed += 1
             self.update("synthesizing")

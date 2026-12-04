@@ -30,7 +30,16 @@ function(configure_project_target target_name)
     endif()
 endfunction()
 
-add_library(sister_media ../../packages/media/src/capabilities.cpp)
+# Standalone, read-only observation; never linked into an active inference worker.
+add_executable(sister_gpu_observe src/gpu_observe.cpp)
+target_link_libraries(sister_gpu_observe PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
+configure_project_target(sister_gpu_observe)
+
+add_library(sister_gpu_control SHARED ../../packages/media/src/gpu_control.cpp)
+target_include_directories(sister_gpu_control PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/include)
+configure_project_target(sister_gpu_control)
+
+add_library(sister_media ../../packages/media/src/capabilities.cpp ../../packages/media/src/gpu_control.cpp)
 target_include_directories(sister_media PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/include)
 target_link_libraries(sister_media PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
 target_compile_definitions(sister_media PRIVATE SISTER_MEDIA_DEFAULT_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../../var/media")
@@ -158,6 +167,24 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME sister_gpu_api_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_GPU_TEST_SERVER=$<TARGET_FILE:sister_audio>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/tests/test_gpu_api.py)
+        add_test(NAME sister_gpu_control_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_GPU_CONTROL_LIBRARY=$<TARGET_FILE:sister_gpu_control>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/tests/test_gpu_control.py)
+    endif()
+    find_program(NODE_EXE NAMES node)
+    if(NODE_EXE)
+        add_test(NAME sister_gpu_observe_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_GPU_OBSERVE=$<TARGET_FILE:sister_gpu_observe>"
+                ${NODE_EXE} --test ${CMAKE_CURRENT_SOURCE_DIR}/tests/gpu_observe.test.cjs)
+    endif()
     add_test(NAME sister_voice_speakers_tests COMMAND sister_voice_speakers_tests)
     add_test(NAME sister_voice_fidelity_tests COMMAND sister_voice_fidelity_tests)
     add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)

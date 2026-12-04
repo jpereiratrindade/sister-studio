@@ -779,3 +779,26 @@ a transcrição com comparação/separação de falantes aceita até 3 horas e 1
 trechos, inclusive revisão e reabertura local. O limite de upload permanece
 100 MiB; armazenamento privado, finalidade local, retenção, exclusão e ausência
 de compartilhamento externo seguem os controles existentes.
+
+
+## Análise de uso e controle cooperativo da GPU
+
+Por solicitação do operador, o Studio passa a ler atividade, VRAM, temperatura e
+potência técnicas do dispositivo para análise de carga e admissão conservadora
+de inferências. C++20 decide admissão e pausas; o binding Python somente sincroniza
+operações neurais e cumpre pausas/cancelamento. Não lê áudio, texto, nomes,
+referências, embeddings ou ambientes de processos para esse diagnóstico. Não
+há nova porta, identidade, consumidor externo, envio ao SisTer ou ajuste de driver.
+Métricas são da placa inteira, sem atribuição pessoal ou a uma produção específica.
+
+`var/run/gpu/control.json` retém somente estado operacional, horários, PID local,
+placa, orçamento e contadores de tempo/etapas, com escrita atômica 0600. O registro
+é sobrescrito durante execuções e pode ser eliminado pelo operador quando não
+houver concessão ativa; a trava não deve ser removida durante uso. PID não é
+exposto no endpoint LAN `/api/gpu/usage`. O navegador mantém até cinco minutos
+de leituras em memória até recarregamento/saída; não há armazenamento local nem
+exportação automática. Relatórios explicitamente gerados pelo diagnóstico CLI
+permanecem sob `var/diagnostics/gpu/` até exclusão pelo operador. Este é o
+responsável local pela finalidade técnica solicitada. A fronteira LAN existente
+continua aplicável. O contrato `gpu_control_v1.json` registra limites, configuração,
+recusa explícita e ausência de agendamento automático ou garantia de teto físico.
