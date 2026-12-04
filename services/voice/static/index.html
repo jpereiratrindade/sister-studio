@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071e38">
   <title>Sister-Studio · Voz</title>
   <link rel="stylesheet" href="/static/style.css?v=creative-1">
-</head>
+<link rel="stylesheet" href="/static/studio-system.css?v=blue-2"></head>
 <body>
   <div class="app-shell">
     <header class="topbar">
@@ -32,10 +32,10 @@
         </div>
         <div class="context-nav">
           <span class="nav-section-title">Área de trabalho</span>
-          <a class="context-link subitem active" href="#studio">Estúdio de voz</a>
-          <a class="context-link subitem" href="#voiceLab">Perfis de voz</a>
-          <a class="context-link subitem" href="#transcription">Transcrição de áudio e vídeo</a>
-          <a class="context-link subitem" href="#files">Biblioteca</a>
+          <a class="context-link subitem active" href="#home">Início de Voz</a><a class="context-link subitem" href="#studio">Nova locução</a>
+          <a class="context-link subitem" href="#profiles">Perfis de voz</a>
+          <a class="context-link subitem" href="#transcriptions">Transcrições</a>
+          <a class="context-link subitem" href="#files">Locuções</a>
           <a class="context-link subitem" href="#voiceSettings">Configurações de voz</a>
           <a class="context-link subitem" href="#tips">Boas práticas</a>
         </div>
@@ -51,13 +51,20 @@
     <main class="workspace">
       <nav class="voice-mobile-nav" aria-label="Subseções de Voz">
         <a class="context-link" href="#studio">Estúdio</a>
-        <a class="context-link" href="#voiceLab">Perfis de voz</a>
-        <a class="context-link" href="#files">Biblioteca</a>
+        <a class="context-link" href="#profiles">Perfis de voz</a>
+        <a class="context-link" href="#files">Locuções</a>
         <a class="context-link" href="#transcription">Transcrição</a>
         <a class="context-link" href="#voiceSettings">Configurações</a>
         <a class="context-link" href="#tips">Boas práticas</a>
       </nav>
-      <div data-voice-view="studio">
+<div data-voice-view="home"><header class="section-head"><div><span class="eyebrow">Seu estúdio · Voz</span><h1>Histórias começam com uma voz.</h1><p>Seu espaço de criação vocal. Escolha o próximo passo ou retome uma produção.</p></div><div class="section-actions"><a class="studio-button is-primary" href="#studio">＋ Nova locução</a></div></header><section class="studio-hero "><div><span class="eyebrow">Criação com identidade</span><h2>Dê personalidade<br>ao que você tem a dizer.</h2><p>Perfis, locuções e transcrições em um fluxo de trabalho dedicado à escuta e à criação.</p><a class="studio-button" href="#profiles">Explorar meus perfis ↗</a></div><svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true"><g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/><path d="M20 110h440" stroke-dasharray="2 8"/></g><g class="wave" stroke-width="4"><path d="M48 102.5v15.0"/><path d="M58 72.9v74.1"/><path d="M68 54.5v110.9"/><path d="M78 53.3v113.3"/><path d="M88 67.5v84.9"/><path d="M98 88.9v42.3"/><path d="M108 98.2v23.6"/><path d="M118 91.1v37.9"/><path d="M128 95.4v29.3"/><path d="M138 99.8v20.5"/><path d="M148 93.3v33.4"/><path d="M158 97.2v25.6"/><path d="M168 92.5v34.9"/><path d="M178 72.0v76.0"/><path d="M188 56.3v107.4"/><path d="M198 54.5v110.9"/><path d="M208 70.0v80.0"/><path d="M218 98.2v23.6"/><path d="M228 76.3v67.4"/><path d="M238 55.2v109.5"/><path d="M248 50.9v118.1"/><path d="M258 63.2v93.5"/><path d="M268 84.8v50.3"/><path d="M278 99.9v20.2"/><path d="M288 89.5v41.0"/><path d="M298 91.3v37.4"/><path d="M308 100.7v18.7"/><path d="M318 96.1v27.8"/><path d="M328 96.9v26.2"/><path d="M338 95.8v28.4"/><path d="M348 76.5v67.0"/><path d="M358 59.8v100.4"/><path d="M368 55.2v109.5"/><path d="M378 67.6v84.7"/><path d="M388 94.0v31.9"/><path d="M398 80.1v59.8"/><path d="M408 56.6v106.8"/><path d="M418 49.2v121.7"/></g><g transform="translate(325 18) rotate(10 56 35)"><rect class="paper" width="106" height="76" rx="12"/><path d="m43 24 23 14-23 14z" fill="#326ce5"/></g><circle class="accent" cx="51" cy="42" r="5"/><circle class="accent" cx="417" cy="182" r="4"/></svg></section><div class="studio-metrics"><div class="studio-metric"><strong id="homeVoiceProfiles">—</strong><span>Perfis na sua<br>biblioteca vocal</span></div><div class="studio-metric"><strong id="homeVoiceNarrations">—</strong><span>Locuções<br>produzidas</span></div><div class="studio-metric"><strong id="homeVoiceTranscripts">—</strong><span>Transcrições<br>registradas</span></div></div><div class="library-heading"><div><h2>O que vamos criar?</h2><p>Três caminhos, um estúdio para suas ideias.</p></div></div><div class="studio-shortcuts"><a class="studio-shortcut" href="#files"><span class="shortcut-icon" aria-hidden="true">◉</span><strong>Locuções</strong><p>Escreva, escolha uma referência e produza uma nova narração.</p><small>Abrir locuções ↗</small></a><a class="studio-shortcut" href="#profiles"><span class="shortcut-icon" aria-hidden="true">≋</span><strong>Perfis de voz</strong><p>Organize timbres, confira amostras e ajuste os dados dos perfis.</p><small>Abrir perfis ↗</small></a><a class="studio-shortcut" href="#transcriptions"><span class="shortcut-icon" aria-hidden="true">▤</span><strong>Transcrições</strong><p>Transforme gravações em texto e retome suas revisões.</p><small>Abrir transcrições ↗</small></a></div><p class="section-footnote">Seu trabalho permanece nesta instalação. Ouça e revise os resultados antes de publicar.</p></div><div data-voice-view="transcriptions" hidden><header class="section-head"><div><span class="eyebrow">Voz · Transcrições</span><h1>Encontre o fio de cada conversa.</h1><p>Reabra resultados, acompanhe análises e continue a revisão das suas gravações.</p></div><div class="section-actions"><a class="studio-button is-primary" href="#transcription">＋ Nova transcrição</a></div></header><section class="studio-hero is-transcript"><div><span class="eyebrow">Escuta. Texto. Memória.</span><h2>Conversas que viram conhecimento.</h2><p>Áudio e vídeo, reunidos em uma biblioteca para leitura, revisão e exportação.</p></div><svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true"><g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/><path d="M20 110h440" stroke-dasharray="2 8"/></g><g class="wave" stroke-width="4"><path d="M48 102.5v15.0"/><path d="M58 72.9v74.1"/><path d="M68 54.5v110.9"/><path d="M78 53.3v113.3"/><path d="M88 67.5v84.9"/><path d="M98 88.9v42.3"/><path d="M108 98.2v23.6"/><path d="M118 91.1v37.9"/><path d="M128 95.4v29.3"/><path d="M138 99.8v20.5"/><path d="M148 93.3v33.4"/><path d="M158 97.2v25.6"/><path d="M168 92.5v34.9"/><path d="M178 72.0v76.0"/><path d="M188 56.3v107.4"/><path d="M198 54.5v110.9"/><path d="M208 70.0v80.0"/><path d="M218 98.2v23.6"/><path d="M228 76.3v67.4"/><path d="M238 55.2v109.5"/><path d="M248 50.9v118.1"/><path d="M258 63.2v93.5"/><path d="M268 84.8v50.3"/><path d="M278 99.9v20.2"/><path d="M288 89.5v41.0"/><path d="M298 91.3v37.4"/><path d="M308 100.7v18.7"/><path d="M318 96.1v27.8"/><path d="M328 96.9v26.2"/><path d="M338 95.8v28.4"/><path d="M348 76.5v67.0"/><path d="M358 59.8v100.4"/><path d="M368 55.2v109.5"/><path d="M378 67.6v84.7"/><path d="M388 94.0v31.9"/><path d="M398 80.1v59.8"/><path d="M408 56.6v106.8"/><path d="M418 49.2v121.7"/></g><g transform="translate(325 18) rotate(10 56 35)"><rect class="paper" width="106" height="76" rx="12"/><path d="m43 24 23 14-23 14z" fill="#326ce5"/></g><circle class="accent" cx="51" cy="42" r="5"/><circle class="accent" cx="417" cy="182" r="4"/></svg></section><div class="record-toolbar" data-record-tools="transcriptionHistory"><label>Buscar transcrições<input type="search" aria-label="Buscar transcrições" placeholder="Pesquisar por nome…"></label><label>Ordenar<select aria-label="Ordenar transcrições"><option value="recent">Mais recentes</option><option value="title">Nome de A a Z</option></select></label></div><div class="transcription-library">            <section aria-label="Transcrições salvas">
+              <strong>Transcrições salvas</strong>
+              <button id="refreshTranscriptions" class="outline-button" type="button">Atualizar lista</button>
+              <p>Resultados e áudio para escuta ficam salvos até você excluir a transcrição. Revisões feitas na página precisam ser exportadas.</p>
+              <p id="transcriptionHistoryStatus" role="status"></p>
+              <div id="transcriptionHistory"></div>
+            </section></div></div>      <div data-voice-view="studio" hidden>
+<a class="section-back" href="#files">← Minhas locuções</a>
       <section class="intro" id="studio">
         <div>
           <span class="eyebrow">NOVA NARRAÇÃO</span>
@@ -218,7 +225,7 @@
 
       </div>
       <div data-voice-view="voiceLab" hidden>
-      <section class="voice-lab" id="voiceLab">
+      <a class="section-back" href="#profiles">← Meus perfis de voz</a><section class="voice-lab" id="voiceLab">
         <div class="section-heading"><span class="eyebrow">PERFIS DE VOZ</span><h2>Crie uma identidade vocal personalizada</h2><p>Grave uma amostra diretamente no navegador ou envie um áudio de referência.</p></div>
         <fieldset class="voice-profile-fields"><legend>Dados do novo perfil · preenchimento opcional</legend>
           <label>Nome do perfil<input id="newVoiceName" maxlength="160" placeholder="Ex.: José Pedro · escritório"></label>
@@ -277,18 +284,9 @@
       </section>
 
       </div>
-      <div data-voice-view="files" hidden>
-      <section class="file-library" id="files">
-        <div class="section-heading"><span class="eyebrow">ARQUIVOS LOCAIS</span><h2>Arquivos do Studio</h2><p>Locuções e perfis ficam disponíveis para quem acessa esta instalação na rede local.</p></div>
-        <div class="file-columns">
-          <article class="panel"><div class="panel-heading compact"><div><span class="step">WAV</span><div><h2>Locuções geradas</h2><p>Áudio e legenda para baixar ou excluir.</p></div></div></div><div class="file-list" id="generatedFiles"></div></article>
-          <article class="panel"><div class="panel-heading compact"><div><span class="step">VOZ</span><div><h2>Perfis carregados</h2><p>Amostras processadas vinculadas à sua conta.</p></div></div></div><div class="file-list" id="uploadedFiles"></div></article>
-        </div>
-      </section>
-
-      </div>
-      <div data-voice-view="transcription" hidden>
-      <section class="voice-lab" id="transcription">
+      <div data-voice-view="files" hidden><section class="file-library" id="files"><header class="section-head"><div><span class="eyebrow">Voz · Biblioteca de locuções</span><h1>Suas palavras, em boas vozes.</h1><p>Ouça, confira e organize as locuções produzidas no seu estúdio.</p></div><div class="section-actions"><a class="studio-button is-primary" href="#studio">＋ Nova locução</a></div></header><section class="studio-hero "><div><span class="eyebrow">Direção vocal</span><h2>Uma voz para cada história.</h2><p>Da primeira frase à escuta final, mantenha suas produções sempre por perto.</p></div><svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true"><g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/><path d="M20 110h440" stroke-dasharray="2 8"/></g><g class="wave" stroke-width="4"><path d="M48 102.5v15.0"/><path d="M58 72.9v74.1"/><path d="M68 54.5v110.9"/><path d="M78 53.3v113.3"/><path d="M88 67.5v84.9"/><path d="M98 88.9v42.3"/><path d="M108 98.2v23.6"/><path d="M118 91.1v37.9"/><path d="M128 95.4v29.3"/><path d="M138 99.8v20.5"/><path d="M148 93.3v33.4"/><path d="M158 97.2v25.6"/><path d="M168 92.5v34.9"/><path d="M178 72.0v76.0"/><path d="M188 56.3v107.4"/><path d="M198 54.5v110.9"/><path d="M208 70.0v80.0"/><path d="M218 98.2v23.6"/><path d="M228 76.3v67.4"/><path d="M238 55.2v109.5"/><path d="M248 50.9v118.1"/><path d="M258 63.2v93.5"/><path d="M268 84.8v50.3"/><path d="M278 99.9v20.2"/><path d="M288 89.5v41.0"/><path d="M298 91.3v37.4"/><path d="M308 100.7v18.7"/><path d="M318 96.1v27.8"/><path d="M328 96.9v26.2"/><path d="M338 95.8v28.4"/><path d="M348 76.5v67.0"/><path d="M358 59.8v100.4"/><path d="M368 55.2v109.5"/><path d="M378 67.6v84.7"/><path d="M388 94.0v31.9"/><path d="M398 80.1v59.8"/><path d="M408 56.6v106.8"/><path d="M418 49.2v121.7"/></g><g transform="translate(325 18) rotate(10 56 35)"><rect class="paper" width="106" height="76" rx="12"/><path d="m43 24 23 14-23 14z" fill="#326ce5"/></g><circle class="accent" cx="51" cy="42" r="5"/><circle class="accent" cx="417" cy="182" r="4"/></svg></section><div class="record-toolbar" data-record-tools="generatedFiles"><label>Buscar locuções<input type="search" aria-label="Buscar locuções" placeholder="Pesquisar por nome…"></label><label>Ordenar<select aria-label="Ordenar locuções"><option value="recent">Mais recentes</option><option value="title">Nome de A a Z</option></select></label></div><div class="file-list record-grid" id="generatedFiles"></div><p class="section-footnote">Áudio, legenda e relatórios da produção ficam disponíveis nas ações de cada registro.</p></section></div>
+<div data-voice-view="profiles" hidden><header class="section-head"><div><span class="eyebrow">Voz · Perfis</span><h1>Identidades que dão vida às ideias.</h1><p>Gerencie as amostras, os nomes e as referências que compõem sua biblioteca vocal.</p></div><div class="section-actions"><a class="studio-button is-primary" href="#voiceLab">＋ Novo perfil</a></div></header><section class="studio-hero is-profile"><div><span class="eyebrow">Biblioteca vocal</span><h2>Cada timbre, uma possibilidade.</h2><p>Crie e confira referências com calma. Bons perfis começam com uma gravação clara e uma transcrição fiel.</p></div><svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true"><g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/><path d="M20 110h440" stroke-dasharray="2 8"/></g><g class="wave" stroke-width="4"><path d="M48 102.5v15.0"/><path d="M58 72.9v74.1"/><path d="M68 54.5v110.9"/><path d="M78 53.3v113.3"/><path d="M88 67.5v84.9"/><path d="M98 88.9v42.3"/><path d="M108 98.2v23.6"/><path d="M118 91.1v37.9"/><path d="M128 95.4v29.3"/><path d="M138 99.8v20.5"/><path d="M148 93.3v33.4"/><path d="M158 97.2v25.6"/><path d="M168 92.5v34.9"/><path d="M178 72.0v76.0"/><path d="M188 56.3v107.4"/><path d="M198 54.5v110.9"/><path d="M208 70.0v80.0"/><path d="M218 98.2v23.6"/><path d="M228 76.3v67.4"/><path d="M238 55.2v109.5"/><path d="M248 50.9v118.1"/><path d="M258 63.2v93.5"/><path d="M268 84.8v50.3"/><path d="M278 99.9v20.2"/><path d="M288 89.5v41.0"/><path d="M298 91.3v37.4"/><path d="M308 100.7v18.7"/><path d="M318 96.1v27.8"/><path d="M328 96.9v26.2"/><path d="M338 95.8v28.4"/><path d="M348 76.5v67.0"/><path d="M358 59.8v100.4"/><path d="M368 55.2v109.5"/><path d="M378 67.6v84.7"/><path d="M388 94.0v31.9"/><path d="M398 80.1v59.8"/><path d="M408 56.6v106.8"/><path d="M418 49.2v121.7"/></g><g transform="translate(325 18) rotate(10 56 35)"><rect class="paper" width="106" height="76" rx="12"/><path d="m43 24 23 14-23 14z" fill="#326ce5"/></g><circle class="accent" cx="51" cy="42" r="5"/><circle class="accent" cx="417" cy="182" r="4"/></svg></section><div class="record-toolbar" data-record-tools="uploadedFiles"><label>Buscar perfis<input type="search" aria-label="Buscar perfis" placeholder="Pesquisar por nome…"></label><label>Ordenar<select aria-label="Ordenar perfis"><option value="recent">Mais recentes</option><option value="title">Nome de A a Z</option></select></label></div><div id="uploadedFiles" class="file-list record-grid"></div><p class="section-footnote">Amostras e dados dos perfis são locais. Excluir um perfil preserva as locuções já produzidas.</p></div>      <div data-voice-view="transcription" hidden>
+      <a class="section-back" href="#transcriptions">← Minhas transcrições</a><section class="voice-lab" id="transcription">
         <div class="section-heading">
           <span class="eyebrow">TRANSCRIÇÃO DE ÁUDIO E VÍDEO · ASR LOCAL</span>
           <h2>Transcrever gravações em texto</h2>
@@ -329,13 +327,7 @@
 
             <section id="transcriptionProgressPanel" hidden aria-label="Andamento da transcrição"><p id="transcriptionProgressLabel" role="status"></p><progress id="transcriptionProgress" max="100" aria-label="Progresso da etapa"></progress><p id="transcriptionElapsed"></p><button id="cancelTranscription" class="outline-button" type="button">Cancelar transcrição</button></section>
             <div id="transcribeStatusMeta" style="font-size: 0.72rem; color: var(--muted);" hidden></div>
-            <section aria-label="Transcrições salvas">
-              <strong>Transcrições salvas</strong>
-              <button id="refreshTranscriptions" class="outline-button" type="button">Atualizar lista</button>
-              <p>Resultados e áudio para escuta ficam salvos até você excluir a transcrição. Revisões feitas na página precisam ser exportadas.</p>
-              <p id="transcriptionHistoryStatus" role="status"></p>
-              <div id="transcriptionHistory"></div>
-            </section>
+
             <div class="transcript-import">
               <label class="outline-button" for="importTranscriptFile">Abrir transcrição existente (SRT ou JSON)</label>
               <input id="importTranscriptFile" type="file" accept=".srt,.json" hidden>
@@ -473,8 +465,10 @@
     <div><button id="cancelVoiceMetadata" type="button" class="outline-button">Cancelar</button><button id="saveVoiceMetadata" type="submit" class="primary-button">Salvar alterações</button></div>
   </form></dialog>
   <div class="loading-overlay" id="loading" hidden><div class="loader"><i></i><strong id="loadingTitle">Processando locução</strong><span id="loadingMessage">O modelo está preparando seu áudio...</span><progress id="voiceProgress" max="100" hidden aria-label="Progresso da geração"></progress><span id="voiceProgressLabel" role="status"></span><button id="cancelGeneration" type="button" hidden>Interromper</button></div></div>
-  <script src="/static/voice-navigation.js?v=1" defer></script>
-  <script src="/static/app.js?v=voice-settings-1" defer></script>
+  <script src="/static/voice-home.js?v=blue-2" defer></script>
+  <script src="/static/record-tools.js?v=blue-2" defer></script>
+  <script src="/static/voice-navigation.js?v=blue-2" defer></script>
+  <script src="/static/app.js?v=blue-2" defer></script>
   <script src="/static/speakers.js?v=neural-diarization-context-1" defer></script>
   <script src="/static/fidelity.js?v=sections-1" defer></script>
 <script>for(const [id,path] of [["podcast-module-link","podcast.html"],["media-settings-link","settings.html"]]){const link=document.getElementById(id);if(link)link.href=`http://${location.hostname}:18013/${path}`;}</script></body>

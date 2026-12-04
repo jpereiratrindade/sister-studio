@@ -6,6 +6,9 @@ VENV_DIR="${SISTER_VIDEO_VENV_DIR:-$ROOT_DIR/../../var/venvs/video}"
 DATA_DIR="${SISTER_VIDEO_DATA_DIR:-$ROOT_DIR/var}"
 cd "$ROOT_DIR"
 
+cmake -S "$ROOT_DIR/../../apps/audio" -B "$ROOT_DIR/../../apps/audio/build"
+cmake --build "$ROOT_DIR/../../apps/audio/build" --target sister_video_records -j 2
+
 for command_name in python3 ffmpeg ffprobe; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command not found: $command_name" >&2

@@ -15,7 +15,7 @@
 .sister-principles-list svg{display:block;width:20px!important;height:20px!important;flex:0 0 20px;fill:none!important;stroke:currentColor!important;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 aside .sister-principles-list{display:grid;gap:8px}
 </style>
-</head>
+<link rel="stylesheet" href="studio-system.css?v=blue-2"><script src="record-tools.js?v=blue-2" defer></script></head>
   <body>
     <div class="system-layout">
       <header class="app-topbar">
@@ -58,7 +58,7 @@ aside .sister-principles-list{display:grid;gap:8px}
         <div class="context-menu active" data-context="composition">
             <span class="nav-section-title">Área de trabalho</span>
 
-            <button class="nav-item subitem selected" type="button" data-view="studio">Estúdio musical</button>
+            <button class="nav-item subitem selected" type="button" data-view="home">Início de Composição</button><button class="nav-item subitem" type="button" data-view="studio">Nova composição</button>
             <button class="nav-item subitem" type="button" data-view="presets">Presets</button>
             <button class="nav-item subitem" type="button" data-view="history">Meus arquivos</button>
             <button class="nav-item subitem" type="button" data-view="about">Sobre o motor</button>
@@ -73,7 +73,7 @@ aside .sister-principles-list{display:grid;gap:8px}
       </aside>
 
       <main class="workspace">
-        <section class="view active" id="view-studio">
+        <section class="view active" id="view-home"><header class="section-head"><div><span class="eyebrow">Seu estúdio · Composição</span><h1>Encontre o ritmo da próxima ideia.</h1><p>Crie trilhas, explore atmosferas e mantenha suas composições organizadas.</p></div><div class="section-actions"><a class="studio-button is-primary" href="#studio">＋ Nova composição</a></div></header><section class="studio-hero "><div><span class="eyebrow">Composição & atmosfera</span><h2>Toda história<br>merece uma trilha.</h2><p>Encontre timbres, harmonias e movimentos. Reutilize uma produção ou explore novas possibilidades sonoras.</p><a class="studio-button" href="#presets">Explorar presets ↗</a></div><svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true"><g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/><path d="M20 110h440" stroke-dasharray="2 8"/></g><g class="wave" stroke-width="4"><path d="M48 102.5v15.0"/><path d="M58 72.9v74.1"/><path d="M68 54.5v110.9"/><path d="M78 53.3v113.3"/><path d="M88 67.5v84.9"/><path d="M98 88.9v42.3"/><path d="M108 98.2v23.6"/><path d="M118 91.1v37.9"/><path d="M128 95.4v29.3"/><path d="M138 99.8v20.5"/><path d="M148 93.3v33.4"/><path d="M158 97.2v25.6"/><path d="M168 92.5v34.9"/><path d="M178 72.0v76.0"/><path d="M188 56.3v107.4"/><path d="M198 54.5v110.9"/><path d="M208 70.0v80.0"/><path d="M218 98.2v23.6"/><path d="M228 76.3v67.4"/><path d="M238 55.2v109.5"/><path d="M248 50.9v118.1"/><path d="M258 63.2v93.5"/><path d="M268 84.8v50.3"/><path d="M278 99.9v20.2"/><path d="M288 89.5v41.0"/><path d="M298 91.3v37.4"/><path d="M308 100.7v18.7"/><path d="M318 96.1v27.8"/><path d="M328 96.9v26.2"/><path d="M338 95.8v28.4"/><path d="M348 76.5v67.0"/><path d="M358 59.8v100.4"/><path d="M368 55.2v109.5"/><path d="M378 67.6v84.7"/><path d="M388 94.0v31.9"/><path d="M398 80.1v59.8"/><path d="M408 56.6v106.8"/><path d="M418 49.2v121.7"/></g><g transform="translate(325 18) rotate(10 56 35)"><rect class="paper" width="106" height="76" rx="12"/><path d="m43 24 23 14-23 14z" fill="#326ce5"/></g><circle class="accent" cx="51" cy="42" r="5"/><circle class="accent" cx="417" cy="182" r="4"/></svg></section><div class="studio-metrics"><div class="studio-metric"><strong id="composition-total">—</strong><span>Composições<br>na biblioteca</span></div><div class="studio-metric"><strong id="composition-presets">—</strong><span>Atmosferas<br>para explorar</span></div><div class="studio-metric"><strong>3</strong><span>Formatos de saída<br>MIDI · WAV · OGG*</span></div></div><div class="studio-shortcuts"><a class="studio-shortcut" href="#studio"><span class="shortcut-icon" aria-hidden="true">≋</span><strong>Criar uma trilha</strong><p>Escolha a atmosfera, os instrumentos e o movimento da sua composição.</p><small>Abrir estúdio ↗</small></a><a class="studio-shortcut" href="#presets"><span class="shortcut-icon" aria-hidden="true">◈</span><strong>Explorar atmosferas</strong><p>Comece por um preset e encontre a combinação que a sua história pede.</p><small>Ver presets ↗</small></a><a class="studio-shortcut" href="#history"><span class="shortcut-icon" aria-hidden="true">▤</span><strong>Minhas composições</strong><p>Ouça, renomeie, reutilize ou baixe suas trilhas em um só lugar.</p><small>Abrir biblioteca ↗</small></a></div><p class="section-footnote">* OGG depende da disponibilidade do codificador local.</p></section><section class="view" id="view-studio">
           <div class="page-heading">
             <div>
               <span class="eyebrow">Composição reprodutível</span>
@@ -296,7 +296,7 @@ aside .sister-principles-list{display:grid;gap:8px}
 
         <section class="view" id="view-history">
           <div class="section-heading"><span class="eyebrow">Workspace local</span><h1>Composições</h1><p>Baixe, reutilize ou exclua os arquivos deste Studio.</p></div>
-          <div class="history-list panel" id="history-list"></div>
+          <div class="record-toolbar" data-record-tools="history-list"><label>Buscar composições<input type="search" aria-label="Buscar composições" placeholder="Pesquisar por nome…"></label><label>Ordenar<select aria-label="Ordenar composições"><option value="recent">Mais recentes</option><option value="title">Nome de A a Z</option></select></label></div><div class="history-list record-grid" id="history-list"></div>
         </section>
 
         <section class="view" id="view-about">
@@ -310,6 +310,6 @@ aside .sister-principles-list{display:grid;gap:8px}
 
       <section class="sister-principles" aria-label="Princípios de desenvolvimento"><span class="sister-principles-title">PRINCÍPIOS DE DESENVOLVIMENTO</span><ul class="sister-principles-list"><li><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 4C12 2 4 8 5 15l4 4c7 1 13-7 11-15Z"/><path d="M3 21 16 8M8 16v-5m0 5h5"/></svg><span>Simples, leve.</span></li><li><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Sempre pronto.</span></li><li><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8"/><path d="M20 3v6h-6"/></svg><span>Sempre incompleto!</span></li></ul></section></main>
     </div>
-    <script src="app.js?v=0.3.0-alpha.10"></script>
+    <script src="app.js?v=blue-2"></script>
   </body>
 </html>

@@ -802,3 +802,34 @@ permanecem sob `var/diagnostics/gpu/` até exclusão pelo operador. Este é o
 responsável local pela finalidade técnica solicitada. A fronteira LAN existente
 continua aplicável. O contrato `gpu_control_v1.json` registra limites, configuração,
 recusa explícita e ausência de agendamento automático ou garantia de teto físico.
+
+## Bibliotecas por seção e projetos independentes de vídeo
+
+Por solicitação do operador, cada seção passa a apresentar início próprio e
+bibliotecas com busca/ordenação locais e ações por registro. A paleta e as capas
+são apresentação: não inferem características de pessoas, não consultam serviços
+externos e não enviam mídia. Contadores usam somente os registros já autorizados.
+A pré-escuta lê as rotas privadas existentes por ação explícita no player.
+
+Títulos opcionais de locuções, transcrições e composições são conteúdo pessoal/
+restrito quando assim preenchidos. C++ salva somente título e versão em sidecar
+privado da locução/transcrição ou no JSON da composição. Não altera texto ASR,
+roteiro ou evidência acústica. Retenção acompanha o registro; exclusão da mídia/
+trabalho remove o título. Edição e consulta usam o mesmo proprietário técnico.
+
+Projetos de vídeo novos guardam título, horários, versão, receita/cenas, assets
+e resultados em `var/video/users/<owner>/projects/<id>/`. São conteúdo e mídia
+restritos, com finalidade de organizar e retomar produções locais. O operador
+solicitante é responsável pela decisão local; a base aplicável a vozes/imagens de
+terceiros permanece sob responsabilidade do controlador. Duplicação é explícita
+e copia assets privados, sem envio externo. O projeto legado é preservado.
+
+Projetos são consultáveis, editáveis, exportáveis pelos formatos existentes e
+excluíveis pelo operador; excluir novo projeto remove também suas mídias e saída.
+Retenção é até exclusão explícita, sem política automática nova. ID de projeto em
+URL/header e em sessionStorage da aba é seleção técnica, não autenticação nem
+identificação de pessoa. O ID é substituído ao trocar projeto e removido ao excluir
+o selecionado; não contém título ou mídia. As
+verificações por proprietário/LAN permanecem. Contrato `studio_records_v1.json`
+registra limites e concorrência. Não há nova porta, banco, modelo, catálogo global
+ou consumidor. Não são gravados nomes, títulos ou conteúdos em logs novos.

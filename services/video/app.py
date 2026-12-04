@@ -18,7 +18,7 @@ import sister_media
 
 from typing import Any
 
-from flask import Flask, has_request_context, jsonify, render_template, request, send_file
+from flask import Flask, g, has_request_context, jsonify, render_template, request, send_file
 from werkzeug.local import LocalProxy
 
 from gerar_video import parse_srt_duration, validate_config
@@ -55,7 +55,7 @@ def current_user_id() -> str:
     return value
 
 
-def user_root() -> Path:
+def base_user_root() -> Path:
     path = USERS_ROOT / current_user_id()
     with workspace_init_lock:
         path.mkdir(parents=True, exist_ok=True)
@@ -75,6 +75,49 @@ def user_root() -> Path:
             else:
                 shutil.copyfile(CODE_ROOT / "project.example.json", project)
     return path
+
+
+VIDEO_RECORDS = CODE_ROOT.parents[1] / "apps/audio/build/sister_video_records"
+
+
+class RecordError(RuntimeError):
+    def __init__(self, data):
+        super().__init__(data.get("error", "Catálogo indisponível."))
+        self.status = data.get("status", 503)
+
+
+@app.errorhandler(RecordError)
+def record_error(error):
+    return jsonify(error=str(error)), error.status
+
+
+def video_records(action, record_id=None, payload=None):
+    command = [str(VIDEO_RECORDS), str(USERS_ROOT), current_user_id(), action]
+    if record_id is not None:
+        command.append(record_id)
+    try:
+        result = subprocess.run(command, input=json.dumps(payload or {}), capture_output=True,
+                                text=True, timeout=120)
+        data = json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return {"error":"Catálogo temporariamente indisponível.","status":503}, 1
+    return data, result.returncode
+
+
+def user_root() -> Path:
+    if has_request_context() and hasattr(g, "video_workspace"):
+        return g.video_workspace
+    legacy = base_user_root()
+    if not VIDEO_RECORDS.is_file():
+        return legacy
+    selected = (request.headers.get("X-Studio-Project") or request.args.get("project")) if has_request_context() else None
+    data, failed = video_records("resolve", selected)
+    if failed:
+        raise RecordError(data)
+    if has_request_context():
+        g.video_workspace = Path(data["workspace"])
+        g.video_record_id = data["id"]
+    return Path(data["workspace"])
 
 
 def user_render_state() -> dict[str, Any]:
@@ -106,7 +149,22 @@ def require_local_workspace():
         return None
     if not current_user_id():
         return jsonify(error="Workspace local do Sister-Studio não configurado."), 503
+    # Adapter synchronization: do not copy/delete a catalog while uploads or saves
+    # are writing its files. RLock permits the existing load/save helpers.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        project_lock.acquire()
+        g.project_mutation_lock = True
+        with state_lock:
+            if render_state["status"] == "running":
+                return jsonify(error="Aguarde a renderização terminar antes de alterar arquivos ou projetos."), 409
     return None
+
+
+@app.teardown_request
+def release_project_mutation_lock(_error):
+    if getattr(g, "project_mutation_lock", False):
+        g.project_mutation_lock = False
+        project_lock.release()
 
 
 def load_project() -> dict[str, Any]:
@@ -116,6 +174,13 @@ def load_project() -> dict[str, Any]:
 
 def save_project(config: dict[str, Any]) -> None:
     with project_lock:
+        if VIDEO_RECORDS.is_file():
+            workspace = user_root()
+            record_id = g.video_record_id if has_request_context() else ("legacy" if workspace == base_user_root() else workspace.name)
+            data, failed = video_records("save", record_id, config)
+            if failed:
+                raise RecordError(data)
+            return
         PROJECT_FILE.write_text(
             json.dumps(config, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
@@ -133,6 +198,7 @@ def snapshot() -> dict[str, Any]:
     )
     config = load_project()
     workspace = user_root()
+    project_query = "project=" + getattr(g, "video_record_id", "legacy") if has_request_context() else "project=legacy"
     audio_config = config.get("audio", {})
     data["audio"] = {}
     for kind in ("narration", "music"):
@@ -141,7 +207,7 @@ def snapshot() -> dict[str, Any]:
         data["audio"][kind] = {
             "selected": selected,
             "name": audio_config.get(f"{kind}_name") or (path.name if selected else None),
-            "url": f"/api/audio/{kind}?v={path.stat().st_mtime_ns}" if selected else None,
+            "url": f"/api/audio/{kind}?v={path.stat().st_mtime_ns}&{project_query}" if selected else None,
         }
     subtitle_config = config.get("subtitles", {})
     subtitle_path = (workspace / str(subtitle_config.get("file", ""))).resolve()
@@ -149,14 +215,17 @@ def snapshot() -> dict[str, Any]:
     data["subtitle"] = {
         "selected": subtitle_selected,
         "name": subtitle_config.get("original_name") or (subtitle_path.name if subtitle_selected else None),
-        "url": "/api/subtitles" if subtitle_selected else None,
+        "url": f"/api/subtitles?{project_query}" if subtitle_selected else None,
         "source": "external" if subtitle_selected else "cards",
     }
     return data
 
 
-def render_worker(user_id: str, preview: bool, subtitles: bool, enhanced: bool) -> None:
-    with app.test_request_context(headers={"X-Sister-User-Id": user_id}):
+def render_worker(user_id: str, preview: bool, subtitles: bool, enhanced: bool, project_id=None) -> None:
+    headers = {"X-Sister-User-Id": user_id}
+    if project_id:
+        headers["X-Studio-Project"] = project_id
+    with app.test_request_context(headers=headers):
         _render_worker(preview, subtitles, enhanced)
 
 
@@ -263,7 +332,33 @@ def health():
 
 @app.get("/api/project")
 def get_project():
-    return jsonify(load_project())
+    config = load_project()
+    config["_studio_project_id"] = getattr(g, "video_record_id", "legacy")
+    return jsonify(config)
+
+
+@app.route("/api/projects", methods=["GET", "POST"])
+@app.route("/api/projects/<record_id>", methods=["PATCH", "DELETE"])
+@app.post("/api/projects/<record_id>/<action>")
+def manage_video_records(record_id=None, action=None):
+    base_user_root()
+    if not VIDEO_RECORDS.is_file():
+        return jsonify(error="Catálogo indisponível. Compile sister_video_records."), 503
+    if request.method != "GET" and request.headers.get("Origin") not in (None, request.host_url.rstrip("/")):
+        return jsonify(error="Origem não permitida."), 403
+    if request.method == "GET":
+        data, failed = video_records("list")
+        return jsonify(data), data.get("status", 503) if failed else 200
+    operation = {"PATCH":"rename", "DELETE":"delete"}.get(request.method, action or "create")
+    if operation not in ("create", "open", "rename", "duplicate", "delete"):
+        return jsonify(error="Ação inválida."), 400
+    with state_lock:
+        if render_state["status"] == "running":
+            return jsonify(error="Aguarde o render terminar antes de trocar ou alterar projetos."), 409
+        data, failed = video_records(operation, record_id, request.get_json(silent=True))
+        if not failed and operation in ("create", "open", "duplicate", "delete"):
+            render_state.update(status="idle", message="Projeto pronto para edição", log=[])
+    return jsonify(data), data.get("status", 503) if failed else 200
 
 
 @app.put("/api/project")
@@ -272,7 +367,8 @@ def update_project():
     if not isinstance(config, dict):
         return jsonify(error="Configuração inválida."), 400
     try:
-        validate_config(config, user_root())
+        if config.get("scenes") != []:
+            validate_config(config, user_root())
     except (ValueError, FileNotFoundError, TypeError, KeyError) as exc:
         return jsonify(error=str(exc)), 400
     save_project(config)
@@ -305,6 +401,7 @@ def start_render():
             bool(options.get("preview")),
             bool(options.get("subtitles", True)),
             bool(options.get("enhanced")),
+            getattr(g, "video_record_id", "legacy"),
         ),
         daemon=True,
     )

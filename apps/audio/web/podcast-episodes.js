@@ -150,7 +150,22 @@ class PodcastEpisodes {
       open.append(cover,info,cue);
       const menu=this.host.element('details',undefined,'episode-card-menu');
       const summary=this.host.element('summary','•••'); summary.setAttribute('aria-label',`Ações do episódio: ${record.title}`);
-      menu.append(summary,remove);
+      const rename=this.host.element('button','Renomear');rename.type='button';rename.onclick=()=>{menu.open=false;this.run(async()=>{
+        this.checkSwitch();if(this.current?.id===record.id)await this.prepare();
+        const original=await this.host.api(`/episodes/${record.id}`);
+        const title=await window.StudioDialog.name('Renomear episódio',original.recipe.title);if(title===null)return;
+        const updated=await this.host.api(`/episodes/${record.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:original.version,recipe:{...original.recipe,title}})});
+        if(this.current?.id===record.id){this.current=updated;this.host.apply(updated.recipe);this.saved=this.host.snapshot();this.dirty=false;this.reference();this.mode();}
+        await this.list();
+      });};
+      const duplicate=this.host.element('button','Duplicar');duplicate.type='button';duplicate.onclick=()=>{menu.open=false;this.run(async()=>{
+        this.checkSwitch();if(this.current?.id===record.id)await this.prepare();
+        const original=await this.host.api(`/episodes/${record.id}`);
+        const title=await window.StudioDialog.name('Duplicar episódio',`${original.recipe.title.slice(0,150)} (cópia)`);if(title===null)return;
+        await this.host.api('/episodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({recipe:{...original.recipe,title}})});
+        await this.list();
+      });};
+      menu.append(summary,rename,duplicate,remove);
       menu.addEventListener('toggle',()=>{if(menu.open)root.querySelectorAll('.episode-card-menu').forEach(other=>{if(other!==menu)other.open=false;});});
       row.append(open,menu); root.append(row);
     }

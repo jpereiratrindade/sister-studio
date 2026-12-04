@@ -235,3 +235,50 @@ class AppTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VideoCatalogTests(unittest.TestCase):
+    def setUp(self):
+        app.config.update(TESTING=True)
+        self.client = app.test_client()
+        tests_root = Path(__file__).resolve().parents[3] / 'var/tests'
+        tests_root.mkdir(parents=True, exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=tests_root)
+        self.addCleanup(self.temporary.cleanup)
+        root = Path(self.temporary.name)
+        (root / 'users').mkdir()
+        self.patches = [patch.object(video_app, 'ROOT', root),
+                        patch.object(video_app, 'USERS_ROOT', root / 'users'),
+                        patch.object(video_app, 'render_states', {})]
+        for change in self.patches:
+            change.start()
+            self.addCleanup(change.stop)
+
+    def test_independent_tabs_save_to_their_own_project(self):
+        first = self.client.post('/api/projects', json={'title':'Primeiro'}).get_json()
+        second = self.client.post('/api/projects', json={'title':'Segundo'}).get_json()
+        headers = {'X-Studio-Project':first['id']}
+        loaded = self.client.get('/api/project', headers=headers).get_json()
+        self.assertEqual(loaded['_studio_project_id'], first['id'])
+        loaded['format']['width'] = 1280
+        saved = self.client.put('/api/project', headers=headers, json=loaded)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(self.client.get('/api/project', headers=headers).get_json()['format']['width'],1280)
+        self.assertEqual(self.client.get('/api/project',headers={'X-Studio-Project':second['id']}).get_json()['format']['width'],1920)
+        records = self.client.get('/api/projects').get_json()['records']
+        record = next(value for value in records if value['id']==first['id'])
+        renamed = self.client.patch('/api/projects/'+first['id'],json={'title':'Editado','version':record['version']})
+        self.assertEqual(renamed.status_code,200)
+        conflict = self.client.patch('/api/projects/'+first['id'],json={'title':'Obsoleto','version':record['version']})
+        self.assertEqual(conflict.status_code,409)
+        self.assertEqual(self.client.post('/api/projects',json={'title':'Externo'},headers={'Origin':'https://example.invalid'}).status_code,403)
+
+    def test_catalog_refuses_switch_while_rendering_and_pins_render_project(self):
+        first = self.client.post('/api/projects',json={'title':'Primeiro'}).get_json()
+        self.client.post('/api/projects',json={'title':'Segundo'})
+        headers = {'X-Studio-Project':first['id']}
+        with patch.object(video_app, 'validate_config'), patch.object(video_app.threading, 'Thread') as thread:
+            response = self.client.post('/api/render', headers=headers, json={})
+            self.assertEqual(response.status_code,202)
+            self.assertEqual(thread.call_args.kwargs['args'][-1],first['id'])
+        self.assertEqual(self.client.post('/api/projects',json={'title':'Não iniciar'}).status_code,409)

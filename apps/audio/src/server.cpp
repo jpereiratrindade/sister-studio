@@ -480,8 +480,42 @@ std::string route_api(const HttpRequest& request, std::map<std::string, Generati
             return media_response(request, body, "audio/ogg", "sister-audio-" + id + ".ogg");
         }
         if (request.method == "GET" && !format_request) {
-            const auto body = found == generations.end() ? read_file(metadata_path) : generation_json(id, found->second);
+            const auto body = stored ? read_file(metadata_path) : generation_json(id, found->second);
             return response(200, "OK", body, "application/json; charset=utf-8");
+        }
+        if (request.method == "PATCH" && !format_request && stored) {
+            const auto origin = request.headers.find("origin"), host = request.headers.find("host");
+            if (origin != request.headers.end() && (host == request.headers.end() || origin->second != "http://" + host->second))
+                return json_error(403, "ORIGIN", "Origem não permitida.");
+            try {
+                const auto input = nlohmann::json::parse(request.body);
+                const auto title = input.at("title").get<std::string>();
+                const auto characters = std::count_if(title.begin(), title.end(), [](unsigned char c) { return (c & 0xc0) != 0x80; });
+                if (title.empty() || title.size() > 640 || characters > 160 || std::any_of(title.begin(), title.end(), [](unsigned char c) { return c < 32; }) ||
+                    std::all_of(title.begin(), title.end(), [](unsigned char c) { return std::isspace(c); }))
+                    return json_error(400, "TITLE", "Informe um título de até 160 caracteres.");
+                auto metadata = nlohmann::json::parse(read_file(metadata_path));
+                const auto version = metadata.value("record_version", 0u);
+                if (input.at("version").get<unsigned>() != version)
+                    return json_error(409, "VERSION", "O registro mudou. Atualize a biblioteca e tente novamente.");
+                metadata["title"] = title;
+                metadata["record_version"] = version + 1;
+                const auto temporary = metadata_path.string() + ".title.tmp";
+                const int descriptor = open(temporary.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
+                if (descriptor < 0) return json_error(503, "WRITE", "Não foi possível salvar o título.");
+                const auto bytes = metadata.dump();
+                std::size_t offset = 0;
+                while (offset < bytes.size()) {
+                    const auto count = write(descriptor, bytes.data() + offset, bytes.size() - offset);
+                    if (count <= 0) { close(descriptor); std::filesystem::remove(temporary); return json_error(503, "WRITE", "Não foi possível salvar o título."); }
+                    offset += static_cast<std::size_t>(count);
+                }
+                const int synced = fsync(descriptor);
+                close(descriptor);
+                if (synced != 0) { std::filesystem::remove(temporary); return json_error(503, "WRITE", "Não foi possível salvar o título."); }
+                std::filesystem::rename(temporary, metadata_path);
+                return response(200, "OK", metadata.dump(), "application/json; charset=utf-8");
+            } catch (const std::exception&) { return json_error(400, "TITLE", "Dados de título inválidos."); }
         }
         if (request.method == "DELETE" && !format_request) {
             std::error_code ignored;

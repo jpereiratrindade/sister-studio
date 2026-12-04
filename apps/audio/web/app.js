@@ -57,6 +57,7 @@ async function loadPresets() {
   const response = await fetch(apiUrl("/api/presets"));
   if (!response.ok) throw new Error("Não foi possível carregar os presets.");
   state.presets = await response.json();
+  $('#composition-presets').textContent=state.presets.length;
   renderPresets();
   applyPreset($("#style").value);
 }
@@ -287,6 +288,7 @@ async function renderHistory() {
     return;
   }
   if (!history.length) {
+    $('#composition-total').textContent='0';
     const empty = document.createElement("div");
     empty.className = "empty-history";
     empty.textContent = "Você ainda não gerou composições nesta sessão.";
@@ -297,13 +299,26 @@ async function renderHistory() {
     const item = generation.request;
     const row = document.createElement("article");
     row.className = "history-item";
+    row.dataset.recordTitle=generation.title||item.style;
+    row.dataset.recordTime=parseInt(generation.id.split('-')[1]||'0',16)||0;
     const copy = document.createElement("div");
     const title = document.createElement("strong");
-    title.textContent = `${item.style.toUpperCase()} · ${item.key} · ${item.bpm} BPM`;
+    title.textContent = generation.title||`${item.style.toUpperCase()} · ${item.key} · ${item.bpm} BPM`;
     const summary = document.createElement("p");
     summary.textContent = `Seed ${item.seed} · ${item.duration_seconds}s`;
     const actions = document.createElement("div");
     actions.className = "history-actions";
+    const rename=document.createElement('button');rename.type='button';rename.textContent='Renomear';
+    rename.onclick=async()=>{
+      const title=await window.StudioDialog.name('Renomear composição',generation.title||`${item.style} · ${item.key}`);
+      if(title===null)return;
+      rename.disabled=true;
+      try{
+        const response=await fetch(apiUrl(`/api/generations/${generation.id}`),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,version:generation.record_version||0})});
+        if(!response.ok){const error=await response.json();throw Error(error.message||'Não foi possível renomear.');}
+        await renderHistory();
+      }catch(error){await window.StudioDialog.message('Não foi possível salvar',error.message);}finally{rename.disabled=false;}
+    };actions.append(rename);
     [["MIDI", generation.midi_url], ["WAV", generation.wav_url], ["OGG", generation.ogg_url]].forEach(([label, url]) => {
       if (!url) return;
       const link = document.createElement("a");
@@ -327,9 +342,12 @@ async function renderHistory() {
       if (response.ok) renderHistory();
     });
     actions.append(button, remove);
-    row.append(copy, actions);
+    row.append(copy);
+    if(generation.wav_url){const player=document.createElement('audio');player.controls=true;player.preload='none';player.src=apiUrl(generation.wav_url);player.setAttribute('aria-label',`Ouvir ${title.textContent}`);row.append(player);}
+    row.append(actions);
     container.append(row);
   });
+  $('#composition-total').textContent=history.length;
 }
 
 function renderPresets() {
@@ -359,12 +377,17 @@ function renderPresets() {
 }
 
 function showView(name) {
+  const selected=['home','studio','presets','history','about'].includes(name)?name:'home';
+  if(location.hash.slice(1)!==selected){location.hash=selected;return;}
+  name=selected;
+  window.scrollTo({top:0,behavior:'instant'});
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${name}`));
   $$("[data-view]").forEach(
     (button) => button.classList.toggle("selected", button.dataset.view === name),
   );
   $('.nav-item.app-item[href="./"]').classList.add("selected");
 }
+window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
 
 function formatTime(seconds) {
     const rounded = Math.round(seconds);
@@ -372,6 +395,7 @@ function formatTime(seconds) {
 }
 
 async function init() {
+  showView(location.hash.slice(1)||'home');
   $("#voice-module-link").href = `https://${location.hostname}:18043/`;
   $("#video-module-link").href = `http://${location.hostname}:18014/`;
   fetch(`https://${location.hostname}:18043/api/system/update`).then(r=>r.ok?r.json():null).then(data=>{

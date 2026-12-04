@@ -31,6 +31,13 @@ function(configure_project_target target_name)
 endfunction()
 
 # Standalone, read-only observation; never linked into an active inference worker.
+add_executable(sister_video_records src/video_records.cpp)
+target_link_libraries(sister_video_records PRIVATE nlohmann_json::nlohmann_json)
+configure_project_target(sister_video_records)
+add_executable(sister_record_labels src/record_labels.cpp)
+target_link_libraries(sister_record_labels PRIVATE nlohmann_json::nlohmann_json)
+configure_project_target(sister_record_labels)
+
 add_executable(sister_gpu_observe src/gpu_observe.cpp)
 target_link_libraries(sister_gpu_observe PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
 configure_project_target(sister_gpu_observe)
@@ -169,6 +176,14 @@ include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME sister_composition_record_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_STUDIO_TEST_SERVER=$<TARGET_FILE:sister_audio>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/ui/test_composition_records.py)
+        add_test(NAME sister_studio_catalog_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_STUDIO_CATALOG_BIN_DIR=$<TARGET_FILE_DIR:sister_video_records>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/ui/test_record_catalogs.py)
         add_test(NAME sister_gpu_api_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_GPU_TEST_SERVER=$<TARGET_FILE:sister_audio>"

@@ -1,0 +1,74 @@
+{
+  "schema": "sister.studio-records/1.0",
+  "owner": "C++20 product shell; existing Voice/Video web adapters use thin subprocess bindings",
+  "visual_system": {
+    "source": "packages/ui/studio-system.css",
+    "sync": "scripts/sync_studio_assets.sh",
+    "palette": "navy and blue",
+    "no_external_fonts_or_assets": true
+  },
+  "homes": {
+    "podcast": "podcast.html",
+    "composition": "/#home",
+    "voice": "/#home",
+    "voice_profiles": "/#profiles",
+    "voice_narrations": "/#files",
+    "transcriptions": "/#transcriptions",
+    "video": "/#home"
+  },
+  "labels": {
+    "routes": [
+      "PATCH /api/generations/{id}",
+      "PATCH /api/files/generated/{uuid}",
+      "PATCH /api/transcription-jobs/{uuid}/title"
+    ],
+    "body": {
+      "title": "1..160 Unicode code points; no control characters",
+      "version": "Current unsigned version; stale returns 409"
+    },
+    "paths": [
+      "var/audio/generated/{owner}/{id}.json optional title/record_version",
+      "Voice output owner/{uuid}.label.json",
+      "transcription_jobs/{owner}/{uuid}/label.json"
+    ],
+    "content_evidence_modified": false,
+    "retention": "Alongside source record; deleted with generated media or transcription job"
+  },
+  "video_projects": {
+    "routes": [
+      "GET /api/projects",
+      "POST /api/projects",
+      "PATCH /api/projects/{id}",
+      "DELETE /api/projects/{id}",
+      "POST /api/projects/{id}/open",
+      "POST /api/projects/{id}/duplicate"
+    ],
+    "root": "var/video/users/{owner}/projects/{opaque32hex}",
+    "legacy": "Existing owner/project.json, assets and output preserved as legacy; legacy cannot be deleted through catalog",
+    "contents": [
+      "project.json",
+      "record.json",
+      "assets/",
+      "output/"
+    ],
+    "limit": 200,
+    "duplicate_limits": {
+      "assets_bytes": 2147483648,
+      "files": 2000
+    },
+    "copy": "Media bytes independent; generated output not duplicated; no symlinks",
+    "empty_projects": true,
+    "render": "Still requires at least one valid scene; mutation and project switching blocked during owner render",
+    "isolation": "X-Studio-Project header pins each editor tab; project query pins media URLs; UUID owner and project ID validated in C++",
+    "persistence": "C++ private atomic writes with per-owner flock; metadata versions protect rename/delete; adapter serializes mutations with uploads",
+    "content_edit_concurrency": "Project saves are last-writer-wins within the same project; metadata rename/delete use optimistic versions",
+    "retention": "Until explicit deletion by operator; deletion removes project data, assets and outputs; export remains operator responsibility",
+    "no_new_services_or_ports": true,
+    "editor_limits": {
+      "width_height_pixels_max": 7680,
+      "fps_max": 120,
+      "scenes_max": 200
+    }
+  },
+  "privacy": "Private local content. No global user listing, inference, identity matching, external sharing, or automatic media migration. UI filtering uses in-memory loaded records only."
+}

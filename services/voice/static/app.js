@@ -407,6 +407,8 @@ async function deleteFile(kind,id){
 
 function fileRow(item,kind){
   const row=document.createElement("div");row.className="file-row";
+  row.dataset.recordTitle=item.name||'';row.dataset.recordTime=Date.parse(item.created_at)||0;
+  row.dataset.recordSearch=[item.name,item.speaker_name,item.notes,item.source_name,item.engine].filter(Boolean).join(' ');
   const copy=document.createElement("div");const title=document.createElement("strong");title.textContent=item.name||"Arquivo";
   const meta=document.createElement("span");
   const original=kind==="uploaded"&&item.source_name?` · arquivo original: ${item.source_name}`:"";
@@ -417,18 +419,24 @@ function fileRow(item,kind){
   if(kind==="uploaded"){
     const speaker=document.createElement("span");speaker.textContent=item.speaker_name?`Falante: ${item.speaker_name}`:"Falante não informado";copy.append(speaker);
     const edit=document.createElement("button");edit.type="button";edit.textContent="Editar perfil";edit.onclick=()=>editVoiceMetadata(item);actions.append(edit);
+    const use=document.createElement('button');use.type='button';use.textContent='Usar voz';use.onclick=()=>{refreshVoiceSelect(`profile:${item.id}`);openVoiceStudio();$('#voice').dispatchEvent(new Event('change'));};actions.append(use);
   }
   if(kind==="generated"){
+    const rename=document.createElement('button');rename.type='button';rename.textContent='Renomear';
+    rename.onclick=async()=>{const title=await window.StudioDialog.name('Renomear locução',item.name);if(title===null)return;rename.disabled=true;try{const response=await fetch(`/api/files/generated/${item.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,version:item.label_version||0})});if(!response.ok)throw Error(await errorMessage(response));await loadFiles();notify('Locução renomeada.');}catch(error){notify(error.message,'error');}finally{rename.disabled=false;}};actions.append(rename);
     if(item.fidelity_available){const button=document.createElement("button");button.type="button";button.textContent="Conferir fala";button.onclick=()=>showFidelity(item.id);actions.append(button);}
     if(item.can_compare){
-      const compBtn=document.createElement("button");compBtn.type="button";compBtn.style.color="var(--teal)";compBtn.style.background="#eff9f8";compBtn.style.borderColor="#cce8e6";compBtn.textContent="Comparar";compBtn.onclick=()=>showComparison(item.id);actions.append(compBtn);
+      const compBtn=document.createElement("button");compBtn.type="button";compBtn.style.color="var(--teal)";compBtn.style.background="#edf3ff";compBtn.style.borderColor="#d4e0f4";compBtn.textContent="Comparar";compBtn.onclick=()=>showComparison(item.id);actions.append(compBtn);
     }
     [["WAV",item.audio_download_url||item.audio_url,"wav"],["SRT",item.subtitle_url,"srt"],...(item.execution_url?[["Execução",item.execution_url,"json"]]:[])].forEach(([label,url,extension])=>{const link=document.createElement("a");link.href=url;link.download=`sister-studio-voz-${item.id}.${extension}`;link.textContent=label;link.onclick=event=>{event.preventDefault();downloadFile(url,link.download)};actions.append(link)});
   } else if(kind==="uploaded"&&item.reference_audio_url){
     const refLink=document.createElement("a");refLink.href=item.reference_audio_url;refLink.textContent="Ouvir WAV";refLink.onclick=event=>{event.preventDefault();openVoiceStudio();$("#audioPlayer").src=item.reference_audio_url;$("#resultMeta").textContent=`${item.name} · Amostra WAV original`;$("#resultPanel").hidden=false;$("#compareBtn").hidden=true;$("#resultPanel").scrollIntoView({behavior:"smooth",block:"center"});$("#audioPlayer").play().catch(()=>{});};actions.append(refLink);
   }
-  const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
-  row.append(copy,actions);return row;
+  const remove=document.createElement("button");remove.type="button";remove.className='danger';remove.textContent="Excluir";remove.onclick=()=>deleteFile(kind,item.id);actions.append(remove);
+  row.append(copy);
+  const audioUrl=kind==='generated'?item.audio_url:item.reference_audio_url;
+  if(audioUrl){const player=document.createElement('audio');player.controls=true;player.preload='none';player.src=audioUrl;player.setAttribute('aria-label',`Ouvir ${item.name||'áudio'}`);row.append(player);}
+  row.append(actions);return row;
 }
 
 let editingVoiceId=null;
@@ -452,6 +460,7 @@ async function loadFiles(){
   try{
     const response=await fetch("/api/files");if(!response.ok)throw new Error(await errorMessage(response));
     const files=await response.json();
+    document.dispatchEvent(new CustomEvent('studio:files',{detail:files}));
     generated.replaceChildren(...(files.generated.length?files.generated.map(item=>fileRow(item,"generated")):[Object.assign(document.createElement("p"),{className:"file-empty",textContent:"Nenhuma locução gerada."})]));
     uploaded.replaceChildren(...(files.uploaded.length?files.uploaded.map(item=>fileRow(item,"uploaded")):[Object.assign(document.createElement("p"),{className:"file-empty",textContent:"Nenhum perfil carregado."})]));
   }catch(error){generated.textContent=uploaded.textContent="Não foi possível carregar os arquivos.";}
@@ -619,14 +628,18 @@ async function refreshTranscriptions() {
     if (!response.ok) throw new Error(await errorMessage(response));
     const jobs = await response.json();
     if (request !== transcriptionHistoryRequest) return;
+    document.dispatchEvent(new CustomEvent('studio:transcriptions',{detail:jobs}));
     const list = $("#transcriptionHistory");
     list.replaceChildren();
     message.textContent = jobs.length ? "" : "Nenhuma transcrição salva.";
     const labels = {running:"Em execução",cancelling:"Cancelando",completed:"Concluída",cancelled:"Cancelada",failed:"Falhou"};
     for (const job of jobs) {
       const row = document.createElement("div"), title = document.createElement("span");
-      title.textContent = `${new Date(job.started_at*1000).toLocaleString("pt-BR")} · ${labels[job.status] || job.status} · ${job.id.slice(0,8)} `;
+      row.className='transcription-record';row.dataset.recordTitle=job.title||job.id;row.dataset.recordTime=job.started_at*1000;
+      title.textContent = `${job.title||'Transcrição'} · ${new Date(job.started_at*1000).toLocaleString("pt-BR")} · ${labels[job.status] || job.status} `;
       row.append(title);
+      const rename=document.createElement('button');rename.type='button';rename.className='outline-button';rename.textContent='Renomear';
+      rename.onclick=async()=>{const title=await window.StudioDialog.name('Renomear transcrição',job.title||'Transcrição');if(title===null)return;try{const response=await fetch(`/api/transcription-jobs/${job.id}/title`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,version:job.label_version||0})});if(!response.ok)throw Error(await errorMessage(response));await refreshTranscriptions();}catch(error){message.textContent=error.message;}};row.append(rename);
       const active = ["running","cancelling"].includes(job.status);
       if (job.status === "completed" || active) {
         const open = document.createElement("button");
@@ -635,6 +648,7 @@ async function refreshTranscriptions() {
         open.addEventListener("click", async () => {
           open.disabled = true;
           try {
+            window.location.hash='transcription';renderVoiceView();
             if (active) {
               clearTimeout(transcriptionPoll);
               transcriptionJobId = job.id;
@@ -645,7 +659,7 @@ async function refreshTranscriptions() {
               if (!response.ok) throw new Error(await errorMessage(response));
               const saved = await response.json();
               if (!saved?.result) throw new Error("Resultado não disponível. Atualize a lista.");
-              currentTranscribeFileName = `transcricao-${job.id.slice(0,8)}`;
+              currentTranscribeFileName = job.title || `transcricao-${job.id.slice(0,8)}`;
               displayTranscription({...saved.result,...(saved.audio_available ? {saved_job_id:job.id} : {})},null,null);
               $("#transcribeResultArea").scrollIntoView({block:"start"});
             }

@@ -22,7 +22,7 @@ test('completed rendering errors are reported as display failures rather than lo
 
 test('saved results reopen after refresh without starting inference, and can be deleted', async () => {
   class Node {
-    constructor(){this.children=[];this.hidden=true;this.listeners={};}
+    constructor(){this.children=[];this.hidden=true;this.listeners={};this.dataset={};}
     append(...items){this.children.push(...items);}
     replaceChildren(){this.children=[];}
     addEventListener(event,fn){this.listeners[event]=fn;}
@@ -31,8 +31,8 @@ test('saved results reopen after refresh without starting inference, and can be 
   const nodes=new Map(), get=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
   const jobs=[{id:'saved-job',status:'completed',started_at:100}];
   const calls=[];let cleared=0;
-  const context=vm.createContext({$:get,Date,confirm:()=>true,
-    document:{createElement:()=>new Node(),addEventListener:()=>{}},window:{SpeakerTranscript:{clear:()=>cleared++,
+  const context=vm.createContext({$:get,Date,confirm:()=>true,renderVoiceView:()=>{},CustomEvent:class{},
+    document:{createElement:()=>new Node(),addEventListener:()=>{},dispatchEvent:()=>{}},window:{location:{hash:''},SpeakerTranscript:{clear:()=>cleared++,
       parseSrt:()=>({speaker_analysis:{available:false,segments:[]}}),render:()=>{}}},
     errorMessage:async()=> 'failure',
     fetch:async(url,options={})=>{
@@ -42,12 +42,12 @@ test('saved results reopen after refresh without starting inference, and can be 
   vm.runInContext('let currentTranscribedSrt="",currentTranscribeFileName="";'+code,context);
   await flush();
   const row=get('#transcriptionHistory').children[0];
-  await row.children[1].listeners.click();
+  await row.children.find(child=>child.textContent==='Abrir resultado').listeners.click();
   assert.equal(get('#transcribedFullText').value,'Recovered');
   assert.equal(get('#transcribeResultArea').hidden,false);
   assert.match(get('#transcribeStatusMeta').textContent,/Transcrição concluída/);
   assert.equal(cleared,1);
-  await row.children[2].listeners.click();
+  await row.children.find(child=>child.textContent==='Excluir').listeners.click();
   assert.ok(calls.some(([,method])=>method==='DELETE'));
   assert.ok(calls.every(([,method])=>method!=='POST'));
 });

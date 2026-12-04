@@ -84,3 +84,10 @@ modelos. Controle é opt-in e recusa novos pedidos sob pressão, sem fila implí
 Não altera driver, clocks, potência ou parâmetros dos modelos. Contrato em
 `contracts/gpu_control_v1.json`, implantação em `GPU_RESOURCES.md`; ativação requer
 validação de desempenho e filas drenadas. Dados operacionais ficam em `var/`.
+
+Bibliotecas por seção usam o sistema visual azul compartilhado em `packages/ui`,
+com assets locais sincronizados. Títulos de registros e catálogo de projetos de
+vídeo pertencem aos CLIs C++20 `sister_record_labels` e `sister_video_records`;
+adaptadores web apenas encaminham dados e mantêm mecanismos existentes de mídia.
+Contrato `studio_records_v1.json` e implantação em `STUDIO_WORKSPACES.md`. Projetos
+legados são preservados; dados novos ficam exclusivamente sob `var/`.

@@ -10,6 +10,11 @@ if [[ ! -x "$PYTHON" ]]; then
 fi
 
 "$PYTHON" -m py_compile app.py gerar_video.py
+if command -v node >/dev/null 2>&1; then
+    node --check static/video-editor.js
+    node --check static/video-home.js
+    node --check static/record-tools.js
+fi
 bash -n iniciar.sh scripts/*.sh
 "$PYTHON" -m unittest discover -s tests -v
 python3 -m json.tool ../../contracts/system_manifest.json >/dev/null

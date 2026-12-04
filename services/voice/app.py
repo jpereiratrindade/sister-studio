@@ -786,6 +786,33 @@ def listar_vozes(actor: dict = Depends(current_user)):
     return {"languages": LANGUAGES, "custom": customizadas}
 
 
+def record_labels(kind, owner, record_id=None, payload=None):
+    tool = WORKSPACE / "apps/audio/build/sister_record_labels"
+    if not tool.is_file() and record_id is None:
+        return {}
+    root = OUTPUTS if kind == "generation" else TRANSCRIPTION_JOBS
+    command = [str(tool), str(root), str(validar_id(str(owner))), kind,
+               "rename" if record_id else "list"]
+    if record_id:
+        command.append(str(validar_id(record_id)))
+    try:
+        result = subprocess.run(command, input=json.dumps(payload or {}), capture_output=True, text=True, timeout=10)
+        data = json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        raise HTTPException(503, "Catálogo de títulos indisponível.") from exc
+    if result.returncode:
+        raise HTTPException(data.get("status", 503), data.get("error", "Não foi possível salvar o título."))
+    return data
+
+
+@app.patch("/api/files/generated/{arquivo_id}")
+def rename_generation(arquivo_id: str, payload: dict, actor: dict = Depends(current_user)):
+    arquivo_id = validar_id(arquivo_id)
+    if not authdb.generation_for(actor["user_id"], arquivo_id):
+        raise HTTPException(404, "Locução não encontrada.")
+    return record_labels("generation", actor["user_id"], arquivo_id, payload)
+
+
 @app.get("/api/files")
 def listar_arquivos(actor: dict = Depends(current_user)):
     outputs = [
@@ -822,6 +849,11 @@ def listar_arquivos(actor: dict = Depends(current_user)):
         }
         for item in vozes_com_rotulo(actor["user_id"])
     ]
+    labels = record_labels("generation", actor["user_id"])
+    for output in outputs:
+        label = labels.get(output["id"], {})
+        output["name"] = label.get("title", output["name"])
+        output["label_version"] = label.get("version", 0)
     return {"generated": outputs, "uploaded": voices}
 
 
@@ -853,8 +885,8 @@ def excluir_saida(arquivo_id: str, actor: dict = Depends(current_user)):
     lock_path = OUTPUTS / str(actor["user_id"]) / f"{arquivo_id}.fidelity.lock"
     descriptor = None
     try:
-        if lock_path.is_file():
-            descriptor = os.open(lock_path, os.O_RDWR | os.O_NOFOLLOW)
+        if lock_path.parent.is_dir():
+            descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
             try:
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -867,8 +899,10 @@ def excluir_saida(arquivo_id: str, actor: dict = Depends(current_user)):
         for stale in lock_path.parent.glob(f".{arquivo_id}.fidelity-*"):
             if stale.is_dir() and not stale.is_symlink():
                 shutil.rmtree(stale)
-        for suffix in (".execution.json", ".fidelity.json", ".fidelity.lock"):
+        for suffix in (".execution.json", ".fidelity.json", ".fidelity.lock", ".label.json"):
             remover_arquivo_do_usuario(str(Path(registro["audio_path"]).with_suffix(suffix)), OUTPUTS, actor["user_id"])
+        for suffix in (".label.json", ".fidelity.lock"):
+            remover_arquivo_do_usuario(str(lock_path.parent / f"{arquivo_id}{suffix}"), OUTPUTS, actor["user_id"])
     finally:
         if descriptor is not None:
             os.close(descriptor)
@@ -1253,7 +1287,21 @@ def active_transcription_job(actor: dict = Depends(current_user)):
 
 @app.get("/api/transcription-jobs")
 def list_transcription_jobs(actor: dict = Depends(current_user)):
-    return transcription_job("list", actor["user_id"])
+    jobs = transcription_job("list", actor["user_id"])
+    labels = record_labels("transcription", actor["user_id"])
+    for job in jobs:
+        label = labels.get(job["id"], {})
+        job["title"] = label.get("title")
+        job["label_version"] = label.get("version", 0)
+    return jobs
+
+
+@app.patch("/api/transcription-jobs/{job_id}/title")
+def rename_transcription(job_id: str, payload: dict, actor: dict = Depends(current_user)):
+    job_id = validar_id(job_id)
+    if not transcription_job("status", actor["user_id"], job_id):
+        raise HTTPException(404, "Transcrição não encontrada.")
+    return record_labels("transcription", actor["user_id"], job_id, payload)
 
 
 @app.delete("/api/transcription-jobs/{job_id}")
