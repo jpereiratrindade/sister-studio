@@ -1,20 +1,63 @@
 <!doctype html>
 <html lang="pt-BR">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sound-Lab · Instrumentos e composição</title>
-<link rel="stylesheet" href="sound-lab-layers.css"><script defer src="sound-lab-layers.js"></script></head>
-<body><aside><strong>Sister-Studio</strong><small>SOUND-LAB</small><nav aria-label="Laboratórios"><a href="sound-lab.html">Percussão</a><a href="#bass" id="nav-bass">Contrabaixo</a><a href="#arrangement" id="nav-arrangement">Composição por camadas</a></nav><small>Instrumentos · experimental</small></aside>
-<main><header><p class="eyebrow">SISTER-STUDIO / SOUND-LAB</p><h1>Instrumentos e composição</h1><p>Crie linhas instrumentais independentes e integre-as em uma obra sonora.</p></header>
-<section id="bass"><h2>Laboratório de contrabaixo</h2><p>Contrabaixo procedural de quatro cordas · E1–G4 · monofônico</p>
+<meta name="theme-color" content="#102340"><link rel="stylesheet" href="styles.css?v=creative-1"><link rel="stylesheet" href="studio-system.css?v=blue-2"><link rel="stylesheet" href="sound-lab-layers.css?v=bass-2"><script defer src="sound-lab-layers.js"></script></head>
+<body class="layers-page"><a class="skip-link" href="#bass">Ir ao editor</a><div class="system-layout"><header class="app-topbar">
+<a aria-label="Início do Sister-Studio" class="mini-brand" href="./">
+<svg aria-hidden="true" viewbox="0 0 64 64">
+<g fill="none" stroke="currentColor" stroke-width="2.8">
+<path d="M32 5 55 18v28L32 59 9 46V18z"></path>
+<path d="M32 5v54M9 18l46 28M55 18 9 46"></path>
+</g>
+<g fill="currentColor">
+<circle cx="32" cy="5" r="4"></circle><circle cx="55" cy="18" r="4"></circle>
+<circle cx="55" cy="46" r="4"></circle><circle cx="32" cy="59" r="4"></circle>
+<circle cx="9" cy="46" r="4"></circle><circle cx="9" cy="18" r="4"></circle>
+<circle cx="32" cy="32" r="5"></circle>
+</g>
+</svg>
+<span class="brand-text">
+<span class="brand-super">PLATAFORMA</span>
+<strong>Sister-Studio</strong>
+</span>
+</a>
+<div class="top-center-label">Laboratório integrado de composição, voz e vídeo</div>
+<div class="top-actions">
+
+<span class="top-button">Produção local · C++20</span>
+<a class="top-button version-badge" href="https://github.com/jpereiratrindade/sister-studio/releases" id="versionBadge" rel="noreferrer" target="_blank" title="Verificar atualizações no GitHub">v0.3.0</a>
+<a class="top-button" href="api/health">API</a>
+<span class="account-name">Rede local · sem login</span>
+</div>
+</header>
+<aside class="sidebar">
+<nav aria-label="Navegação do Sister-Studio" class="studio-navigation">
+<span class="nav-section-title">Estúdios criativos</span>
+<div class="studio-destinations">
+<a class="studio-destination nav-item app-item" data-studio="podcast" href="podcast.html" id="podcast-module-link"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"></path></svg><span>Podcast<small>Conte histórias</small></span></a>
+<a class="studio-destination nav-item app-item" data-studio="voice" href="https://127.0.0.1:18043/" id="voice-module-link"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"></path></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+<a class="studio-destination nav-item app-item" data-studio="composition" href="composition.html"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"></path></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+<a class="studio-destination nav-item app-item" data-studio="video" href="http://127.0.0.1:18014/" id="video-module-link"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"></path></svg><span>Vídeo<small>Crie em movimento</small></span></a><a aria-current="page" class="studio-destination nav-item app-item selected active" data-studio="sound-lab" href="sound-lab.html"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M3 12h2l3-8 4 16 4-13 3 5h2"></path></svg><span>Sound Lab<small>Experimente o som</small></span></a>
+</div>
+<div class="context-menu active"><span class="nav-section-title">Laboratórios instrumentais</span><a class="nav-item subitem" href="sound-lab.html">Percussão</a><a class="nav-item subitem" href="#bass" id="nav-bass">Contrabaixo</a><a class="nav-item subitem" href="#arrangement" id="nav-arrangement">Composição por camadas</a></div><a class="studio-settings nav-item" href="settings.html" id="media-settings-link"><span aria-hidden="true">⚙</span> Configurações</a>
+</nav>
+<div class="sidebar-footer">
+<span>Modo local</span>
+<strong>Sem gateway · sem login</strong>
+<small>C++20 · voz · vídeo</small>
+</div>
+</aside><main class="workspace"><header><p class="eyebrow">SISTER-STUDIO / SOUND-LAB</p><h1 id="workspace-title">Contrabaixo</h1><p><span id="workspace-description">Desenhe a linha grave, ajuste cada nota e ouça sua composição.</span></p></header>
+<section id="bass" tabindex="-1"><div class="instrument-banner"><span class="instrument-symbol" aria-hidden="true"><svg viewBox="0 0 64 80" width="42" height="58" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M29 5h9l-3 29c13 8 16 19 10 30-6 12-27 12-32 0-5-11-1-20 12-30zM29 5l-2 30M33 6l-2 57M37 6l-2 57M23 58h16M22 66h18M25 74h12"/></svg></span><div><span class="eyebrow">Sound Lab · instrumento experimental</span><h2>Uma linha grave. Seu ritmo.</h2><p>Contrabaixo procedural de quatro cordas · E1–G4 · monofônico</p></div><span class="local-badge">Síntese local · CPU</span></div>
 <div class="fields"><label>Título <input id="bass-title" value="Linha de contrabaixo" maxlength="120"></label><label>BPM <input id="bass-bpm" type="number" min="40" max="240" value="76"></label><label>Compassos <input id="bass-bars" type="number" min="1" max="64" value="4"></label><label>Tempos por compasso <input id="bass-beats" type="number" min="1" max="7" value="4"></label><label>Passos por compasso <input id="bass-steps" type="number" min="4" max="32" value="16"></label></div>
-<h3>Eventos melódicos</h3><p>Passo absoluto (base zero), nota MIDI, intensidade e duração em passos. Use a grade para inserir notas ou edite os campos diretamente.</p>
-<div class="fields"><label>Compasso da grade <input id="grid-bar" type="number" min="1" value="1"></label><label>Intensidade <input id="grid-velocity" type="number" min="1" max="127" value="90"></label><label>Duração (passos) <input id="grid-duration" type="number" min="1" max="32" value="2"></label></div>
-<div id="bass-grid" class="scroll" aria-label="Grade de notas"></div>
-<div class="scroll"><table><thead><tr><th>Passo</th><th>Nota MIDI</th><th>Intensidade</th><th>Duração</th><th></th></tr></thead><tbody id="bass-notes"></tbody></table></div>
+<h3>Sequenciador de notas <span id="note-count" class="count-badge">0 notas</span></h3><p>Passo absoluto (base zero), nota MIDI, intensidade e duração em passos. Clique para inserir; clique numa nota para remover. Edite valores na tabela. Exporte o JSON para guardar seu trabalho; recarregar descarta as edições.</p>
+<div class="fields"><label>Registro <select id="grid-register"><option value="low">Grave · E1–G2</option><option value="high">Agudo · G♯2–G4</option><option value="all">Completo · E1–G4</option></select></label><label>Compasso da grade <input id="grid-bar" type="number" min="1" value="1"></label><label>Intensidade <input id="grid-velocity" type="number" min="1" max="127" value="90"></label><label>Duração (passos) <input id="grid-duration" type="number" min="1" max="32" value="2"></label></div>
+<div id="bass-grid" class="scroll" tabindex="0" role="region" aria-label="Grade de notas com rolagem horizontal"></div>
+<details class="note-details"><summary>Editar notas em detalhe</summary><div class="scroll"><table><thead><tr><th>Passo</th><th>Nota MIDI</th><th>Intensidade</th><th>Duração</th><th></th></tr></thead><tbody id="bass-notes"></tbody></table></div></details>
 <div class="actions"><button id="add-note">Adicionar nota</button><button id="demo-bass">Exemplo original</button><button id="clear-bass">Limpar notas</button><button id="listen-bass" class="primary">Preparar e ouvir</button><button id="wav-bass">Exportar WAV</button><button id="save-bass">Exportar partitura JSON</button><button id="open-bass">Importar partitura</button><button id="use-bass">Adicionar ao arranjo</button></div></section>
 <section id="arrangement" hidden><h2>Composição por camadas</h2><p>Sobreponha partituras independentes. Cada camada carrega uma cópia da partitura, sem alterar sua fonte.</p>
 <div class="fields"><label>Título <input id="arr-title" value="Composição por camadas" maxlength="120"></label><label>BPM <input id="arr-bpm" type="number" min="40" max="240" value="76"></label><label>Compassos <input id="arr-bars" type="number" min="1" max="64" value="4"></label><label>Tempos por compasso <input id="arr-beats" type="number" min="1" max="7" value="4"></label><label>Passos por compasso <input id="arr-steps" type="number" min="4" max="32" value="16"></label></div>
 <div class="actions"><button id="arr-bass">Adicionar contrabaixo atual</button><button id="arr-import-layer">Importar partitura instrumental</button><label>Projetos de percussão do Studio <select id="drum-projects"><option value="">Selecione um projeto salvo</option></select></label><button id="refresh-drums">Atualizar</button><button id="add-drums">Adicionar percussão</button></div>
-<h3>Sobreposição e mixagem</h3><div id="timeline" class="scroll"></div><div class="scroll"><table><thead><tr><th>Instrumento / fonte</th><th>Início (compasso)</th><th>Ganho</th><th>Pan</th><th>Mute</th><th></th></tr></thead><tbody id="arr-layers"></tbody></table></div>
+<h3>Sobreposição e mixagem</h3><p id="layers-empty" class="empty-state">Seu arranjo começa com uma camada. Adicione o contrabaixo atual ou importe uma partitura.</p><div id="timeline" class="scroll"></div><div class="scroll"><table><thead><tr><th>Instrumento / fonte</th><th>Início (compasso)</th><th>Ganho</th><th>Pan</th><th>Mute</th><th></th></tr></thead><tbody id="arr-layers"></tbody></table></div>
 <div class="actions"><button id="listen-arr" class="primary">Preparar e ouvir</button><button id="wav-arr">Exportar WAV</button><button id="save-arr">Exportar arranjo JSON</button><button id="open-arr">Importar arranjo</button></div></section>
-<div class="player"><p id="status" role="status" aria-live="polite">Pronto.</p><audio id="player" controls hidden></audio></div><input id="file" type="file" accept=".json,application/json" hidden>
-<footer>Simples, leve. Sempre pronto. Sempre incompleto!</footer></main></body></html>
+<div class="player"><span class="eyebrow">Escuta e exportação</span><p id="status" role="status" aria-live="polite">Pronto.</p><audio id="player" controls hidden></audio></div><input id="file" type="file" accept=".json,application/json" hidden>
+<footer>Simples, leve. Sempre pronto. Sempre incompleto!</footer></main></div><script>document.querySelectorAll('[data-studio="voice"]').forEach(a=>a.href=`https://${location.hostname}:18043/#home`);document.querySelectorAll('[data-studio="video"]').forEach(a=>a.href=`http://${location.hostname}:18014/`);</script></body></html>
