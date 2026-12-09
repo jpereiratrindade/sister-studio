@@ -2,7 +2,7 @@
 let videoRecords=[];
 window.videoProjectDirty=false;
 document.getElementById('video-editor').addEventListener('input',()=>{window.videoProjectDirty=true;});
-window.addEventListener('beforeunload',event=>{if(window.videoProjectDirty){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(window.videoProjectDirty||window.videoImagesUploading){event.preventDefault();event.returnValue='';}});
 function videoView(){
   const route=location.hash.slice(1)||'home';
   const editor=['studio','scenes','production','media'].includes(route);
@@ -18,6 +18,7 @@ function videoView(){
   if(route==='new-project')createVideoProject();
 }
 async function prepareVideoSwitch(){
+  if(window.videoImagesUploading){toast('Aguarde o envio das imagens terminar.');return false;}
   if(window.videoProjectDirty){
     if(!window.confirm('Há alterações no editor. Salvar antes de trocar de projeto?'))return false;
     await save();
