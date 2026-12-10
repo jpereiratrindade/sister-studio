@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 import io
+import json
+import subprocess
+
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import app as video_app
+import sister_media
 from app import app
 from gerar_video import (
+    adjusted_durations,
+    join_with_crossfades,
+    transition_settings,
     encoder_works,
     finish_video,
     parse_srt_duration,
@@ -49,6 +56,42 @@ class AppTests(unittest.TestCase):
         self.assertIn('id="clearVideo"', markup)
         self.assertIn('id="downloadSrt"', markup)
         self.assertIn('id="enhanced"', markup)
+
+    def test_no_transition_uses_entire_scene_duration(self) -> None:
+        self.assertEqual(transition_settings({"transition": {"type": "none", "duration": 0.8}}), ("none", 0.0))
+        self.assertEqual(transition_settings({"transition": {"type": "fade", "duration": 0}}), ("none", 0.0))
+        scenes = [{"duration": 7}, {"duration": 7}, {"duration": 7}]
+        self.assertEqual(sum(adjusted_durations(scenes, 0, None)), 21)
+        self.assertAlmostEqual(sum(adjusted_durations(scenes, 0, 12.5)), 12.5)
+        for duration in (float("nan"), float("inf"), -0.1):
+            with self.assertRaises(ValueError):
+                transition_settings({"transition": {"duration": duration}})
+
+    def test_hard_cuts_render_without_overlap_or_blended_frames(self) -> None:
+        ffmpeg, ffprobe = sister_media.executable("ffmpeg"), sister_media.executable("ffprobe")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            clips = [root / "red.mp4", root / "blue.mp4"]
+            for color, clip in zip(("red", "blue"), clips):
+                subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i",
+                                f"color=c={color}:s=64x64:r=10:d=0.5", "-an", "-c:v", "mpeg4",
+                                "-bf", "0", str(clip)], check=True, capture_output=True, timeout=30)
+            for kind, duration in (("none", 0.8), ("fade", 0)):
+                output = root / f"cut-{kind}.mp4"
+                join_with_crossfades(clips, [0.5, 0.5], kind, duration, output, [])
+                probe = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration:stream=nb_frames",
+                                        "-of", "json", str(output)], check=True, capture_output=True, timeout=30)
+                data = json.loads(probe.stdout)
+                self.assertAlmostEqual(float(data["format"]["duration"]), 1, places=2)
+                self.assertEqual(int(data["streams"][0]["nb_frames"]), 10)
+                for timestamp, channel in (("0.4", 0), ("0.5", 2)):
+                    frame = subprocess.run([ffmpeg, "-v", "error", "-ss", timestamp, "-i", str(output),
+                                            "-frames:v", "1", "-vf", "scale=1:1", "-f", "rawvideo",
+                                            "-pix_fmt", "rgb24", "-"], check=True, capture_output=True, timeout=30).stdout
+                    self.assertEqual(len(frame), 3)
+                    self.assertGreater(frame[channel], 200)
+                    self.assertLess(frame[2-channel], 30)
+                self.assertFalse(output.with_suffix(".concat.txt").exists())
 
     def test_invalid_audio_extension_is_rejected(self) -> None:
         response = self.client.post(

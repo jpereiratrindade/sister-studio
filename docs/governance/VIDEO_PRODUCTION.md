@@ -1,0 +1,34 @@
+# Produção guiada de vídeo — experimental
+
+Decisão: solicitação do operador de incorporar o processo completo do pacote ChatGPT à apresentação final. Domínio, ZIP, catálogo, temporalidade, cortes e proveniência pertencem ao C++20 `sister_video_records`. Flask transporta mídia/HTTP; navegador apresenta etapas e desenha cartões por Canvas. Voice e FFmpeg existentes permanecem responsáveis por inferência e render. Nenhuma nova porta, serviço, modelo ou banco.
+
+Dependência ZIP: libarchive local 3.8.7, licença BSD, descoberta por CMake. Justificativa: leitura incremental e inspeção de cada entrada, sem unzip via shell. OpenSSL Crypto e MediaCapabilityManager já existentes são reutilizados. Não há instalação de pacotes.
+
+Perfil inicial: ZIP com `imagens/` PNG/JPEG/WebP, `fontes_e_ordem.csv` (CSV RFC4180 com cena, arquivo, inicio_ms, fim_legenda_ms; legenda e url_noticia são dados opcionais), `legendas_retrospectiva.srt` e `roteiro_narracao_opcional.txt` opcionais, README/relatório documentais. Documentos são preservados, não executados; links não são visitados. Publicação de notícias e direitos não são inferidos pelo importador. Não há promessa de aceitar qualquer ZIP produzido por um agente.
+
+Limites: 180 MiB compactados, 256 MiB expandidos, 256 arquivos/512 entradas, 200 imagens, 20 MiB/imagem, 4096x4096/16.777.216 pixels, 1 MiB por texto e 32 níveis JSON. Duas inspeções pendentes por proprietário e quatro globais. Imagens normalizadas: 256 MiB adicionais; cada inspeção usa até 512 MiB em fontes e imagens, com até 1 GiB transitório na publicação (cópia privada). Quatro inspeções podem somar 2 GiB, além da publicação em andamento. TTL 30 min; recibos de constituição 24 h. Limites efetivos durante leitura e descompressão. Normalização para PNG 1920x1080 com encaixe e barras, sem recorte. Até 200 cenas contando cartões. Conteúdo de runtime exclusivamente sob var/.
+
+Importação inspeciona antes de criar projeto. Confirmação publica uma pasta independente por rename, com ID reservado e recibo idempotente para recuperação. Publicação não seleciona o projeto; abrir é operação separada. Imagens, fontes, hashes, inventário e relatórios são privados. Originais até exclusão explícita do projeto. Retry de confirmação não duplica e não ressuscita projeto excluído.
+
+Referência vocal exige a confirmação humana e o hash já definidos em voice_reference_v1.json. Geração e controle de jobs usam Voice existente. Resultado ASR sinaliza diferenças e oferece escuta; não equivale a aprovação humana. Cortes são explícitos, não automáticos: intervalos são aplicados somente após revisão/ação do operador. A fonte e cada derivação são preservadas com hashes. Nova duração ajusta proporcionalmente cenas/SRT; não é sincronização semântica automática. Tempos são conferíveis e editáveis antes do render.
+
+Cartões são imagens materializadas de um modelo gráfico local, com texto editável antes da constituição. São gerados em uma nova cópia, reservando tempo inicial/final e ajustando proporcionalmente todas as cenas; áudio não é sintetizado novamente. Datas, instituições e créditos são declarados pelo operador, não verificados. Uma nova geração a partir de projeto já gerado usa sua receita-base preservada para evitar empilhar cartões; a interface informa essa escolha. Sem narração, um crédito no intervalo final preserva a duração determinada pelo SRT no renderizador existente. Render é explícito.
+
+Validação local em 2026-12-09: compilação sem avisos; 25 testes do Vídeo
+(incluindo domínio C++ real, pacotes inválidos, idempotência, recuperação,
+isolamento, cortes e apresentação) e teste de catálogo CTest aprovados.
+Navegador: pacote CPPSUL original, 20 imagens, WAV Felipe já existente,
+dois cortes explícitos, prévias, cópia com 22 cenas, MP4 Full HD de 99,56 s
+com áudio e mov_text, download SRT, recarga e layouts desktop/mobile aprovados.
+A nova rota de síntese foi exercitada com resposta reaproveitada no teste de UI;
+não houve nova inferência neural nesse ensaio. Leitura real do catálogo/referência
+Voz e transferência do WAV usaram HTTPS com certificado verificado. Aprovação
+humana da referência/resultado não é inferida dos testes. Publicação local
+confirmada na LAN; 168 arquivos preexistentes mantiveram seus SHA-256.
+
+Limitações: somente o perfil ZIP descrito; um modelo gráfico; ajuste temporal
+proporcional, sem associação semântica automática; títulos e créditos exigem
+revisão editorial. Nova apresentação de uma versão já gerada usa a base
+preservada e não incorpora edições posteriores feitas somente nos cartões.
+Interrupções durante edição de áudio podem deixar derivações não referenciadas
+no projeto, removidas com sua exclusão; fontes anteriores permanecem intactas.

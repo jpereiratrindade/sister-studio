@@ -56,3 +56,8 @@ títulos de Composição em processo isolado, projetos independentes por aba e
 bloqueio durante render no adaptador Vídeo, regressões de navegação/reabertura
 Voz e inspeção do layout em Chromium desktop/celular. Nenhuma inferência neural
 ou mídia de produção precisa ser criada para validar essas alterações.
+
+
+## Cenas sem transição
+
+Em Produção, “Sem transição entre cenas” salva `transition.type: "none"` e `duration: 0`. O renderizador concatena os clipes integralmente com cortes diretos, sem sobreposição. Projetos antigos com duração zero recebem o mesmo tratamento. Desmarcar reativa a duração de transição indicada no editor; projetos com fade positivo mantêm o comportamento existente. Sem áudio ou SRT externo, a duração final sem transições é a soma das cenas; com narração/SRT, continua valendo a política adaptativa do renderizador.

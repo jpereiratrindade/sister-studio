@@ -1,5 +1,6 @@
 // Owner-scoped video project catalog. Domain/persistence policy stays in C++20.
 #include <nlohmann/json.hpp>
+#include "video_production.hpp"
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -68,11 +69,12 @@ int main(int argc,char** argv){
   std::string body;char buffer[4096];while(std::cin.read(buffer,sizeof(buffer))||std::cin.gcount()){body.append(buffer,static_cast<std::size_t>(std::cin.gcount()));if(body.size()>2*1048576)throw Error(413,"Pedido muito grande.");}
   const auto input=body.empty()?json::object():json::parse(body);
   const std::string key=argc>=5?argv[4]:active;
+  if(action.starts_with("production-")){std::cout<<video_production::run(owner,action,key,input).dump()<<'\n';return 0;}
   if(action=="create"||action=="duplicate"){
    fs::create_directories(owner/"projects");unsigned count=0;for(const auto& item:fs::directory_iterator(owner/"projects"))if(item.is_directory()&&id(item.path().filename().string()))++count;if(count>=200)throw Error(409,"Limite de 200 projetos atingido.");
    const auto next=random_id();const auto dest=owner/"projects"/next;const auto staging=owner/"projects"/(".pending-"+next);partial=staging;fs::create_directories(staging/"assets");fs::create_directories(staging/"output");fs::permissions(staging,fs::perms::owner_all);
    json project={{"project","novo_projeto"},{"format",{{"width",1920},{"height",1080},{"fps",30}}},{"transition",{{"type","fade"},{"duration",0.8}}},{"audio",json::object()},{"subtitles",{{"enabled",true},{"font_size",38},{"alignment",2}}},{"scenes",json::array()}};
-   if(action=="duplicate"){const auto source=folder(owner,key);if(fs::is_symlink(source/"project.json")||fs::is_symlink(source/"assets"))throw Error(400,"Projeto inválido.");project=json::parse(read(source/"project.json"));copy_assets(source/"assets",staging/"assets");}
+   if(action=="duplicate"){const auto source=folder(owner,key);if(fs::is_symlink(source/"project.json")||fs::is_symlink(source/"assets"))throw Error(400,"Projeto inválido.");project=json::parse(read(source/"project.json"));copy_assets(source/"assets",staging/"assets");copy_assets(source/"provenance",staging/"provenance");}
    const auto name=title(input);project["project"]=name;write(staging/"project.json",project.dump());
    const json record={{"id",next},{"title",name},{"created_at",now()},{"updated_at",now()},{"version",1}};write(staging/"record.json",record.dump());fs::rename(staging,dest);partial.clear();
    write(owner/".active-project",next);std::cout<<record.dump()<<'\n';return 0;
@@ -94,6 +96,6 @@ int main(int argc,char** argv){
    fs::remove_all(directory);std::cout<<"{}\n";return 0;
   }
   throw Error(400,"Ação inválida.");
- }catch(const Error& error){if(!partial.empty())fs::remove_all(partial);std::cout<<json{{"error",error.what()},{"status",error.code}}.dump()<<'\n';return 1;}
+ }catch(const video_production::Error& error){std::cout<<json{{"error",error.what()},{"status",error.status}}.dump()<<'\n';return 1;}catch(const Error& error){if(!partial.empty())fs::remove_all(partial);std::cout<<json{{"error",error.what()},{"status",error.code}}.dump()<<'\n';return 1;}
  catch(const std::exception&){if(!partial.empty()){std::error_code ignored;fs::remove_all(partial,ignored);}std::cout<<json{{"error","Não foi possível gerenciar o projeto."},{"status",400}}.dump()<<'\n';return 1;}
 }

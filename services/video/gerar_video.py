@@ -17,6 +17,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import math
 import json
 import re
 import shutil
@@ -146,6 +147,15 @@ def select_video_encoder(codec="auto", acceleration="auto", quality="balanced") 
     return _media_selection["encoder"], _media_selection["parameters"]
 
 
+def transition_settings(config: dict[str, Any]) -> tuple[str, float]:
+    settings = config.get("transition", {})
+    kind = settings.get("type", "fade")
+    duration = float(settings.get("duration", 0.8))
+    if not math.isfinite(duration) or duration < 0:
+        raise ValueError("A duração da transição deve ser finita e não negativa.")
+    return ("none", 0.0) if kind == "none" or duration == 0 else (kind, duration)
+
+
 def validate_config(config: dict[str, Any], root: Path) -> None:
     """Falha cedo com mensagens claras, antes de iniciar um render demorado."""
     video_format = config.get("format", {})
@@ -159,9 +169,7 @@ def validate_config(config: dict[str, Any], root: Path) -> None:
     if not isinstance(scenes, list) or not scenes:
         raise ValueError("O projeto precisa conter ao menos uma cena.")
 
-    transition = float(config.get("transition", {}).get("duration", 0.8))
-    if transition < 0:
-        raise ValueError("A duração da transição não pode ser negativa.")
+    _, transition = transition_settings(config)
 
     subtitle_config = config.get("subtitles", {})
     font_size = int(subtitle_config.get("font_size", 32))
@@ -418,6 +426,21 @@ def join_with_crossfades(
         shutil.copy2(clips[0], destination)
         return
 
+    if transition_type == "none" or transition_duration == 0:
+        # The renderer produces identically encoded clips in its own temporary
+        # directory. Remux them in order without overlapping or re-encoding.
+        if any(clip.parent != destination.parent or not re.fullmatch(r"[A-Za-z0-9_.-]+", clip.name) for clip in clips):
+            raise ValueError("Clipes devem estar no mesmo diretório temporário seguro.")
+        listing = destination.with_suffix(".concat.txt")
+        try:
+            listing.write_text("".join(f"file '{clip.name}'\n" for clip in clips), encoding="utf-8")
+            run([sister_media.executable("ffmpeg"), "-y", "-f", "concat", "-safe", "1",
+                 "-i", str(listing), "-map", "0:v:0", "-an", "-c:v", "copy",
+                 "-movflags", "+faststart", str(destination)])
+        finally:
+            listing.unlink(missing_ok=True)
+        return
+
     command = [sister_media.executable("ffmpeg"), "-y"]
     for clip in clips:
         command.extend(["-i", str(clip)])
@@ -605,8 +628,7 @@ def main() -> int:
     fps = int(config["format"]["fps"])
     scenes = config["scenes"]
 
-    transition_type = config.get("transition", {}).get("type", "fade")
-    transition_duration = float(config.get("transition", {}).get("duration", 0.8))
+    transition_type, transition_duration = transition_settings(config)
 
     narration_path = root / config.get("audio", {}).get("narration", "")
     music_path = root / config.get("audio", {}).get("music", "")

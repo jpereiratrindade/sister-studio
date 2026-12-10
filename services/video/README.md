@@ -156,3 +156,27 @@ python3 gerar_video.py \
 
 Este adaptador integra o Sister-Studio e é distribuído sob `GPL-3.0-only`.
 Consulte [a licença do monorepo](../../LICENSE).
+
+## Produção guiada (experimental)
+
+Na biblioteca, escolha **Produção guiada** para importar o ZIP de mídias.
+Em um projeto aberto, **Gerar conteúdo** retoma as etapas: roteiro/voz,
+revisão do áudio, apresentação e renderização. A confirmação cria o projeto;
+abertura/encerramento criam outra versão, preservando a origem.
+
+O primeiro perfil aceita `imagens/` e `fontes_e_ordem.csv`, com as colunas
+`cena,arquivo,inicio_ms,fim_legenda_ms` em ordem contínua, começando em zero.
+SRT opcional: `legendas_retrospectiva.srt`; roteiro opcional:
+`roteiro_narracao_opcional.txt`. ZIPs com outros formatos precisam ser adaptados.
+Escolha uma voz cadastrada, ouça/confirme a referência e gere explicitamente.
+Revise o resultado e associe ao projeto; cortes usam segundos do áudio corrente.
+O ajuste de cenas/SRT é proporcional e requer conferência editorial.
+
+Os cartões têm textos, fotografias, duração e créditos editáveis na prévia.
+A nova versão mantém o áudio, reserva tempo para os cartões e ajusta as cenas.
+Renderize e baixe MP4/SRT pelos controles existentes. Imagens originais,
+documentos e derivações permanecem privados em `var/`.
+
+Compilação requer os cabeçalhos da libarchive e OpenSSL, além do toolchain C++20
+existente. Contrato e limites: `contracts/video_production_v1.json`;
+arquitetura: `docs/governance/VIDEO_PRODUCTION.md`.

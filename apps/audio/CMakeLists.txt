@@ -11,6 +11,7 @@ option(sister_audio_ENABLE_SANITIZERS "Enable address and undefined sanitizers" 
 find_program(CLANG_FORMAT_EXE NAMES clang-format)
 find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 find_package(OpenSSL REQUIRED)
+find_package(LibArchive REQUIRED)
 find_package(Threads REQUIRED)
 find_package(nlohmann_json 3.11 REQUIRED)
 
@@ -31,8 +32,8 @@ function(configure_project_target target_name)
 endfunction()
 
 # Standalone, read-only observation; never linked into an active inference worker.
-add_executable(sister_video_records src/video_records.cpp)
-target_link_libraries(sister_video_records PRIVATE nlohmann_json::nlohmann_json)
+add_executable(sister_video_records src/video_records.cpp src/video_production.cpp)
+target_link_libraries(sister_video_records PRIVATE nlohmann_json::nlohmann_json OpenSSL::Crypto LibArchive::LibArchive sister_media)
 configure_project_target(sister_video_records)
 add_executable(sister_record_labels src/record_labels.cpp)
 target_link_libraries(sister_record_labels PRIVATE nlohmann_json::nlohmann_json)

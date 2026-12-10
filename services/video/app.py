@@ -97,7 +97,7 @@ def video_records(action, record_id=None, payload=None):
         command.append(record_id)
     try:
         result = subprocess.run(command, input=json.dumps(payload or {}), capture_output=True,
-                                text=True, timeout=120)
+                                text=True, timeout=900 if action == "production-inspect" else 120)
         data = json.loads(result.stdout)
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return {"error":"Catálogo temporariamente indisponível.","status":503}, 1
@@ -149,6 +149,10 @@ def require_local_workspace():
         return None
     if not current_user_id():
         return jsonify(error="Workspace local do Sister-Studio não configurado."), 503
+    # Voice owns its inference job lifecycle. Transport must not hold the video
+    # mutation lock for the entire synthesis request.
+    if request.path.startswith("/api/production/voice/"):
+        return None
     # Adapter synchronization: do not copy/delete a catalog while uploads or saves
     # are writing its files. RLock permits the existing load/save helpers.
     if request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -754,6 +758,10 @@ def delete_video():
             returncode=None,
         )
     return jsonify(ok=True)
+
+
+from production import register_production
+register_production(app, sys.modules[__name__])
 
 
 if __name__ == "__main__":

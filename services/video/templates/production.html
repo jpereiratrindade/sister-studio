@@ -1,0 +1,47 @@
+<dialog id="productionDialog" aria-labelledby="productionHeading">
+  <header class="guided-heading"><div><span class="eyebrow">Do pacote ao vídeo</span><h2 id="productionHeading">Produção guiada</h2></div><button id="guidedClose" type="button" aria-label="Fechar produção guiada">×</button></header>
+  <nav class="guided-steps" aria-label="Etapas da produção">
+    <button type="button" data-step="import">1 · Importar</button><button type="button" data-step="voice">2 · Narrar</button><button type="button" data-step="review">3 · Revisar</button><button type="button" data-step="presentation">4 · Apresentar</button><button type="button" data-step="finish">5 · Finalizar</button>
+  </nav>
+  <p id="guidedProject" class="record-status"></p><p id="guidedStatus" role="status" aria-live="polite"></p>
+  <section data-panel="import">
+    <h3>Pacote de mídias do ChatGPT</h3><p>Envie um ZIP com a pasta <code>imagens/</code> e <code>fontes_e_ordem.csv</code>. O roteiro, SRT e documentos de origem são preservados. Confira as cenas antes de constituir o projeto.</p>
+    <details><summary>Como preparar o pacote</summary><p>O CSV usa as colunas <code>cena,arquivo,inicio_ms,fim_legenda_ms</code>, em ordem contínua a partir de zero. Exemplo: <code>1,imagens/foto.jpg,0,6000</code>. Opcionalmente inclua <code>legendas_retrospectiva.srt</code> e <code>roteiro_narracao_opcional.txt</code>. Limites: ZIP 180 MiB, expansão 256 MiB, 256 arquivos, 200 imagens; cada imagem até 20 MiB. Os documentos são fontes de consulta.</p></details>
+    <label>Nome do projeto<input id="guidedTitle" maxlength="150" placeholder="Minha produção"></label>
+    <label>Pacote ZIP<input id="guidedZip" type="file" accept=".zip,application/zip"></label>
+    <button id="guidedInspect" type="button" class="studio-button is-primary">Inspecionar pacote</button>
+    <div id="guidedImportSummary" hidden><p id="guidedInventory"></p><p id="guidedDiagnostics"></p><div id="guidedGallery" class="guided-gallery"></div><details><summary>Roteiro recebido</summary><pre id="guidedImportedScript"></pre></details><button id="guidedCommit" type="button" class="studio-button is-primary">Constituir e abrir projeto</button><button id="guidedCancelImport" type="button">Descartar inspeção</button></div>
+  </section>
+  <section data-panel="voice" hidden>
+    <h3>Roteiro e voz</h3><p>Revise o roteiro, escolha uma voz cadastrada e confira sua referência antes de gerar. Também é possível seguir com a narração já associada ao projeto.</p>
+    <label>Roteiro da narração<textarea id="guidedScript" rows="8" maxlength="16000"></textarea></label>
+    <button id="guidedLoadVoices" type="button">Carregar vozes</button>
+    <div class="guided-fields"><label>Voz<select id="guidedVoice"><option value="">Selecione uma voz</option></select></label><label>Motor<select id="guidedEngine"></select></label></div>
+    <audio id="guidedReference" controls preload="metadata" hidden></audio><label>Transcrição da referência<textarea id="guidedTranscript" readonly rows="3"></textarea></label>
+    <label class="check"><input id="guidedReferenceConfirmed" type="checkbox"> Ouvi a referência e confirmo que a transcrição corresponde ao áudio.</label>
+    <button id="guidedGenerate" type="button" class="studio-button is-primary" disabled>Gerar narração</button><button id="guidedCancelVoice" type="button" hidden>Interromper geração</button><button type="button" data-step="review">Revisar áudio existente →</button>
+  </section>
+  <section data-panel="review" hidden>
+    <h3>Ouvir e revisar</h3><p>A análise automática auxilia a revisão. Ouça o resultado antes de utilizá-lo. Os cortes são definidos por você e preservam o áudio anterior.</p>
+    <p id="guidedVoiceResult"></p><audio id="guidedGeneratedAudio" controls preload="metadata" hidden></audio><button id="guidedAttach" type="button" class="studio-button is-primary" hidden>Usar esta narração no projeto</button>
+    <details id="guidedFidelity" hidden><summary>Comparação automática do texto</summary><pre id="guidedFidelityText"></pre></details>
+    <audio id="guidedProjectAudio" controls preload="metadata" hidden></audio><p id="guidedAudioInfo"></p>
+    <div class="guided-fields"><label>Início do trecho a remover (segundos)<input id="guidedCutStart" type="number" min="0" step=".01" value="0"></label><label>Fim do trecho a remover (segundos)<input id="guidedCutEnd" type="number" min="0" step=".01" value="1"></label></div>
+    <button id="guidedListenCut" type="button">Ouvir trecho</button><button id="guidedTrim" type="button">Remover trecho indicado</button><button id="guidedAlign" type="button">Ajustar cenas e SRT à narração</button>
+    <p>O ajuste de tempo é proporcional. Não identifica automaticamente qual frase corresponde a cada imagem; confira a sequência e as legendas.</p><button type="button" data-step="presentation">Preparar apresentação →</button>
+  </section>
+  <section data-panel="presentation" hidden>
+    <h3>Abertura e encerramento</h3><p>Crie uma nova versão com títulos e créditos sobre as fotografias do projeto. As cenas são ajustadas proporcionalmente para reservar tempo aos cartões, mantendo a duração total. Sem narração, um breve crédito final mantém o tempo indicado pelas legendas.</p><p id="guidedRegenerating" hidden>Este projeto já contém cartões. A nova apresentação usará a sequência-base preservada; alterações posteriores nas cenas devem ser feitas no projeto-base.</p>
+    <form id="guidedPresentationForm">
+      <label>Nome da nova versão<input name="title" maxlength="150" required></label>
+      <div class="guided-fields"><label>Instituição<input name="institution" maxlength="100"></label><label>Ano ou edição<input name="year" maxlength="40"></label></div>
+      <label class="check"><input name="opening" type="checkbox" checked> Incluir abertura</label><label>Título da abertura<input name="headline" maxlength="100"></label><label>Apresentação<textarea name="subtitle" rows="2" maxlength="180"></textarea></label>
+      <div class="guided-fields"><label>Duração da abertura (s)<input name="opening_duration" type="number" min="1" max="20" step=".1" value="3"></label><label>Fotografia da abertura<select name="opening_image"></select></label></div>
+      <label class="check"><input name="ending" type="checkbox" checked> Incluir encerramento</label><label>Título final<input name="closing_headline" maxlength="100"></label><label>Mensagem final<textarea name="closing_text" rows="2" maxlength="180"></textarea></label><label>Créditos (uma informação por linha)<textarea name="credits" rows="4" maxlength="500"></textarea></label>
+      <div class="guided-fields"><label>Duração do encerramento (s)<input name="ending_duration" type="number" min="1" max="30" step=".1" value="3"></label><label>Fotografia do encerramento<select name="ending_image"></select></label></div>
+      <button id="guidedPreview" type="submit" class="studio-button">Preparar prévia</button>
+    </form>
+    <div id="guidedCards" class="guided-cards" hidden><figure><canvas id="guidedOpening" width="1920" height="1080" aria-label="Prévia da abertura"></canvas><figcaption>Abertura</figcaption></figure><figure><canvas id="guidedEnding" width="1920" height="1080" aria-label="Prévia do encerramento"></canvas><figcaption>Encerramento</figcaption></figure></div><p id="guidedPlan"></p><button id="guidedCreate" type="button" class="studio-button is-primary" disabled>Criar e abrir nova versão</button>
+  </section>
+  <section data-panel="finish" hidden><h3>Pronto para editar e renderizar</h3><p>Confira as cenas no editor e gere o MP4. O resultado inclui a exportação SRT quando houver legendas. Os projetos anteriores continuam na biblioteca.</p><p id="guidedFinalInfo"></p><button id="guidedEdit" type="button" class="studio-button">Abrir editor</button><button id="guidedRender" type="button" class="studio-button is-primary">Renderizar MP4</button></section>
+</dialog>

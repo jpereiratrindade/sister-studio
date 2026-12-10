@@ -64,6 +64,11 @@
     "content_edit_concurrency": "Project saves are last-writer-wins within the same project; metadata rename/delete use optimistic versions",
     "retention": "Until explicit deletion by operator; deletion removes project data, assets and outputs; export remains operator responsibility",
     "no_new_services_or_ports": true,
+    "transitions": {
+      "none": "type none with duration 0; hard cuts concatenate entire scenes without overlap",
+      "zero_duration": "Legacy duration 0 also means hard cuts",
+      "fade": "Existing fade behavior with positive duration"
+    },
     "editor_limits": {
       "width_height_pixels_max": 7680,
       "fps_max": 120,

@@ -1,0 +1,66 @@
+{
+  "contract": "SIS-VIDEO-PRODUCTION",
+  "version": "0.1.0",
+  "status": "experimental",
+  "domain": "C++20 sister_video_records",
+  "transport": "existing video HTTP adapter",
+  "input_profile": {
+    "archive": "ZIP",
+    "required": ["fontes_e_ordem.csv", "imagens/"],
+    "csv_columns": ["cena", "arquivo", "inicio_ms", "fim_legenda_ms"],
+    "optional": ["legendas_retrospectiva.srt", "roteiro_narracao_opcional.txt"],
+    "image_content": ["png", "mjpeg", "webp"],
+    "sources": "inert; no instructions, URLs or declarative sources are executed"
+  },
+  "limits": {
+    "zip_bytes": 188743680,
+    "expanded_source_bytes": 268435456,
+    "normalized_images_bytes": 268435456,
+    "files": 256,
+    "archive_entries": 512,
+    "scenes_including_cards": 200,
+    "image_bytes": 20971520,
+    "image_max_dimension": 4096,
+    "image_pixels": 16777216,
+    "text_bytes": 1048576,
+    "script_bytes": 16000,
+    "normalized_audio_bytes": 100663296,
+    "timeline_seconds": 3600,
+    "pending_inspections_per_owner": 2,
+    "pending_inspections_global": 4,
+    "inspection_ttl_seconds": 1800,
+    "receipt_ttl_seconds": 86400
+  },
+  "publication": {
+    "inspection": "private staging, no catalog mutation",
+    "confirmation": "source and derivative SHA-256 checked; reserved ID; fsync and atomic directory rename",
+    "retry": "same inspection returns same project within receipt retention",
+    "activation": "separate explicit open operation",
+    "recovery": "retry reserved ID before publication; discover published record after interrupted receipt update",
+    "cleanup": "expired staging on subsequent production operations; originals retained with project"
+  },
+  "voice": {
+    "upstream": "existing HTTPS loopback Voice service, verified local CA",
+    "reference": "explicit profile, transcript confirmation, current audio SHA-256",
+    "generation": "existing inference and job lifecycle; progress, cancellation and reload recovery",
+    "review": "ASR differences and playback; human output approval remains pending",
+    "editing": "operator-selected intervals; immutable previous audio; derived audio and cut evidence"
+  },
+  "timing": {
+    "alignment": "proportional_review_required",
+    "semantic_synchronization": false,
+    "cards": "reserve opening/ending time and proportionally scale all body scenes; preserve narration bytes",
+    "silent_with_srt": "closing credit cue preserves existing SRT-based render duration",
+    "renderer": "existing narration-first, otherwise SRT, otherwise nominal scene duration policy"
+  },
+  "presentation": {
+    "contract": "SIS-VIDEO-PRESENTATION",
+    "version": "0.1.0",
+    "template": "field-editorial-v1",
+    "formats": [[1920, 1080], [1280, 720]],
+    "preview": "local Canvas PNG, explicit review",
+    "publication": "independent copy, optimistic source SHA-256, request idempotency",
+    "repeat": "uses preserved base recipe; never stacks generated cards",
+    "render": "explicit existing MP4 renderer"
+  }
+}

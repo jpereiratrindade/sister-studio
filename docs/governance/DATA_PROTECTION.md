@@ -866,3 +866,25 @@ histórico ilimitado de revisões nem persistência automática de WAV.
 A edição pode manter em memória o áudio da última renderização para escuta,
 com aviso explícito de desatualização. Nova renderização ou troca de projeto
 revoga a URL anterior; saída da página descarta esse áudio e a fonte em memória.
+
+## Produção guiada de vídeo
+
+O operador solicitou reutilizar o processo do pacote de mídias à apresentação
+final. Imagens, roteiro, SRT, documentos, URLs declaradas, vozes selecionadas,
+transcrições, cortes, títulos, créditos e hashes são conteúdo e derivados
+restritos da produção local. O importador preserva documentos como fontes inertes;
+não executa instruções nem visita links. Não acrescenta consumidor externo.
+A ponte Voz usa somente HTTPS loopback com CA verificada e o contexto técnico
+local existente. Referência vocal exige confirmação explícita; comparação ASR e
+reprodução automática de teste não representam aprovação humana do resultado.
+
+Inspeções privadas expiram em 30 minutos e recibos em 24 horas; limpeza ocorre
+na próxima operação de produção. Fontes confirmadas, receitas, áudio anterior,
+derivações e relatórios ficam no projeto em `var/video/users/`, até sua exclusão
+explícita. Cartões são publicados em cópia independente. Excluir uma cópia não
+exclui o projeto de origem; resultados no módulo Voz têm ciclo próprio. O navegador
+guarda em sessionStorage somente IDs para recuperar a geração na mesma aba.
+Arquivos exportados seguem a responsabilidade do destino. Responsável pela
+decisão local é o operador solicitante; contratos `video_production_v1.json` e
+`voice_reference_v1.json` delimitam tratamento e limites. A fronteira LAN sem
+login humano e a responsabilidade por conteúdo de terceiros permanecem aplicáveis.
