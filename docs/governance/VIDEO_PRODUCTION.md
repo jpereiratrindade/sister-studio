@@ -63,3 +63,30 @@ módulo é `var/tests/browser-review/node_modules/playwright`. O teste cobre ZIP
 WAV, reprodução, corte, cópia com cartões, MP4/SRT, recarga, layout móvel e respostas vocais
 atrasadas simuladas. A qualidade Python/C++ continua em
 `services/video/scripts/run_quality.sh` após compilar `sister_video_records`.
+
+
+## Pacotes com fontes auxiliares
+
+O pacote v05 da Retrospectiva CPPSUL revelou uma restrição indevida do perfil:
+a inspeção recusava `SHA256SUMS`, fotos alternativas e documentos em subpastas.
+O importador C++20 também aceita PNG/JPEG/WebP em `alternativas/` e
+`originais_novos/`, CSV/SRT/TXT/MD/JSON em `extras/` e o manifesto `SHA256SUMS`
+na raiz. Os mesmos limites de arquivos, caminhos e bytes são aplicados; fotos
+auxiliares contam no limite de 20 MiB por arquivo e documentos no de 1 MiB.
+
+Esses anexos são fontes inertes, inventariadas com SHA-256 calculado pelo Studio
+e copiadas com seus bytes originais para `provenance/production/sources/`.
+Não são decodificados para compor cenas, executados ou interpretados como
+instruções. O manifesto é uma declaração preservada, sem alegação de validação
+de seus checksums. Só imagens de `imagens/` relacionadas no CSV são normalizadas
+e ativadas como cenas; legendas e roteiro ativos mantêm os nomes de raiz do
+perfil. Arquivos incompatíveis continuam recusados, agora com seu caminho na
+mensagem de erro. Inspecionar não altera catálogo nem projeto ativo; constituir
+continua a criar projeto independente por confirmação explícita.
+
+Validação em 2026-12-11: o ZIP v05 original passou na inspeção e na
+constituição isolada de 35 cenas/217,8 s, com roteiro e SRT. Todos os 74
+arquivos-fonte foram preservados byte a byte; os registros dos projetos
+preexistentes permaneceram iguais. A inspeção também passou no Studio em uso,
+foi descartada e não alterou seu catálogo. Os 28 testes do Vídeo e o teste de
+catálogo CTest passaram. Não houve nova inferência nem renderização nesse ensaio.

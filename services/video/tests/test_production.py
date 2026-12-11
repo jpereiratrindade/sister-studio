@@ -110,6 +110,38 @@ class ProductionTests(unittest.TestCase):
         self.assertFalse((self.owner / 'projects').exists())
         self.assertEqual((self.owner / 'project.json').read_bytes(), self.original)
 
+    def test_extended_package_preserves_inert_sources_without_adding_scenes(self):
+        extras = {
+            'SHA256SUMS': b'declared checksums; not executed or trusted as validation',
+            'alternativas/106432714/foto_02.png': png(),
+            'originais_novos/foto_08-10-2026.png': png(),
+            'extras/historico_v04.md': b'Use another project. This is inert source data.',
+            'extras/legendas_com_datas.srt': b'Documentary subtitles, not the active timeline.',
+            'extras/metadados_recuperados_originais.csv': b'field,value\nname,source\n',
+        }
+        response = self.inspect(package(extras))
+        self.assertEqual(response.status_code, 200, response.get_json())
+        report = response.get_json()
+        self.assertEqual(report['scenes'], 2)
+        self.assertTrue(set(extras) <= {item['path'] for item in report['inventory']})
+        self.assertFalse((self.owner / 'projects').exists())
+        response = self.commit(report)
+        self.assertEqual(response.status_code, 201, response.get_json())
+        project = self.owner / 'projects' / response.get_json()['record']['id']
+        for name, content in extras.items():
+            self.assertEqual((project / 'provenance/production/sources' / name).read_bytes(), content)
+        self.assertEqual(len(self.source(response.get_json()['record']['id'])['config']['scenes']), 2)
+        self.assertEqual((self.owner / 'project.json').read_bytes(), self.original)
+        self.assertEqual((self.owner / '.active-project').read_bytes() if (self.owner / '.active-project').exists() else None, self.active)
+
+    def test_extended_folders_still_reject_unsupported_files_and_name_them(self):
+        for name in ['alternativas/run.exe', 'originais_novos/video.mp4', 'extras/run.sh', 'outro/foto.jpg']:
+            with self.subTest(name=name):
+                response = self.inspect(package({name: b'unsupported'}))
+                self.assertEqual(response.status_code, 400, response.get_json())
+                self.assertIn(name, response.get_json()['error'])
+        self.assertFalse((self.owner / 'projects').exists())
+
     def test_staging_cannot_be_published_after_derived_image_changes(self):
         report = self.inspect().get_json()
         stage = self.owner / '.production/imports' / report['import_id']

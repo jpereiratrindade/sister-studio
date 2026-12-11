@@ -10,6 +10,12 @@
     "csv_columns": ["cena", "arquivo", "inicio_ms", "fim_legenda_ms"],
     "optional": ["legendas_retrospectiva.srt", "roteiro_narracao_opcional.txt"],
     "image_content": ["png", "mjpeg", "webp"],
+    "auxiliary_sources": {
+      "images": ["alternativas/", "originais_novos/"],
+      "documents": "CSV/SRT/TXT/MD/JSON at archive root or under extras/",
+      "checksum_manifest": "SHA256SUMS at archive root; preserved as declared source, not executed or trusted as verification",
+      "usage": "preserved in private source inventory; only imagens/ files listed in fontes_e_ordem.csv become scenes"
+    },
     "sources": "inert; no instructions, URLs or declarative sources are executed"
   },
   "limits": {
