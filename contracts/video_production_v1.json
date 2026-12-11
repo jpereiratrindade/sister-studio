@@ -44,6 +44,7 @@
     "reference": "explicit profile, transcript confirmation, current audio SHA-256",
     "generation": "existing inference and job lifecycle; progress, cancellation and reload recovery",
     "review": "ASR differences and playback; human output approval remains pending",
+    "local_narration": "explicit WAV selection through the same C++ attachment and normalization; preserves previous media and clears stale voice generation attribution",
     "editing": "operator-selected intervals; immutable previous audio; derived audio and cut evidence"
   },
   "timing": {

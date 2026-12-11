@@ -5,7 +5,7 @@
   </nav>
   <p id="guidedProject" class="record-status"></p><p id="guidedStatus" role="status" aria-live="polite"></p>
   <section data-panel="import">
-    <h3>Pacote de mídias do ChatGPT</h3><p>Envie um ZIP com a pasta <code>imagens/</code> e <code>fontes_e_ordem.csv</code>. O roteiro, SRT e documentos de origem são preservados. Confira as cenas antes de constituir o projeto.</p>
+    <h3>Pacote de mídias</h3><p>Envie um ZIP com a pasta <code>imagens/</code> e <code>fontes_e_ordem.csv</code>. O roteiro, SRT e documentos de origem são preservados. Confira as cenas antes de constituir o projeto.</p>
     <details><summary>Como preparar o pacote</summary><p>O CSV usa as colunas <code>cena,arquivo,inicio_ms,fim_legenda_ms</code>, em ordem contínua a partir de zero. Exemplo: <code>1,imagens/foto.jpg,0,6000</code>. Opcionalmente inclua <code>legendas_retrospectiva.srt</code> e <code>roteiro_narracao_opcional.txt</code>. Limites: ZIP 180 MiB, expansão 256 MiB, 256 arquivos, 200 imagens; cada imagem até 20 MiB. Os documentos são fontes de consulta.</p></details>
     <label>Nome do projeto<input id="guidedTitle" maxlength="150" placeholder="Minha produção"></label>
     <label>Pacote ZIP<input id="guidedZip" type="file" accept=".zip,application/zip"></label>
@@ -25,6 +25,7 @@
     <h3>Ouvir e revisar</h3><p>A análise automática auxilia a revisão. Ouça o resultado antes de utilizá-lo. Os cortes são definidos por você e preservam o áudio anterior.</p>
     <p id="guidedVoiceResult"></p><audio id="guidedGeneratedAudio" controls preload="metadata" hidden></audio><button id="guidedAttach" type="button" class="studio-button is-primary" hidden>Usar esta narração no projeto</button>
     <details id="guidedFidelity" hidden><summary>Comparação automática do texto</summary><pre id="guidedFidelityText"></pre></details>
+    <details><summary>Usar uma narração WAV pronta</summary><p>Selecione o áudio revisado para associar ao projeto. O Studio preserva a mídia anterior e ajusta cenas e legendas proporcionalmente. Limite: 96 MiB antes e depois da normalização.</p><label>Narração WAV<input id="guidedNarrationFile" type="file" accept=".wav,audio/wav,audio/x-wav"></label><button id="guidedUploadNarration" type="button" disabled>Usar WAV no projeto</button></details>
     <audio id="guidedProjectAudio" controls preload="metadata" hidden></audio><p id="guidedAudioInfo"></p>
     <div class="guided-fields"><label>Início do trecho a remover (segundos)<input id="guidedCutStart" type="number" min="0" step=".01" value="0"></label><label>Fim do trecho a remover (segundos)<input id="guidedCutEnd" type="number" min="0" step=".01" value="1"></label></div>
     <button id="guidedListenCut" type="button">Ouvir trecho</button><button id="guidedTrim" type="button">Remover trecho indicado</button><button id="guidedAlign" type="button">Ajustar cenas e SRT à narração</button>

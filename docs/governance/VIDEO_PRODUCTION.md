@@ -32,3 +32,34 @@ revisão editorial. Nova apresentação de uma versão já gerada usa a base
 preservada e não incorpora edições posteriores feitas somente nos cartões.
 Interrupções durante edição de áudio podem deixar derivações não referenciadas
 no projeto, removidas com sua exclusão; fontes anteriores permanecem intactas.
+
+
+## Revisão de uso — 2026-12-11
+
+A biblioteca e o editor apresentam a mesma ação **Produção guiada**. Em
+**Revisar → Usar uma narração WAV pronta**, o operador pode selecionar um áudio
+já revisado e associá-lo explicitamente pelo adaptador existente. A validação,
+normalização, retenção e preservação da mídia anterior continuam no C++20,
+com limite de 96 MiB antes e depois da normalização. Um WAV local substitui o
+vínculo da locução corrente à geração Voz anterior, sem remover a mídia anterior.
+
+Consultas de geração vocal param ao fechar o diálogo e respostas pendentes não
+atualizam outra abertura ou projeto. Reabrir o projeto recupera a geração pelo
+ID já guardado na aba. Falhas de consulta ficam visíveis e são consultadas
+novamente; estado de recuperação inválido não bloqueia o editor. Cortes e ajuste
+de tempo exigem áudio e devem ser feitos no projeto-base antes dos cartões.
+As durações sugeridas dos cartões respeitam o passo de 0,1 s do formulário.
+
+Verificação de navegador reproduzível, sem inferência e com servidor/dados
+isolados em `var/tests/`:
+
+```sh
+node services/video/tests/test_production_browser.cjs
+```
+
+Requer Playwright/Chromium já disponíveis. `PLAYWRIGHT_MODULE` pode apontar ao
+módulo instalado e `PLAYWRIGHT_CHROMIUM_EXECUTABLE` ao navegador; o padrão do
+módulo é `var/tests/browser-review/node_modules/playwright`. O teste cobre ZIP,
+WAV, reprodução, corte, cópia com cartões, MP4/SRT, recarga, layout móvel e respostas vocais
+atrasadas simuladas. A qualidade Python/C++ continua em
+`services/video/scripts/run_quality.sh` após compilar `sister_video_records`.

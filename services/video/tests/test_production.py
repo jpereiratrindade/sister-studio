@@ -143,6 +143,27 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(updated['production']['timing_policy'], 'proportional_review_required')
         self.assertTrue((project / 'provenance/production/subtitles.before-alignment.srt').exists())
 
+    def test_local_wav_replaces_voice_link_and_preserves_previous_media(self):
+        key, _ = self.project()
+        generation_id = '00000000-0000-4000-8000-000000000123'
+        response = self.client.post(f'/api/production/projects/{key}/narration', data={
+            'source_sha256': self.source(key)['source_sha256'],
+            'file': (io.BytesIO(wav()), 'generated.wav'), 'generation_id': generation_id})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        source = self.source(key)
+        self.assertEqual(source['config']['production']['voice_generation_id'], generation_id)
+        previous = self.owner / 'projects' / key / source['config']['audio']['narration']
+        digest = hashlib.sha256(previous.read_bytes()).hexdigest()
+        response = self.client.post(f'/api/production/projects/{key}/narration', data={
+            'source_sha256': source['source_sha256'],
+            'file': (io.BytesIO(wav(8)), 'local.wav')})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        source = self.source(key)
+        self.assertNotIn('voice_generation_id', source['config']['production'])
+        self.assertAlmostEqual(sum(scene['duration'] for scene in source['config']['scenes']), 8)
+        self.assertEqual(hashlib.sha256(previous.read_bytes()).hexdigest(), digest)
+        self.assertNotEqual(source['config']['audio']['narration'], str(previous.relative_to(self.owner / 'projects' / key)))
+
     def test_presentation_creates_independent_copy_with_replay_and_no_timeline_drift(self):
         key, _ = self.project(); directory = self.owner / 'projects' / key
         before = {str(p.relative_to(directory)): hashlib.sha256(p.read_bytes()).hexdigest() for p in directory.rglob('*') if p.is_file()}

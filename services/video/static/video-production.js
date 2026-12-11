@@ -4,7 +4,7 @@
   const form = $('guidedPresentationForm');
   const api = '/api/production';
   let sourceId, source, inspected, reference, generation, preview, currentAudio, jobTimer;
-  let voiceItems = [], engineItems = [], lastStep = 'import';
+  let voiceItems = [], engineItems = [], viewVersion = 0;
   window.videoProductionBusy = false;
   const uuid = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(16)); bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -18,6 +18,11 @@
     $('guidedStatus').textContent = message;
     $('guidedStatus').dataset.error = String(error);
   }
+  function updateAudioControls() {
+    for (const id of ['guidedTrim', 'guidedListenCut', 'guidedAlign']) $(id).disabled = window.videoProductionBusy || !currentAudio || Boolean(source?.config.presentation);
+    $('guidedUploadNarration').disabled = window.videoProductionBusy || !$('guidedNarrationFile').files.length || Boolean(source?.config.presentation);
+  }
+  function stopWatching() { clearInterval(jobTimer); jobTimer = null; $('guidedCancelVoice').hidden = true; }
   function updateGenerate() {
     $('guidedGenerate').disabled = window.videoProductionBusy || !reference || !$('guidedReferenceConfirmed').checked || !$('guidedScript').value.trim() || !$('guidedEngine').value;
   }
@@ -35,11 +40,11 @@
       controls.forEach((control, i) => { control.disabled = before[i]; });
       $('guidedCreate').disabled = !preview;
       updateGenerate();
+      updateAudioControls();
     }
   }
   function step(name) {
     if (name !== 'import' && !sourceId) { status('Importe um pacote ou abra um projeto da biblioteca.', true); return; }
-    lastStep = name;
     dialog.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
     dialog.querySelectorAll('.guided-steps [data-step]').forEach(button => {
       if (button.dataset.step === name) button.setAttribute('aria-current', 'step');
@@ -61,13 +66,14 @@
     if (resetForm) {
       const saved = source.config.presentation?.settings;
       const base = source.background_scenes;
+      const duration = base.reduce((sum, scene) => sum + Number(scene.duration), 0);
       const defaults = {
         title: `${source.config.project.slice(0, 120)} · apresentação`, institution: '',
         headline: source.config.project.slice(0, 90), year: '', subtitle: '',
         closing_headline: 'Uma história construída em conjunto', closing_text: '', credits: '',
         opening: true, ending: true,
-        opening_duration: Math.max(1, Math.min(6, base.reduce((sum, scene) => sum + Number(scene.duration), 0) * .1)),
-        ending_duration: Math.max(1, Math.min(9, base.reduce((sum, scene) => sum + Number(scene.duration), 0) * .12)),
+        opening_duration: Math.max(1, Math.min(6, Math.round(duration * .1 * 10) / 10)),
+        ending_duration: Math.max(1, Math.min(9, Math.round(duration * .12 * 10) / 10)),
         opening_image: 0, ending_image: Math.max(0, base.length - 1), ...saved
       };
       for (const name of ['opening_image', 'ending_image']) {
@@ -82,6 +88,7 @@
     }
   }
   async function activate(record) {
+    stopWatching(); viewVersion++; currentAudio = null;
     await json(`/api/projects/${record.id}/open`, {method: 'POST'});
     await activateVideoRecord(record);
     sourceId = record.id;
@@ -89,17 +96,23 @@
   }
   async function show(existing) {
     if (!await prepareVideoSwitch()) return;
+    stopWatching(); viewVersion++;
     sourceId = existing ? project?._studio_project_id || 'legacy' : null;
     source = null; generation = null; reference = null; currentAudio = null;
+    $('guidedNarrationFile').value = '';
+    $('guidedProjectAudio').pause(); $('guidedProjectAudio').hidden = true; $('guidedAudioInfo').textContent = '';
+    $('guidedReference').pause(); $('guidedReference').hidden = true; $('guidedTranscript').value = '';
     $('guidedGeneratedAudio').hidden = true; $('guidedAttach').hidden = true;
     $('guidedFidelity').hidden = true; $('guidedVoiceResult').textContent = '';
     $('guidedScript').value = ''; $('guidedProject').textContent = '';
     $('guidedReferenceConfirmed').checked = false;
-    dialog.showModal(); status('');
+    dialog.showModal(); status(''); updateGenerate(); updateAudioControls();
     if (sourceId) {
       await operation('Carregando projeto…', async () => { await refreshSource(true); step('voice'); status('Escolha uma etapa para continuar esta produção.'); });
     } else step('import');
-    const pending = JSON.parse(sessionStorage.getItem('studio.production.voice') || 'null');
+    let pending;
+    try { pending = JSON.parse(sessionStorage.getItem('studio.production.voice') || 'null'); }
+    catch (_) { sessionStorage.removeItem('studio.production.voice'); }
     if (pending?.project === sourceId) {
       await operation('Consultando a última geração…', async () => {
         const job = await json(`${api}/voice/jobs/${pending.job}`);
@@ -118,7 +131,10 @@
   }
   $('guidedClose').onclick = close;
   dialog.addEventListener('cancel', event => { if (window.videoProductionBusy) event.preventDefault(); });
-  dialog.addEventListener('close', () => dialog.querySelectorAll('audio').forEach(player => player.pause()));
+  dialog.addEventListener('close', () => {
+    stopWatching(); viewVersion++;
+    dialog.querySelectorAll('audio').forEach(player => player.pause());
+  });
   $('guidedInspect').onclick = () => operation('Conferindo arquivos e preparando as imagens. Aguarde…', async () => {
     const file = $('guidedZip').files[0]; if (!file) throw new Error('Selecione o ZIP de mídias.');
     if (inspected) { await json(`${api}/import/${inspected.import_id}`, {method: 'DELETE'}); inspected = null; }
@@ -172,23 +188,32 @@
   $('guidedScript').oninput = updateGenerate;
   $('guidedEngine').onchange = updateGenerate;
   function watchJob(id) {
-    clearInterval(jobTimer); $('guidedCancelVoice').hidden = false; $('guidedCancelVoice').disabled = false;
+    stopWatching();
+    const version = viewVersion;
+    let checking = false;
+    $('guidedCancelVoice').hidden = false; $('guidedCancelVoice').disabled = false;
     $('guidedCancelVoice').onclick = async () => {
       try { await post(`${api}/voice/jobs/${id}/cancel`, {}); status('Interrupção solicitada ao módulo Voz.'); } catch (error) { status(error.message, true); }
     };
     jobTimer = setInterval(async () => {
+      if (checking) return;
+      checking = true;
       try {
         const job = await json(`${api}/voice/jobs/${id}`);
+        if (version !== viewVersion || !dialog.open) return;
         status(`Narração: ${job.status}${job.phase ? ' · ' + job.phase : ''}. A geração pode levar alguns minutos.`);
         if (!['running', 'cancelling'].includes(job.status)) {
-          clearInterval(jobTimer); $('guidedCancelVoice').hidden = true;
+          stopWatching();
           if (job.status === 'completed' && job.result && generation?.id !== job.result.id) await generated(job.result);
         }
-      } catch (_) { /* A resposta da geração ou a recuperação mostrará a falha. */ }
+      } catch (error) {
+        if (version === viewVersion && dialog.open) status(`Não foi possível consultar a narração: ${error.message}. A consulta será repetida.`, true);
+      } finally { checking = false; }
     }, 3000);
   }
   async function generated(result) {
     if (!/^[a-f0-9-]{36}$/.test(result.id)) throw new Error('Resultado vocal inválido.');
+    const version = viewVersion;
     generation = result;
     $('guidedGeneratedAudio').src = `${api}/voice/output/${result.id}.wav`;
     $('guidedGeneratedAudio').hidden = false; $('guidedAttach').hidden = false;
@@ -196,10 +221,12 @@
     step('review');
     try {
       const fidelity = await json(`${api}/voice/fidelity/${result.id}`);
+      if (version !== viewVersion || generation?.id !== result.id) return;
       const lines = (fidelity.segments || []).map((segment, index) => `Trecho ${index + 1}\nPrevisto: ${segment.expected_text || segment.text || ''}\nReconhecido: ${segment.recognized_text || segment.asr_text || ''}\nDiagnóstico: ${segment.status || segment.quality_status || ''}`);
       $('guidedFidelityText').textContent = lines.length ? lines.join('\n\n') : JSON.stringify(fidelity, null, 2);
       $('guidedFidelity').hidden = false;
-    } catch (_) { $('guidedFidelity').hidden = true; }
+    } catch (_) { if (version === viewVersion) $('guidedFidelity').hidden = true; }
+    if (version !== viewVersion) return;
     status('Narração disponível para ouvir. Associe ao projeto somente depois de revisar.');
   }
   $('guidedGenerate').onclick = () => operation('Preparando a geração vocal…', async () => {
@@ -216,30 +243,51 @@
       });
       result.script_text = script;
       if (generation?.id !== result.id) await generated(result);
-    } finally { clearInterval(jobTimer); $('guidedCancelVoice').hidden = true; }
+    } finally { stopWatching(); }
   });
   async function refreshAudio() {
-    $('guidedProjectAudio').pause();
+    const version = viewVersion;
+    const audioUrl = endpoint('/audio');
+    $('guidedProjectAudio').pause(); $('guidedProjectAudio').ontimeupdate = null;
     try {
-      currentAudio = await json(endpoint('/audio'));
+      const audio = await json(audioUrl);
+      if (version !== viewVersion) return;
+      currentAudio = audio;
       $('guidedProjectAudio').src = `/api/audio/narration?project=${sourceId}&v=${currentAudio.audio_sha256}`;
       $('guidedProjectAudio').hidden = false;
       $('guidedAudioInfo').textContent = `Narração do projeto: ${currentAudio.duration_seconds.toFixed(2)} s. SHA-256: ${currentAudio.audio_sha256}`;
     } catch (error) {
+      if (version !== viewVersion) return;
       currentAudio = null; $('guidedProjectAudio').hidden = true;
       $('guidedAudioInfo').textContent = error.status === 404 ? 'Nenhuma narração associada ao projeto.' : error.message;
     }
-    for (const id of ['guidedTrim', 'guidedListenCut', 'guidedAlign']) $(id).disabled = !currentAudio;
+    updateAudioControls();
   }
-  $('guidedAttach').onclick = () => operation('Associando a narração e ajustando a linha do tempo…', async () => {
-    if (!generation) throw new Error('Gere e revise uma narração primeiro.');
+  async function attachNarration(file, result) {
     await refreshSource();
-    const response = await fetch(`${api}/voice/output/${generation.id}.wav`);
-    if (!response.ok) throw new Error('Não foi possível obter o WAV gerado.');
-    const data = new FormData(); data.append('file', await response.blob(), 'narracao.wav'); data.append('source_sha256', source.source_sha256); data.append('generation_id', generation.id); if (generation.script_text) data.append('script_text', generation.script_text);
+    const data = new FormData();
+    data.append('file', file, 'narracao.wav'); data.append('source_sha256', source.source_sha256);
+    if (result) {
+      data.append('generation_id', result.id);
+      if (result.script_text) data.append('script_text', result.script_text);
+    }
     await json(endpoint('/narration'), {method: 'POST', body: data});
     await loadProject(); await poll(); await refreshSource(); await refreshAudio();
     status('Narração associada. Cenas e legendas ajustadas proporcionalmente; confira o resultado.');
+  }
+  $('guidedAttach').onclick = () => operation('Associando a narração e ajustando a linha do tempo…', async () => {
+    if (!generation) throw new Error('Gere e revise uma narração primeiro.');
+    const response = await fetch(`${api}/voice/output/${generation.id}.wav`);
+    if (!response.ok) throw new Error('Não foi possível obter o WAV gerado.');
+    await attachNarration(await response.blob(), generation);
+  });
+  $('guidedNarrationFile').onchange = updateAudioControls;
+  $('guidedUploadNarration').onclick = () => operation('Associando o WAV e ajustando a linha do tempo…', async () => {
+    const file = $('guidedNarrationFile').files[0];
+    if (!file) throw new Error('Selecione uma narração WAV.');
+    if (file.size > 96 * 1048576) throw new Error('A narração excede 96 MiB.');
+    await attachNarration(file);
+    $('guidedNarrationFile').value = '';
   });
   $('guidedListenCut').onclick = async () => {
     const player = $('guidedProjectAudio'); const start = Number($('guidedCutStart').value), end = Number($('guidedCutEnd').value);
