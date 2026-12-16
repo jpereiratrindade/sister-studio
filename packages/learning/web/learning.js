@@ -5,7 +5,14 @@ let pData = { items: [], missing_texts: [] };
 let round = [], pos = 0, revealed = false, ratings = [], activeMode = '';
 let edit = null, page = 0, pPage = 0, replacePid = null;
 let recorder = null, stream = null, recordingUrl = null;
-let busy = false, dialogBusy = false, jobTimer = null;
+let busy = false, dialogBusy = false, jobTimer = null, elapsedTimer = null;
+let latestJob = null;
+
+const LS_VIEW = 'sister-learning-view';
+const LS_MIN = 'sister-learning-gen-minimized';
+const LS_ACTIVE = 'sister-learning-gen-active';
+const LS_DISMISSED = 'sister-learning-gen-dismissed';
+const LS_STARTED = 'sister-learning-gen-started';
 
 const fields = {
   kind: 'Tipo', hanzi: 'Hanzi / frase', pinyin: 'Pinyin', pt: 'Português',
@@ -22,6 +29,8 @@ const statusLabels = {
 };
 
 const notice = s => txt('notice', s);
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
 async function api(path, body) {
   const opts = body === undefined ? {} : {
@@ -54,6 +63,7 @@ async function refresh() {
   txt('pMissing', String(s.missing ?? 0));
   $('loadSeedEmpty').hidden = !(state.seed_available && state.entries.length === 0);
   $('seedBtn').disabled = !state.seed_available;
+  if (latestJob) updateJobPresentation(latestJob);
 }
 
 async function refreshPronunciations() {
@@ -90,6 +100,7 @@ function metrics() {
 }
 
 function showView(view) {
+  lsSet(LS_VIEW, view);
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== view;
   for (const b of document.querySelectorAll('[data-view]')) {
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page');
@@ -473,9 +484,216 @@ async function reviewItem(pid, status) {
   });
 }
 
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60), r = s % 60;
+  const h = Math.floor(m / 60), mm = m % 60;
+  return h > 0
+    ? `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+    : `${String(mm).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function fmtMiB(bytes) {
+  if (!bytes) return '0 MB';
+  return bytes >= 1024 * 1024 * 1024
+    ? `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function lookupTextCard(text) {
+  if (!text) return null;
+  return state.entries.find(e => e.hanzi === text) || state.entries.find(e => e.example === text) || null;
+}
+
+function jobKey(job) {
+  return job.job_id ? String(job.job_id) : `${job.status}:${job.completed}:${job.failed}:${job.error || ''}`;
+}
+
+function stepIndexForPhase(job) {
+  if (job.status !== 'running') return 4;
+  const p = job.phase || '';
+  if (p === 'checking_model' || p === 'downloading') return 0;
+  if (p === 'loading' || p === 'preparing') return 1;
+  if (p === 'synthesizing' || p === 'finalizing') return 2;
+  if (p === 'encoding') return 3;
+  return (job.completed || 0) > 0 ? 2 : 0;
+}
+
+function updateElapsedUI(job) {
+  let secs = job?.elapsed_seconds;
+  if (!(typeof secs === 'number' && secs > 0)) {
+    const started = Number(lsGet(LS_STARTED) || 0);
+    if (started > 0 && job?.status === 'running') secs = Math.floor((Date.now() - started) / 1000);
+    else secs = 0;
+  }
+  txt('genElapsed', fmtTime(secs));
+}
+
+function updateJobPresentation(job) {
+  latestJob = job;
+  const running = job.status === 'running';
+  const dismissed = lsGet(LS_DISMISSED);
+  const key = jobKey(job);
+  const wasActive = lsGet(LS_ACTIVE) === '1';
+
+  if (running) {
+    lsSet(LS_ACTIVE, '1');
+    if (!lsGet(LS_STARTED)) lsSet(LS_STARTED, String(Date.now()));
+    if (!elapsedTimer) elapsedTimer = setInterval(() => { if (latestJob) updateElapsedUI(latestJob); }, 1000);
+  } else {
+    if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+  }
+
+  const shouldShow = running || (job.status !== 'idle' && wasActive && dismissed !== key);
+  if (!shouldShow) {
+    $('genOverlay').hidden = true;
+    $('genPill').hidden = true;
+    return;
+  }
+
+  const minimized = lsGet(LS_MIN) === '1';
+  $('genOverlay').hidden = minimized;
+  $('genPill').hidden = !minimized;
+
+  const engineLabel = (job.engine || '').includes('1.7b') ? 'Qwen3-TTS 1.7B' : 'Qwen3-TTS 0.6B';
+  txt('genModalSub', `${engineLabel} · Voz ${job.speaker || 'Serena'}`);
+  updateElapsedUI(job);
+
+  const dot = $('genLiveDot'), pDot = $('genPillDot');
+  dot.className = 'live-dot' + (running ? '' : (job.status === 'completed' ? ' done' : ' err'));
+  pDot.className = dot.className;
+
+  txt('genModalTitle', running
+    ? 'Gerando pronúncias nativas'
+    : (job.status === 'completed' ? 'Lote concluído' : (job.status === 'cancelled' ? 'Geração cancelada' : 'Falha na geração')));
+
+  $('genMinimize').hidden = !running;
+  $('genClose').hidden = running;
+  $('genModalCancel').hidden = !running;
+  $('genModalCancel').disabled = !running;
+
+  const activeIdx = stepIndexForPhase(job);
+  for (const [i, li] of [...document.querySelectorAll('#genSteps li')].entries()) {
+    li.className = i < activeIdx ? 'done' : (i === activeIdx && running ? 'active' : '');
+  }
+
+  const subBar = $('genSubProgress');
+  if (running) {
+    if (job.phase === 'downloading' && job.total_bytes > 0) {
+      txt('genPhaseLabel', job.phase_label || 'Baixando modelo Qwen3-TTS...');
+      const pct = job.download_percent ?? Math.min(100, Math.round(100 * job.downloaded_bytes / job.total_bytes));
+      txt('genPhaseDetail', `${fmtMiB(job.downloaded_bytes)} / ${fmtMiB(job.total_bytes)} (${pct}%)`);
+      subBar.max = 100;
+      subBar.value = pct;
+    } else if (job.phase_label) {
+      txt('genPhaseLabel', job.phase_label);
+      txt('genPhaseDetail', job.completed_steps ? `${job.completed_steps} passos neurais` : 'Em andamento…');
+      if (job.phase === 'encoding') { subBar.max = 100; subBar.value = 92; }
+      else subBar.removeAttribute('value');
+    } else {
+      const firstItem = (job.completed || 0) === 0;
+      txt('genPhaseLabel', firstItem
+        ? 'Preparando / baixando modelo Qwen3-TTS e gerando o primeiro áudio…'
+        : 'Sintetizando pronúncia em mandarim…');
+      txt('genPhaseDetail', firstItem ? 'Na primeira execução baixa ~2,4 GB uma única vez' : 'Em andamento…');
+      subBar.removeAttribute('value');
+    }
+  } else {
+    txt('genPhaseLabel', job.status === 'completed'
+      ? 'Pronúncias salvas em Pendentes para conferência.'
+      : (job.status === 'cancelled' ? 'Os áudios já concluídos foram preservados.' : 'Verifique o motivo abaixo.'));
+    txt('genPhaseDetail', '');
+    subBar.max = 100;
+    subBar.value = job.status === 'completed' ? 100 : 0;
+  }
+
+  const wave = $('genWave');
+  wave.className = running ? 'sound-wave' : 'sound-wave paused';
+  const curText = job.current_text || '';
+  const entry = lookupTextCard(curText);
+  if (running && curText) {
+    txt('genLiveHanzi', curText);
+    txt('genLivePinyin', entry ? entry.pinyin : '');
+    txt('genLivePt', entry ? (entry.hanzi === curText ? entry.pt : entry.example_pt) : '');
+    txt('genLiveVariant', job.current_variant === 'slow' ? 'Lenta' : 'Normal');
+    $('genLiveCard').hidden = false;
+  } else {
+    $('genLiveCard').hidden = true;
+  }
+
+  const doneCount = job.completed || 0;
+  const totalCount = Math.max(1, job.total || 1);
+  txt('genModalCount', `${doneCount} de ${job.total || 0} gerados`);
+  txt('genModalFails', job.failed ? `${job.failed} falha(s)` : '');
+  $('genModalProgress').max = totalCount;
+  $('genModalProgress').value = doneCount + (job.failed || 0);
+
+  const recents = job.recent_items || [];
+  $('genRecentWrap').hidden = !recents.length;
+  if (recents.length) {
+    $('genRecentList').replaceChildren();
+    for (const item of recents) {
+      const chip = document.createElement('span');
+      chip.className = 'gen-recent-chip';
+      const label = document.createElement('span');
+      label.textContent = `${item.text} (${item.variant === 'slow' ? 'lenta' : 'normal'})`;
+      chip.append(label);
+      if (item.id) {
+        const play = document.createElement('button');
+        play.type = 'button';
+        play.textContent = 'Ouvir';
+        play.onclick = () => {
+          const a = $('genModalAudio');
+          a.src = `/api/pronunciations/${item.id}/audio`;
+          a.hidden = false;
+          a.play().catch(() => {});
+        };
+        chip.append(play);
+      }
+      $('genRecentList').append(chip);
+    }
+  }
+
+  const errMsg = job.error || job.last_result?.error || '';
+  $('genModalError').hidden = !errMsg;
+  if (errMsg) txt('genModalError', errMsg);
+
+  txt('genPillText', running
+    ? (curText ? `Gerando: ${curText}` : 'Preparando Qwen3-TTS…')
+    : (job.status === 'completed' ? 'Lote concluído' : 'Geração encerrada'));
+  txt('genPillCount', `${doneCount}/${job.total || 0}`);
+}
+
+$('genMinimize').onclick = () => { lsSet(LS_MIN, '1'); if (latestJob) updateJobPresentation(latestJob); };
+$('genPill').onclick = () => { lsSet(LS_MIN, '0'); if (latestJob) updateJobPresentation(latestJob); };
+$('genClose').onclick = () => {
+  if (latestJob) lsSet(LS_DISMISSED, jobKey(latestJob));
+  lsSet(LS_ACTIVE, '0');
+  lsSet(LS_MIN, '0');
+  lsSet(LS_STARTED, '');
+  $('genModalAudio').pause();
+  $('genOverlay').hidden = true;
+  $('genPill').hidden = true;
+};
+
+async function startGeneration(payload) {
+  lsSet(LS_MIN, '0');
+  lsSet(LS_ACTIVE, '1');
+  lsSet(LS_DISMISSED, '');
+  lsSet(LS_STARTED, String(Date.now()));
+  const r = await api('/api/pronunciations/generate', payload);
+  if (!r.total) {
+    lsSet(LS_ACTIVE, '0');
+    notice('Nenhum texto pendente para este escopo.');
+    return;
+  }
+  notice('');
+  await pollJob(false);
+}
+
 async function startSingleGenerate(texts) {
   await run(async () => {
-    const r = await api('/api/pronunciations/generate', {
+    await startGeneration({
       engine: $('genEngine').value,
       speaker: $('genSpeaker').value,
       scope: 'all',
@@ -483,8 +701,6 @@ async function startSingleGenerate(texts) {
       limit: Math.max(1, texts.length * 2),
       texts
     });
-    notice(`Geração iniciada (${r.total} item(ns)) com ${r.speaker}.`);
-    await pollJob(false);
   });
 }
 
@@ -502,6 +718,7 @@ async function pollJob(quiet) {
     txt('genJobText', `Status: ${job.status} · ${job.completed || 0}/${job.total || 0} gerados` +
       (job.failed ? ` (${job.failed} falhas)` : '') + tail);
   }
+  updateJobPresentation(job);
   if (running) {
     if (!jobTimer) jobTimer = setTimeout(() => { jobTimer = null; run(() => pollJob(false)); }, 1000);
   } else {
@@ -516,7 +733,7 @@ async function pollJob(quiet) {
 $('genForm').onsubmit = e => {
   e.preventDefault();
   run(async () => {
-    const r = await api('/api/pronunciations/generate', {
+    await startGeneration({
       engine: $('genEngine').value,
       speaker: $('genSpeaker').value,
       scope: $('genScope').value,
@@ -524,15 +741,15 @@ $('genForm').onsubmit = e => {
       include_slow: $('genSlow').checked,
       limit: Number($('genLimit').value)
     });
-    notice(r.total ? `Gerando ${r.total} pronúncia(s) com ${r.speaker} (${r.engine})...` : 'Nenhum texto pendente para este escopo.');
-    await pollJob(false);
   });
 };
 
-$('genCancel').onclick = () => run(async () => {
+const cancelJob = () => run(async () => {
   await api('/api/pronunciations/job/cancel', {});
   await pollJob(false);
 });
+$('genCancel').onclick = cancelJob;
+$('genModalCancel').onclick = cancelJob;
 
 async function downloadPack(url) {
   const r = await fetch(url);
@@ -610,9 +827,16 @@ $('restore').onclick = () => run(async () => {
 function theme(panda) {
   document.body.classList.toggle('panda', panda);
   txt('theme', `Tema: ${panda ? 'Panda' : 'Studio'}`);
-  try { localStorage.setItem('sister-learning-theme', panda ? 'panda' : 'studio'); } catch {}
+  lsSet('sister-learning-theme', panda ? 'panda' : 'studio');
 }
 
 $('theme').onclick = () => theme(!document.body.classList.contains('panda'));
-try { theme(localStorage.getItem('sister-learning-theme') === 'panda'); } catch {}
-run(refresh);
+theme(lsGet('sister-learning-theme') === 'panda');
+
+async function init() {
+  const savedView = lsGet(LS_VIEW);
+  if (savedView && $(savedView)) showView(savedView);
+  await refresh();
+  await pollJob(true);
+}
+run(init);

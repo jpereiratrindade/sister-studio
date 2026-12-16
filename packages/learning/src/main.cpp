@@ -1015,10 +1015,17 @@ struct GenerationManager {
   std::string engine;
   std::string speaker;
   std::string current_text;
+  std::string current_variant;
+  std::string phase_override;
   std::string error;
+  fs::path active_job_dir;
+  int64_t job_seq = 0;
+  int64_t started_at = 0;
+  int64_t finished_at = 0;
   int64_t total = 0;
   int64_t completed = 0;
   int64_t failed = 0;
+  j::array recent_items;
   j::object last_result;
 
   GenerationManager(DB& database, fs::path root) : db(database), studio_root(std::move(root)) {}
@@ -1027,17 +1034,78 @@ struct GenerationManager {
     if (worker.joinable()) worker.join();
   }
 
+  static std::string label_for_phase(const std::string& phase) {
+    if (phase == "checking_model") return "Verificando modelo no cache local...";
+    if (phase == "downloading") return "Baixando modelo Qwen3-TTS...";
+    if (phase == "loading") return "Carregando modelo na memória...";
+    if (phase == "preparing") return "Preparando síntese neural...";
+    if (phase == "synthesizing") return "Sintetizando pronúncia em mandarim...";
+    if (phase == "finalizing") return "Finalizando áudio...";
+    if (phase == "encoding") return "Convertendo para Ogg/Opus e salvando...";
+    return "Processando...";
+  }
+
   j::object snapshot() {
     std::lock_guard<std::mutex> lock(mu);
+    std::string phase;
+    int64_t completed_steps = 0;
+    int64_t downloaded_bytes = 0;
+    int64_t total_bytes = 0;
+    int64_t download_percent = -1;
+
+    if (status == "running") {
+      if (!phase_override.empty()) {
+        phase = phase_override;
+      } else if (!active_job_dir.empty()) {
+        try {
+          const fs::path pf = active_job_dir / "progress.json";
+          std::error_code ec;
+          if (fs::is_regular_file(pf, ec)) {
+            auto parsed = parse_json(readfile(pf));
+            if (parsed.is_object()) {
+              const auto& po = parsed.as_object();
+              phase = opt_str(po, "phase");
+              completed_steps = opt_num(po, "completed_steps", 0);
+              downloaded_bytes = opt_num(po, "downloaded_bytes", 0);
+              total_bytes = opt_num(po, "total_bytes", 0);
+              if (auto* dp = po.if_contains("download_percent"); dp && dp->is_int64()) {
+                download_percent = dp->as_int64();
+              }
+            }
+          }
+        } catch (const std::exception&) {
+          // progress.json pode estar sendo atualizado pelo worker; tenta no próximo ciclo.
+        }
+      }
+      if (phase.empty()) phase = "preparing";
+    }
+
+    const int64_t elapsed =
+        (status == "running" && started_at > 0)
+            ? std::max<int64_t>(0, now_epoch() - started_at)
+            : (finished_at > started_at && started_at > 0 ? finished_at - started_at : 0);
+
     return {
+        {"job_id", job_seq},
         {"status", status},
         {"engine", engine},
         {"speaker", speaker},
         {"current_text", current_text},
+        {"current_variant", current_variant},
+        {"phase", phase},
+        {"phase_label", phase.empty() ? "" : label_for_phase(phase)},
+        {"completed_steps", completed_steps},
+        {"downloaded_bytes", downloaded_bytes},
+        {"total_bytes", total_bytes},
+        {"download_percent", download_percent >= 0 ? j::value(download_percent) : j::value(nullptr)},
+        {"started_at", started_at},
+        {"finished_at", finished_at},
+        {"elapsed_seconds", elapsed},
         {"error", error},
         {"total", total},
         {"completed", completed},
         {"failed", failed},
+        {"recent_items", recent_items},
         {"last_result", last_result},
     };
   }
@@ -1174,19 +1242,27 @@ struct GenerationManager {
       if (status == "running") throw Conflict("Já existe uma geração de pronúncias em andamento");
       if (worker.joinable()) worker.join();
       cancel_requested = false;
+      ++job_seq;
+      started_at = now_epoch();
+      finished_at = 0;
       engine = req_engine;
       speaker = req_speaker;
       current_text.clear();
+      current_variant.clear();
+      phase_override.clear();
+      active_job_dir.clear();
       error.clear();
+      recent_items.clear();
       total = static_cast<int64_t>(targets.size());
       completed = 0;
       failed = 0;
       last_result = j::object{};
       if (targets.empty()) {
         status = "completed";
+        finished_at = started_at;
         last_result = {{"generated", 0}, {"failed", 0}, {"message", "Nenhum texto pendente para este filtro."}};
         return {
-            {"status", status}, {"total", 0}, {"engine", engine}, {"speaker", speaker}};
+            {"job_id", job_seq}, {"status", status}, {"total", 0}, {"engine", engine}, {"speaker", speaker}};
       }
       status = "running";
     }
@@ -1216,6 +1292,11 @@ struct GenerationManager {
         }
       } cleanup{job_dir};
 
+      {
+        std::lock_guard<std::mutex> lock(mu);
+        active_job_dir = job_dir;
+      }
+
       const fs::path cancel_file = job_dir / "cancel";
       const std::string model_repo = req_engine == "qwen3-tts-1.7b-customvoice"
                                          ? "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
@@ -1231,6 +1312,8 @@ struct GenerationManager {
         {
           std::lock_guard<std::mutex> lock(mu);
           current_text = t.text;
+          current_variant = t.variant;
+          phase_override.clear();
         }
         const fs::path wav_out = job_dir / ("item-" + std::to_string(idx) + ".wav");
         const fs::path req_json = job_dir / ("req-" + std::to_string(idx) + ".json");
@@ -1261,6 +1344,10 @@ struct GenerationManager {
         }
 
         try {
+          {
+            std::lock_guard<std::mutex> lock(mu);
+            phase_override = "encoding";
+          }
           const auto wav_bytes = readfile(wav_out);
           fs::remove(wav_out, ec);
           auto [stored_bytes, stored_mime] = learning::transcode_wav_to_opus(wav_bytes, job_dir);
@@ -1269,20 +1356,29 @@ struct GenerationManager {
               t.text, t.variant, "pending_review", stored_mime, std::move(stored_bytes),
               req_engine, model_repo, req_speaker, "Chinese", t.instruct,
               "generated", "", ts, 0};
+          int64_t saved_id = 0;
           {
             std::lock_guard<std::mutex> dblock(db.mu);
-            db.tx([&] {
+            saved_id = db.tx([&] {
               db.upsert_pronunciation_tx(entry);
-              return 0;
+              Stmt q(db.db, "SELECT id FROM pronunciations WHERE text=? AND variant=?");
+              q.text(1, t.text);
+              q.text(2, t.variant);
+              return q.step() ? q.n(0) : 0;
             });
           }
           ++ok_count;
           std::lock_guard<std::mutex> lock(mu);
+          phase_override.clear();
           completed = ok_count;
+          recent_items.emplace(recent_items.begin(), j::object{
+              {"id", saved_id}, {"text", t.text}, {"variant", t.variant}, {"speaker", req_speaker}});
+          if (recent_items.size() > 6) recent_items.pop_back();
         } catch (const std::exception& ex) {
           ++err_count;
           if (first_err.empty()) first_err = ex.what();
           std::lock_guard<std::mutex> lock(mu);
+          phase_override.clear();
           failed = err_count;
           error = first_err;
         }
@@ -1290,6 +1386,10 @@ struct GenerationManager {
 
       std::lock_guard<std::mutex> lock(mu);
       current_text.clear();
+      current_variant.clear();
+      phase_override.clear();
+      active_job_dir.clear();
+      finished_at = now_epoch();
       if (cancel_requested) {
         status = "cancelled";
       } else if (ok_count == 0 && err_count > 0) {
@@ -1301,6 +1401,7 @@ struct GenerationManager {
     });
 
     return {
+        {"job_id", job_seq},
         {"status", "running"},
         {"total", target_count},
         {"engine", req_engine},

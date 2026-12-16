@@ -306,5 +306,80 @@
       </section>
     </main>
   </div>
+
+  <div id="genOverlay" class="gen-overlay" hidden>
+    <div id="genModal" class="gen-modal" role="dialog" aria-modal="true" aria-labelledby="genModalTitle">
+      <div class="gen-modal-head">
+        <div class="gen-title-wrap">
+          <span id="genLiveDot" class="live-dot" aria-hidden="true"></span>
+          <div>
+            <h2 id="genModalTitle">Gerando pronúncias nativas</h2>
+            <small id="genModalSub">Qwen3-TTS CustomVoice</small>
+          </div>
+        </div>
+        <div class="gen-head-actions">
+          <span id="genElapsed" class="gen-elapsed">00:00</span>
+          <button id="genMinimize" type="button">Segundo plano</button>
+          <button id="genClose" type="button" hidden>Fechar</button>
+        </div>
+      </div>
+
+      <ol id="genSteps" class="gen-steps" aria-label="Etapas da geração">
+        <li data-step="model"><span>1</span><strong>Modelo</strong></li>
+        <li data-step="memory"><span>2</span><strong>Memória</strong></li>
+        <li data-step="synth"><span>3</span><strong>Síntese</strong></li>
+        <li data-step="audio"><span>4</span><strong>Áudio</strong></li>
+      </ol>
+
+      <div class="gen-phase-box">
+        <div class="gen-phase-top">
+          <strong id="genPhaseLabel">Preparando geração...</strong>
+          <span id="genPhaseDetail"></span>
+        </div>
+        <progress id="genSubProgress" class="gen-sub-progress" value="0" max="100"></progress>
+      </div>
+
+      <div id="genLiveCard" class="gen-live-card">
+        <div id="genWave" class="sound-wave" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="gen-live-info">
+          <div class="gen-live-top">
+            <span id="genLiveHanzi" class="gen-live-hanzi">…</span>
+            <span id="genLiveVariant" class="badge">Normal</span>
+          </div>
+          <div id="genLivePinyin" class="gen-live-pinyin"></div>
+          <div id="genLivePt" class="gen-live-pt"></div>
+        </div>
+      </div>
+
+      <div class="gen-batch-box">
+        <div class="gen-phase-top">
+          <span id="genModalCount">0 de 0 concluídos</span>
+          <span id="genModalFails"></span>
+        </div>
+        <progress id="genModalProgress" value="0" max="1"></progress>
+      </div>
+
+      <div id="genRecentWrap" class="gen-recent-wrap" hidden>
+        <small>Recém-gerados (prontos para conferir)</small>
+        <div id="genRecentList" class="gen-recent-list"></div>
+        <audio id="genModalAudio" controls hidden></audio>
+      </div>
+
+      <p id="genModalError" class="gen-modal-error" hidden></p>
+
+      <div class="gen-modal-foot">
+        <small>Você pode minimizar este painel; cada pronúncia salva fica disponível na aba Pronúncias mesmo após atualizar a página.</small>
+        <button id="genModalCancel" type="button">Cancelar lote</button>
+      </div>
+    </div>
+  </div>
+
+  <button id="genPill" class="gen-pill" type="button" hidden>
+    <span id="genPillDot" class="live-dot" aria-hidden="true"></span>
+    <span id="genPillText">Gerando pronúncias…</span>
+    <strong id="genPillCount">0/0</strong>
+  </button>
 </body>
 </html>
