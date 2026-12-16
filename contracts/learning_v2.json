@@ -1,0 +1,46 @@
+{
+  "schema": "sister.learning/2",
+  "status": "experimental",
+  "owner": "packages/learning (C++20)",
+  "purpose": "Estudo pessoal de idiomas com biblioteca reutilizável de pronúncias nativas em mandarim",
+  "transport": {"bind": "127.0.0.1", "port": 18015, "host": "127.0.0.1:18015", "mutation": "Origin exata + X-Sister-Learning: 1; sem CORS"},
+  "storage": "var/learning/learning.sqlite3 (user_version=2, 0700 workspace, um perfil por instalação, sem autenticação de pessoas)",
+  "seed": {"path": "packages/learning/data/hsk1_seed.json", "entries": 485, "personal_progress_stripped": true, "policy": "upsert idempotente via POST /api/seed preservando IDs, revisões e pronúncias"},
+  "import": {"format": "XLSX", "sheets": ["Banco de vocabulário", "Gramática e frases"], "identity": "word:Hanzi ou grammar:Tema+frase", "policy": "upsert transacional, não apaga ausentes, preserva ID, histórico e pronúncias; novos textos ficam pendentes de áudio"},
+  "review": {"modes": ["pinyin_pt", "pt_pinyin", "hanzi_pt", "pt_hanzi", "example_pt", "audio_pt"], "rating": {"0": "Ainda não: 10 min", "1": "Revisar: 1 dia", "2": "Sei: 1,2,4,8,16,32,64 dias conforme sequência"}, "semantics": "autoavaliação, não medição linguística objetiva"},
+  "pronunciations": {
+    "key": "(text, variant) com variant in [normal, slow]",
+    "statuses": ["pending_review", "approved", "rejected"],
+    "study_visibility": "apenas pronúncias com status=approved alimentam o estudo (/api/audio/{id} e modalidade audio_pt)",
+    "synthesis": {"engine_family": "qwen3-tts", "models": ["qwen3-tts-0.6b-customvoice", "qwen3-tts-1.7b-customvoice"], "speakers": ["Serena", "Vivian", "Uncle_Fu"], "language": "Chinese", "requires_user_voice_cloning": false},
+    "espeak": "removido completamente (inclusive sem rota /api/speech e sem fallback)",
+    "storage_format": "Ogg/Opus 48 kbps (fallback WAV PCM_16), até 8 MiB por áudio e 128 MiB no total",
+    "portable_pack": "ZIP (manifest.json + audio/*.ogg|wav) validado por SHA-256 para distribuir da estação pesada aos laptops"
+  },
+  "recording": "gravação local temporária para autoavaliação comparativa na memória da página, nunca enviada ao servidor e nunca usada como referência",
+  "limits": {"request_bytes": 134217728, "xlsx_uncompressed_xml_bytes": 33554432, "xlsx_parts": 512, "records_per_import": 10000, "pack_parts": 2500, "pack_expanded_bytes": 134217728},
+  "routes": [
+    "GET /",
+    "GET /api/health",
+    "GET /api/state",
+    "POST /api/seed",
+    "POST /api/import",
+    "POST /api/entry",
+    "POST /api/rate",
+    "GET /api/backup",
+    "POST /api/restore",
+    "GET /api/audio/{id}",
+    "POST /api/audio/{id}",
+    "GET /api/pronunciations",
+    "GET /api/pronunciations/{pid}/audio",
+    "POST /api/pronunciations/{pid}/audio",
+    "POST /api/pronunciations/{pid}/review",
+    "POST /api/pronunciations/generate",
+    "GET /api/pronunciations/job",
+    "POST /api/pronunciations/job/cancel",
+    "GET /api/pronunciations/pack",
+    "POST /api/pronunciations/pack"
+  ],
+  "privacy": "sem chamada externa de rede em estudo, sem login; acesso local ao usuário/porta alcança dados; não versionar banco, backup pessoal ou planilha pessoal"
+}
+

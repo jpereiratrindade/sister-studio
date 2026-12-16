@@ -72,6 +72,22 @@ class SynthesisRequest(BaseModel):
     cancel_file: str = ""
 
 
+class CustomVoiceItem(BaseModel):
+    text: str
+    output: str
+    instruct: str = ""
+
+
+class CustomVoiceRequest(BaseModel):
+    engine: str = Field("qwen3-tts-0.6b-customvoice", description="CustomVoice engine ID")
+    speaker: str = Field("Serena", description="Preset speaker name (Serena, Vivian, Uncle_Fu)")
+    language: str = Field("Chinese", description="Target language (e.g. Chinese)")
+    temperature: float = Field(0.7, ge=0.05, le=5.0)
+    non_streaming_mode: bool = Field(True, description="Present the complete text before decoding instead of simulated streaming")
+    items: list[CustomVoiceItem]
+    cancel_file: str = ""
+
+
 class TranscribeRequest(BaseModel):
     cancel_file: str = ""
     audio_path: str = Field(..., description="Absolute path to WAV audio file")
@@ -497,6 +513,101 @@ def _synthesize(req: SynthesisRequest):
         "realtime_factor": round(gen_seconds / max(0.001, total_audio_seconds), 3),
         "cached_model": was_cached,
         "execution": execution,
+    }
+
+
+def _resolve_custom_speaker(model: Any, requested: str) -> str:
+    supported_fn = getattr(model, "get_supported_speakers", None)
+    if not callable(supported_fn):
+        return requested
+    supported = [str(s) for s in (supported_fn() or [])]
+    if not supported:
+        return requested
+    mapping = {name.lower(): name for name in supported}
+    resolved = mapping.get(requested.strip().lower())
+    if resolved is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Locutor '{requested}' indisponível no modelo. Opções: {', '.join(supported)}",
+        )
+    return resolved
+
+
+@app.post("/synthesize_custom_voice")
+def synthesize_custom_voice(req: CustomVoiceRequest):
+    """Synthesize preset-speaker speech (e.g., native Mandarin) without voice cloning."""
+    if not _SYNTHESIS_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Motor ocupado com outra síntese. Aguarde a conclusão.")
+    try:
+        with GpuControl(_HARDWARE_PROFILE.get('gpu', {}).get('available', False)):
+            return _synthesize_custom_voice(req)
+    finally:
+        _SYNTHESIS_LOCK.release()
+
+
+def _synthesize_custom_voice(req: CustomVoiceRequest):
+    if req.engine not in QWEN_MODELS:
+        raise HTTPException(status_code=400, detail=f"Motor {req.engine} não suportado pelo worker.")
+    if not req.items:
+        raise HTTPException(status_code=400, detail="Nenhum item informado para síntese.")
+
+    was_cached = req.engine in _MODELS
+    started_gen = time.monotonic()
+    progress = QwenProgress(req.cancel_file, ROOT_DIR / "var/run/voice_jobs", len(req.items))
+    model = get_qwen_model(req.engine, progress)
+    if not callable(getattr(model, "generate_custom_voice", None)):
+        raise HTTPException(status_code=400, detail=f"Modelo {req.engine} não suporta CustomVoice.")
+
+    resolved_speaker = _resolve_custom_speaker(model, req.speaker)
+    merge = getattr(model, "_merge_generate_kwargs", None)
+    generation_parameters = merge(temperature=req.temperature) if callable(merge) else {"temperature": req.temperature}
+    talker = model.model.talker
+    hooks = [talker.register_forward_pre_hook(progress.before_step),
+             talker.register_forward_hook(progress.after_step)]
+    durations = []
+    try:
+        for index, item in enumerate(req.items):
+            progress.begin(index)
+            import torch
+            torch.manual_seed(42)
+            instruct_value = item.instruct.strip() or None
+            with contextlib.redirect_stdout(sys.stderr):
+                wavs, sample_rate = model.generate_custom_voice(
+                    text=item.text,
+                    speaker=resolved_speaker,
+                    language=req.language,
+                    instruct=instruct_value,
+                    non_streaming_mode=req.non_streaming_mode,
+                    **generation_parameters,
+                )
+            progress.check()
+            out_path = Path(item.output)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            sf.write(out_path, wavs[0], sample_rate, subtype="PCM_16")
+            durations.append(sf.info(out_path).duration)
+            progress.finish_item(index)
+    except HTTPException:
+        for item in req.items:
+            Path(item.output).unlink(missing_ok=True)
+        raise
+    finally:
+        for hook in hooks:
+            hook.remove()
+
+    finished = time.monotonic()
+    total_audio_seconds = sum(durations)
+    gen_seconds = round(finished - started_gen, 3)
+    load_seconds = 0.0 if was_cached else round(_MODEL_LOAD_TIMES.get(req.engine, 0.0), 3)
+    return {
+        "engine": req.engine,
+        "speaker": resolved_speaker,
+        "language": req.language,
+        "model": _MODEL_METADATA.get(req.engine, {"repository": QWEN_MODELS[req.engine], "revision": None}),
+        "outputs": len(req.items),
+        "audio_seconds": round(total_audio_seconds, 3),
+        "load_seconds": load_seconds,
+        "generation_seconds": gen_seconds,
+        "cached_model": was_cached,
     }
 
 

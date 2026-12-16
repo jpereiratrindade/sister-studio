@@ -118,17 +118,22 @@ oferecido na porta `8088` antes de abrir o módulo de Voz.
 
 ## Aprendizagem local (experimental)
 
-Mandarim, importação XLSX, flashcards bidirecionais, revisão espaçada por
-modalidade, edição, backups e referências de áudio. O módulo independente não
-inicia os motores audiovisuais e escuta exclusivamente em loopback.
+Mandarim (catálogo inicial HSK1 + importação XLSX), flashcards bidirecionais,
+revisão espaçada por modalidade, edição, backups e biblioteca reutilizável de
+pronúncias nativas geradas com Qwen3-TTS CustomVoice (com aprovação e pacote
+portátil `.zip` para estudo offline). O módulo independente não inicia os
+motores audiovisuais durante o estudo e escuta exclusivamente em loopback.
 
 ```bash
 ./sister learning start
+./sister learning seed
 ./sister learning open
 ./sister learning desktop install
 ```
 
-Veja dependências, limites e critérios em [LEARNING-EXP00-A](docs/experiments/LEARNING-EXP00-A.md).
+Veja dependências, limites e critérios em
+[LEARNING-EXP00-A](docs/experiments/LEARNING-EXP00-A.md) e
+[LEARNING-EXP00-B](docs/experiments/LEARNING-EXP00-B.md).
 
 ## Dados e privacidade
 

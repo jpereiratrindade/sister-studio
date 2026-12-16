@@ -68,7 +68,13 @@ def get_qwen_engines() -> set[str]:
             cfg = json.loads(config_file.read_text(encoding="utf-8"))
             for entry in cfg.get("models", []):
                 mid = entry.get("id")
-                if mid and entry.get("engine_family") == "qwen3-tts":
+                langs = [str(lang).lower() for lang in entry.get("languages", ["portuguese"])]
+                if (
+                    mid
+                    and entry.get("engine_family") == "qwen3-tts"
+                    and entry.get("custom_voice_required", True)
+                    and "portuguese" in langs
+                ):
                     engines.add(mid)
         except Exception:
             pass
@@ -737,7 +743,13 @@ def engines(actor: dict = Depends(current_user)):
             cfg = json.loads(config_file.read_text(encoding="utf-8"))
             for entry in cfg.get("models", []):
                 mid = entry.get("id")
-                if mid and not any(m["id"] == mid for m in cfg_models):
+                langs = [str(lang).lower() for lang in entry.get("languages", ["portuguese"])]
+                if (
+                    mid
+                    and entry.get("custom_voice_required", True)
+                    and "portuguese" in langs
+                    and not any(m["id"] == mid for m in cfg_models)
+                ):
                     cfg_models.append({
                         "id": mid,
                         "label": entry.get("label", mid),

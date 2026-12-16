@@ -1,5 +1,310 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sister-Studio · Aprendizagem</title><link rel="icon" href="/panda.svg"><link rel="stylesheet" href="/learning.css"><script src="/learning.js" defer></script></head>
-<body><header class="top"><a class="brand" href="http://127.0.0.1:18013/">Sister-Studio <span> / Aprendizagem</span></a><span class="local">● Local · sem nuvem</span></header><div class="layout"><aside><div class="identity"><img src="/panda.svg" alt="Panda mascote"><div><strong>Mandarim</strong><small>好好学习 · 天天向上</small></div></div><nav aria-label="Aprendizagem"><button data-view="study" aria-current="page">Estudar</button><button data-view="library">Biblioteca</button><button data-view="settings">Dados e configurações</button></nav><a href="http://127.0.0.1:18013/">← Voltar ao Studio</a><p>Simples, leve.<br>Sempre pronto.<br>Sempre incompleto!</p></aside><main><p id="notice" role="status" aria-live="polite"></p><section id="study" class="view"><div class="heading"><div><small>APRENDIZAGEM / MANDARIM</small><h1>Uma carta de cada vez.</h1><p>Pratique, reveja e escute no seu ritmo.</p></div><button id="theme" type="button">Tema: Studio</button></div><div class="metrics"><div><strong id="total">0</strong><span>Registros</span></div><div><strong id="due">0</strong><span>Revisões pendentes</span></div><div><strong id="newCount">0</strong><span>Novos nesta modalidade</span></div></div><form id="setup" class="panel controls"><label>Modalidade<select id="mode"><option value="pinyin_pt">Pinyin → Português</option><option value="pt_pinyin">Português → Pinyin</option><option value="hanzi_pt">Hanzi → Português</option><option value="pt_hanzi">Português → Hanzi</option><option value="example_pt">Frase → Tradução</option><option value="audio_pt">Escuta → Português</option></select></label><label>Banco<select id="filter"><option value="all">Todos</option><option value="word">Vocabulário</option><option value="hsk3">HSK 3.0</option><option value="hsk2">HSK 2.0</option><option value="extra">Complementar</option><option value="class">Relacionados às aulas</option><option value="grammar">Gramática e frases</option></select></label><label>O que estudar<select id="queue"><option value="due">Revisões + novas</option><option value="review">Somente revisões</option><option value="new">Somente novas</option><option value="all">Tudo (prática livre)</option></select></label><label>Quantidade<select id="limit"><option>10</option><option>20</option><option>50</option><option>100</option></select></label><button class="primary">Começar</button></form><div id="empty" class="panel">Importe a planilha original na aba Dados e configurações para começar.</div><section id="session" hidden><div class="session-head"><span id="counter"></span><progress id="progress" value="0" max="1"></progress><button id="end" type="button">Encerrar</button></div><button id="card" class="flashcard" type="button" aria-label="Revelar resposta"><span class="motto">★ 好好学习 · 天天向上 ★</span><span id="front" class="front"></span><span id="detail" class="detail"></span><span id="hint" class="hint">Clique para revelar</span></button><div class="actions"><button id="listen">Ouvir referência</button><button id="synth" title="eSpeak local: pronúncia sintética não homologada">Prévia sintética (experimental)</button><button id="record">Gravar minha voz</button><button id="stopRecord" disabled>Parar gravação</button></div><audio id="reference" controls hidden></audio><audio id="recording" controls hidden></audio><div id="ratings" class="ratings"><button data-rate="0" disabled>Ainda não</button><button data-rate="1" disabled>Revisar</button><button data-rate="2" class="primary" disabled>Sei! ★</button></div></section><section id="summary" class="panel" hidden><h2>任务完成！ · Sessão concluída</h2><p id="summaryText"></p><button id="again" class="primary">Nova sessão</button></section></section>
-<section id="library" class="view" hidden><div class="heading"><div><small>CONHECIMENTO</small><h1>Biblioteca</h1><p>Edite os registros sem apagar as revisões anteriores.</p></div><button id="add" class="primary">+ Novo registro</button></div><label>Buscar<input id="search" type="search" placeholder="Hanzi, Pinyin, tradução ou tema"></label><div id="list" class="items"></div><p id="listInfo"></p><div class="actions"><button id="prev">Anterior</button><button id="next">Próxima</button></div><dialog id="editor"><form id="editForm"><h2>Registro</h2><div id="editFields" class="edit-fields"></div><div id="audioField" hidden><label>Referência WAV (até 8 MiB)<input id="audioFile" type="file" accept=".wav,audio/wav"></label><p>Use áudio de referência autorizado e conferido. A síntese Qwen do Studio ainda não aceita mandarim. A prévia eSpeak local é experimental, não uma referência validada.</p></div><div class="actions"><button type="button" id="cancelEdit">Cancelar</button><button class="primary">Salvar</button></div></form></dialog></section>
-<section id="settings" class="view" hidden><small>DADOS LOCAIS</small><h1>Dados e configurações</h1><div class="panel"><h2>Importar planilha</h2><p>Use o XLSX da Eduarda, com as abas Banco de vocabulário e Gramática e frases. Reimportar atualiza os registros pela identidade e preserva o progresso; não apaga registros ausentes.</p><input id="xlsx" type="file" accept=".xlsx"><button id="import" class="primary">Importar / atualizar</button></div><div class="panel"><h2>Backup</h2><p>Exporte e restaure os registros, histórico e referências de áudio. A restauração substitui o banco atual; guarde um backup antes.</p><button id="backup">Exportar backup</button><input id="restoreFile" type="file" accept=".json,application/json"><button id="restore">Restaurar backup</button></div><div class="panel"><h2>Fontes e conferência</h2><p>Metadados da planilha original. Conteúdo não homologado linguisticamente pelo Studio.</p><pre id="provenance"></pre></div><div class="panel"><h2>Privacidade</h2><p>O módulo escuta apenas em 127.0.0.1. Não envia vocabulário ou progresso à internet. Gravações de prática ficam na memória da página. O navegador solicitará autorização para o microfone.</p></div></section></main></div></body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sister-Studio · Aprendizagem</title>
+  <link rel="icon" href="/panda.svg">
+  <link rel="stylesheet" href="/learning.css">
+  <script src="/learning.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="http://127.0.0.1:18013/">Sister-Studio <span>/ Aprendizagem</span></a>
+    <span class="local">● Local · sem nuvem</span>
+  </header>
+  <div class="layout">
+    <aside>
+      <div class="identity">
+        <img src="/panda.svg" alt="Panda mascote">
+        <div>
+          <strong>Mandarim</strong>
+          <small>好好学习 · 天天向上</small>
+        </div>
+      </div>
+      <nav aria-label="Aprendizagem">
+        <button data-view="study" aria-current="page">Estudar</button>
+        <button data-view="library">Biblioteca</button>
+        <button data-view="pronunciations">Pronúncias</button>
+        <button data-view="settings">Dados e configurações</button>
+      </nav>
+      <a href="http://127.0.0.1:18013/">← Voltar ao Studio</a>
+      <p>Simples, leve.<br>Sempre pronto.<br>Sempre incompleto!</p>
+    </aside>
+    <main>
+      <p id="notice" role="status" aria-live="polite"></p>
+
+      <section id="study" class="view">
+        <div class="heading">
+          <div>
+            <small>APRENDIZAGEM / MANDARIM</small>
+            <h1>Uma carta de cada vez.</h1>
+            <p>Pratique, escute a referência nativa e compare sua pronúncia.</p>
+          </div>
+          <button id="theme" type="button">Tema: Studio</button>
+        </div>
+        <div class="metrics">
+          <div><strong id="total">0</strong><span>Registros</span></div>
+          <div><strong id="due">0</strong><span>Revisões pendentes</span></div>
+          <div><strong id="newCount">0</strong><span>Novos nesta modalidade</span></div>
+        </div>
+        <form id="setup" class="panel controls">
+          <label>Modalidade
+            <select id="mode">
+              <option value="pinyin_pt">Pinyin → Português</option>
+              <option value="pt_pinyin">Português → Pinyin</option>
+              <option value="hanzi_pt">Hanzi → Português</option>
+              <option value="pt_hanzi">Português → Hanzi</option>
+              <option value="example_pt">Frase → Tradução</option>
+              <option value="audio_pt">Escuta → Português</option>
+            </select>
+          </label>
+          <label>Banco
+            <select id="filter">
+              <option value="all">Todos</option>
+              <option value="word">Vocabulário</option>
+              <option value="hsk3">HSK 3.0</option>
+              <option value="hsk2">HSK 2.0</option>
+              <option value="extra">Complementar</option>
+              <option value="class">Relacionados às aulas</option>
+              <option value="grammar">Gramática e frases</option>
+            </select>
+          </label>
+          <label>O que estudar
+            <select id="queue">
+              <option value="due">Revisões + novas</option>
+              <option value="review">Somente revisões</option>
+              <option value="new">Somente novas</option>
+              <option value="all">Tudo (prática livre)</option>
+            </select>
+          </label>
+          <label>Quantidade
+            <select id="limit">
+              <option>10</option>
+              <option>20</option>
+              <option>50</option>
+              <option>100</option>
+            </select>
+          </label>
+          <button class="primary">Começar</button>
+        </form>
+        <div id="empty" class="panel">
+          <p id="emptyText">Carregue o banco inicial HSK1 ou importe uma planilha XLSX em Dados e configurações.</p>
+          <button id="loadSeedEmpty" class="primary" type="button" hidden>Carregar banco inicial HSK1 (485 registros)</button>
+        </div>
+
+        <section id="session" hidden>
+          <div class="session-head">
+            <span id="counter"></span>
+            <progress id="progress" value="0" max="1"></progress>
+            <button id="end" type="button">Encerrar</button>
+          </div>
+          <button id="card" class="flashcard" type="button" aria-label="Revelar resposta">
+            <span class="motto">★ 好好学习 · 天天向上 ★</span>
+            <span id="front" class="front"></span>
+            <span id="detail" class="detail"></span>
+            <span id="hint" class="hint">Clique para revelar</span>
+          </button>
+          <div class="actions">
+            <button id="listen" type="button">Ouvir referência</button>
+            <button id="listenSlow" type="button">Ouvir devagar</button>
+            <button id="listenExample" type="button" hidden>Ouvir exemplo</button>
+            <button id="record" type="button">Gravar para comparar</button>
+            <button id="stopRecord" type="button" disabled>Parar gravação</button>
+          </div>
+          <div id="refWrap" class="player-box" hidden>
+            <small>Referência em mandarim (aprovada)</small>
+            <audio id="reference" controls></audio>
+          </div>
+          <div id="recWrap" class="player-box" hidden>
+            <small>Sua gravação local (apenas para comparar)</small>
+            <audio id="recording" controls></audio>
+          </div>
+          <div id="ratings" class="ratings">
+            <button data-rate="0" disabled>Ainda não</button>
+            <button data-rate="1" disabled>Revisar</button>
+            <button data-rate="2" class="primary" disabled>Sei! ★</button>
+          </div>
+        </section>
+
+        <section id="summary" class="panel" hidden>
+          <h2>任务完成！ · Sessão concluída</h2>
+          <p id="summaryText"></p>
+          <button id="again" class="primary">Nova sessão</button>
+        </section>
+      </section>
+
+      <section id="library" class="view" hidden>
+        <div class="heading">
+          <div>
+            <small>CONHECIMENTO</small>
+            <h1>Biblioteca</h1>
+            <p>Edite os registros sem apagar as revisões anteriores.</p>
+          </div>
+          <button id="add" class="primary">+ Novo registro</button>
+        </div>
+        <label>Buscar<input id="search" type="search" placeholder="Hanzi, Pinyin, tradução ou tema"></label>
+        <div id="list" class="items"></div>
+        <p id="listInfo"></p>
+        <div class="actions">
+          <button id="prev">Anterior</button>
+          <button id="next">Próxima</button>
+        </div>
+        <dialog id="editor">
+          <form id="editForm">
+            <h2>Registro</h2>
+            <div id="editFields" class="edit-fields"></div>
+            <div id="audioField" hidden>
+              <label>Substituir por áudio nativo autorizado (WAV ou OGG até 8 MiB)
+                <input id="audioFile" type="file" accept=".wav,.ogg,audio/wav,audio/ogg">
+              </label>
+              <p>O áudio enviado é aprovado como referência nativa deste registro. Para gerar pronúncias em mandarim automaticamente sem gravar sua voz, use a aba Pronúncias.</p>
+            </div>
+            <div class="actions">
+              <button type="button" id="cancelEdit">Cancelar</button>
+              <button class="primary">Salvar</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+
+      <section id="pronunciations" class="view" hidden>
+        <div class="heading">
+          <div>
+            <small>BIBLIOTECA DE ÁUDIO · MANDARIM</small>
+            <h1>Pronúncias nativas</h1>
+            <p>Gere com vozes nativas mandarim (Qwen3-TTS CustomVoice), revise e aprove antes de usar no estudo.</p>
+          </div>
+        </div>
+        <div class="metrics metrics-4">
+          <div><strong id="pApproved">0</strong><span>Aprovadas</span></div>
+          <div><strong id="pPending">0</strong><span>Pendentes</span></div>
+          <div><strong id="pRejected">0</strong><span>Rejeitadas</span></div>
+          <div><strong id="pMissing">0</strong><span>Sem áudio</span></div>
+        </div>
+
+        <form id="genForm" class="panel">
+          <h2>Gerar pronúncias com Qwen3-TTS CustomVoice</h2>
+          <p>Usa vozes nativas chinesas do modelo (não clona nem exige gravação da sua voz). Novos áudios entram como pendentes para conferência.</p>
+          <div class="controls">
+            <label>Modelo
+              <select id="genEngine">
+                <option value="qwen3-tts-0.6b-customvoice">Qwen3-TTS 0.6B CustomVoice (Leve/Rápido)</option>
+                <option value="qwen3-tts-1.7b-customvoice">Qwen3-TTS 1.7B CustomVoice (Alta fidelidade)</option>
+              </select>
+            </label>
+            <label>Voz nativa (mandarim)
+              <select id="genSpeaker">
+                <option value="Serena">Serena (feminina, clara)</option>
+                <option value="Vivian">Vivian (feminina, brilhante)</option>
+                <option value="Uncle_Fu">Uncle_Fu (masculina, calma)</option>
+              </select>
+            </label>
+            <label>Escopo
+              <select id="genScope">
+                <option value="missing">Somente sem áudio</option>
+                <option value="rejected">Somente rejeitadas</option>
+                <option value="missing_and_rejected">Sem áudio + rejeitadas</option>
+                <option value="all">Regenerar tudo</option>
+              </select>
+            </label>
+            <label>Quantidade
+              <select id="genLimit">
+                <option value="10">10 itens</option>
+                <option value="20" selected>20 itens</option>
+                <option value="50">50 itens</option>
+                <option value="2000">Todos (lote completo)</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions">
+            <label class="inline-check"><input id="genExamples" type="checkbox"> Incluir frases de exemplo</label>
+            <label class="inline-check"><input id="genSlow" type="checkbox"> Gerar também versão lenta dedicada</label>
+          </div>
+          <div class="actions">
+            <button id="genStart" class="primary">Iniciar geração</button>
+            <button id="genCancel" type="button" disabled>Cancelar</button>
+          </div>
+          <div id="genJobBox" class="job-box" hidden>
+            <div class="session-head">
+              <span id="genJobText"></span>
+              <progress id="genJobProgress" value="0" max="1"></progress>
+            </div>
+          </div>
+        </form>
+
+        <div class="panel">
+          <h2>Pacote portátil de pronúncias (.zip)</h2>
+          <p>Gere na estação de trabalho, exporte o pacote (.zip) e importe no laptop para estudo instantâneo sem carregar modelos.</p>
+          <div class="actions">
+            <button id="packExportAll" type="button">Exportar tudo (.zip)</button>
+            <button id="packExportApproved" type="button">Exportar só aprovadas (.zip)</button>
+            <input id="packFile" type="file" accept=".zip,application/zip">
+            <button id="packImport" class="primary" type="button">Importar pacote (.zip)</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="controls">
+            <label>Filtrar lista
+              <select id="pFilter">
+                <option value="all">Todas as pronúncias</option>
+                <option value="pending_review">Pendentes de revisão</option>
+                <option value="approved">Aprovadas</option>
+                <option value="rejected">Rejeitadas</option>
+                <option value="missing">Sem áudio</option>
+              </select>
+            </label>
+            <label>Buscar texto
+              <input id="pSearch" type="search" placeholder="Hanzi, voz ou observação">
+            </label>
+          </div>
+          <div id="pPreviewWrap" class="player-box" hidden>
+            <small id="pPreviewLabel">Audição de revisão</small>
+            <audio id="pPreview" controls></audio>
+          </div>
+          <div id="pList" class="items"></div>
+          <p id="pInfo"></p>
+          <div class="actions">
+            <button id="pPrev" type="button">Anterior</button>
+            <button id="pNext" type="button">Próxima</button>
+          </div>
+          <input id="pReplaceFile" type="file" accept=".wav,.ogg,audio/wav,audio/ogg" hidden>
+        </div>
+      </section>
+
+      <section id="settings" class="view" hidden>
+        <small>DADOS LOCAIS</small>
+        <h1>Dados e configurações</h1>
+        <div class="panel">
+          <h2>Banco inicial HSK1 (485 registros)</h2>
+          <p>Carrega ou atualiza o vocabulário base HSK 2.0/3.0 e frases de gramática embutidos no Studio, preservando revisões e pronúncias existentes.</p>
+          <button id="seedBtn" class="primary" type="button">Carregar / atualizar banco HSK1</button>
+        </div>
+        <div class="panel">
+          <h2>Importar planilha XLSX</h2>
+          <p>Use o XLSX da Eduarda (com as abas Banco de vocabulário e Gramática e frases). Reimportar atualiza os registros pela identidade e preserva o progresso; novos termos entram automaticamente como pendentes de áudio.</p>
+          <input id="xlsx" type="file" accept=".xlsx">
+          <button id="import" class="primary" type="button">Importar / atualizar</button>
+        </div>
+        <div class="panel">
+          <h2>Backup de estudo (JSON)</h2>
+          <p>Exporte e restaure registros, histórico e proveniência. Para coleções grandes de áudio, use também o pacote portátil (.zip) na aba Pronúncias.</p>
+          <button id="backup" type="button">Exportar backup</button>
+          <input id="restoreFile" type="file" accept=".json,application/json">
+          <button id="restore" type="button">Restaurar backup</button>
+        </div>
+        <div class="panel">
+          <h2>Fontes e conferência</h2>
+          <p>Metadados do catálogo. Conteúdo não homologado linguisticamente pelo Studio.</p>
+          <pre id="provenance"></pre>
+        </div>
+        <div class="panel">
+          <h2>Privacidade</h2>
+          <p>O módulo escuta apenas em 127.0.0.1. Não envia vocabulário ou progresso à internet. Gravações de prática ficam na memória da página apenas para autoavaliação comparativa.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
