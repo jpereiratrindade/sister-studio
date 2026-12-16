@@ -176,11 +176,27 @@
             <p>Gere com vozes nativas mandarim (Qwen3-TTS CustomVoice), revise e aprove antes de usar no estudo.</p>
           </div>
         </div>
-        <div class="metrics metrics-4">
-          <div><strong id="pApproved">0</strong><span>Aprovadas</span></div>
-          <div><strong id="pPending">0</strong><span>Pendentes</span></div>
-          <div><strong id="pRejected">0</strong><span>Rejeitadas</span></div>
-          <div><strong id="pMissing">0</strong><span>Sem áudio</span></div>
+        <div class="metrics metrics-4 metrics-actions">
+          <button type="button" class="metric-btn" data-pfilter="approved">
+            <strong id="pApproved">0</strong>
+            <span>Áudios aprovados</span>
+            <small id="pApprovedSub"></small>
+          </button>
+          <button type="button" class="metric-btn" data-pfilter="pending_review">
+            <strong id="pPending">0</strong>
+            <span>Áudios pendentes</span>
+            <small id="pPendingSub"></small>
+          </button>
+          <button type="button" class="metric-btn" data-pfilter="rejected">
+            <strong id="pRejected">0</strong>
+            <span>Áudios rejeitados</span>
+            <small id="pRejectedSub"></small>
+          </button>
+          <button type="button" class="metric-btn" data-pfilter="missing">
+            <strong id="pMissing">0</strong>
+            <span>Textos sem áudio</span>
+            <small id="pMissingSub"></small>
+          </button>
         </div>
 
         <form id="genForm" class="panel">

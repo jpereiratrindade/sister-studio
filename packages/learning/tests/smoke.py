@@ -255,6 +255,13 @@ def test(binary, web, xlsx):
             # Reject removes from study mode
             api(f"/api/pronunciations/{p_slow['id']}/review", {'status': 'rejected'})
             call(f'/api/audio/{eid}?variant=slow', expected=404)
+            # Summary stats must match 1-to-1 with /api/pronunciations items & missing_texts
+            st_mid = api('/api/state')['pronunciation_summary']
+            pdata_mid = api('/api/pronunciations')
+            assert st_mid['approved'] == sum(1 for x in pdata_mid['items'] if x['status'] == 'approved'), st_mid
+            assert st_mid['pending_review'] == sum(1 for x in pdata_mid['items'] if x['status'] == 'pending_review'), st_mid
+            assert st_mid['rejected'] == sum(1 for x in pdata_mid['items'] if x['status'] == 'rejected'), st_mid
+            assert st_mid['missing'] == len(pdata_mid['missing_texts']), (st_mid, len(pdata_mid['missing_texts']))
             api(f"/api/pronunciations/{p_slow['id']}/review", {'status': 'approved'})
 
             # Export portable ZIP pack

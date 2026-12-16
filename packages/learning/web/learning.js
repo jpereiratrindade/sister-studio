@@ -61,6 +61,10 @@ async function refresh() {
   txt('pPending', String(s.pending_review ?? 0));
   txt('pRejected', String(s.rejected ?? 0));
   txt('pMissing', String(s.missing ?? 0));
+  txt('pApprovedSub', s.unique_texts ? `${s.cards_approved ?? 0}/${s.unique_texts} principais` : '');
+  txt('pPendingSub', s.total_pronunciations ? `${s.total_pronunciations} áudios gerados` : '');
+  txt('pRejectedSub', s.cards_rejected ? `${s.cards_rejected} principais` : '');
+  txt('pMissingSub', (s.missing_main !== undefined) ? `${s.missing_main} principais · ${s.missing_examples ?? 0} exemplos` : '');
   $('loadSeedEmpty').hidden = !(state.seed_available && state.entries.length === 0);
   $('seedBtn').disabled = !state.seed_available;
   if (latestJob) updateJobPresentation(latestJob);
@@ -382,7 +386,15 @@ function playReviewAudio(url, label) {
   p.play().catch(() => {});
 }
 
+function syncMetricButtons() {
+  const f = $('pFilter').value;
+  for (const btn of document.querySelectorAll('[data-pfilter]')) {
+    btn.setAttribute('aria-pressed', btn.dataset.pfilter === f ? 'true' : 'false');
+  }
+}
+
 function renderPronunciations() {
+  syncMetricButtons();
   const f = $('pFilter').value;
   const q = $('pSearch').value.toLocaleLowerCase().trim();
   let rows = [];
@@ -462,6 +474,13 @@ function renderPronunciations() {
 }
 
 $('pFilter').onchange = () => { pPage = 0; renderPronunciations(); };
+for (const btn of document.querySelectorAll('[data-pfilter]')) {
+  btn.onclick = () => {
+    $('pFilter').value = btn.dataset.pfilter;
+    pPage = 0;
+    renderPronunciations();
+  };
+}
 $('pSearch').oninput = () => { pPage = 0; renderPronunciations(); };
 $('pPrev').onclick = () => { pPage--; renderPronunciations(); };
 $('pNext').onclick = () => { pPage++; renderPronunciations(); };

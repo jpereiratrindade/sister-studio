@@ -537,6 +537,7 @@ struct DB {
     std::set<std::string> slow_approved;
     int64_t total_pronunciations = 0;
     int64_t total_bytes = 0;
+    int64_t approved_audio = 0, pending_audio = 0, rejected_audio = 0;
     {
       Stmt ps(db, "SELECT text, variant, status, length(audio) FROM pronunciations");
       while (ps.step()) {
@@ -545,6 +546,10 @@ struct DB {
         const auto txt = ps.s(0);
         const auto var = ps.s(1);
         const auto st = ps.s(2);
+        if (st == "approved") ++approved_audio;
+        else if (st == "pending_review") ++pending_audio;
+        else if (st == "rejected") ++rejected_audio;
+
         if (var == "normal") {
           normal_status[txt] = st;
         } else if (var == "slow" && st == "approved") {
@@ -554,8 +559,9 @@ struct DB {
     }
 
     j::array entries;
-    std::set<std::string> unique_main;
-    int64_t approved_count = 0, pending_count = 0, rejected_count = 0, missing_count = 0;
+    std::set<std::string> seen_texts;
+    std::vector<std::string> example_texts;
+    int64_t cards_approved = 0, cards_pending = 0, cards_rejected = 0, missing_main = 0;
     {
       Stmt e(db, "SELECT id,data FROM entries ORDER BY id");
       while (e.step()) {
@@ -571,13 +577,21 @@ struct DB {
         auto ex_it = normal_status.find(example);
         a["has_example_audio"] = (!example.empty() && ex_it != normal_status.end() && ex_it->second == "approved");
 
-        if (unique_main.insert(hanzi).second) {
-          if (st == "approved") ++approved_count;
-          else if (st == "pending_review") ++pending_count;
-          else if (st == "rejected") ++rejected_count;
-          else ++missing_count;
+        if (!hanzi.empty() && seen_texts.insert(hanzi).second) {
+          if (st == "approved") ++cards_approved;
+          else if (st == "pending_review") ++cards_pending;
+          else if (st == "rejected") ++cards_rejected;
+          else ++missing_main;
         }
+        if (!example.empty()) example_texts.push_back(example);
         entries.emplace_back(std::move(a));
+      }
+    }
+    const int64_t unique_main_count = static_cast<int64_t>(seen_texts.size());
+    int64_t missing_examples = 0;
+    for (const auto& ex : example_texts) {
+      if (seen_texts.insert(ex).second && !normal_status.contains(ex)) {
+        ++missing_examples;
       }
     }
 
@@ -603,11 +617,17 @@ struct DB {
         {"seed_available", has_seed},
         {"pronunciation_summary",
          j::object{
-             {"unique_texts", static_cast<int64_t>(unique_main.size())},
-             {"approved", approved_count},
-             {"pending_review", pending_count},
-             {"rejected", rejected_count},
-             {"missing", missing_count},
+             {"unique_texts", unique_main_count},
+             {"unique_all_texts", static_cast<int64_t>(seen_texts.size())},
+             {"approved", approved_audio},
+             {"pending_review", pending_audio},
+             {"rejected", rejected_audio},
+             {"missing", missing_main + missing_examples},
+             {"missing_main", missing_main},
+             {"missing_examples", missing_examples},
+             {"cards_approved", cards_approved},
+             {"cards_pending", cards_pending},
+             {"cards_rejected", cards_rejected},
              {"total_pronunciations", total_pronunciations},
              {"total_bytes", total_bytes},
          }},
@@ -636,8 +656,15 @@ struct DB {
       }
     }
 
+    struct ExampleCandidate {
+      std::string text;
+      int64_t entry_id;
+      std::string pinyin;
+      std::string pt;
+    };
     j::array missing;
     std::set<std::string> seen;
+    std::vector<ExampleCandidate> examples;
     {
       Stmt e(db, "SELECT id,data FROM entries ORDER BY id");
       while (e.step()) {
@@ -657,14 +684,18 @@ struct DB {
                 {"pinyin", pinyin}, {"pt", pt}, {"has_slow", !st.second.empty()}});
           }
         }
-        if (!example.empty() && seen.insert(example).second) {
-          const auto& st = status_pair[example];
-          if (st.first.empty()) {
-            missing.emplace_back(j::object{
-                {"text", example}, {"slot", "example"}, {"sample_entry_id", id},
-                {"pinyin", pinyin}, {"pt", example_pt.empty() ? pt : example_pt},
-                {"has_slow", !st.second.empty()}});
-          }
+        if (!example.empty()) {
+          examples.push_back({example, id, pinyin, example_pt.empty() ? pt : example_pt});
+        }
+      }
+    }
+    for (const auto& ex : examples) {
+      if (seen.insert(ex.text).second) {
+        const auto& st = status_pair[ex.text];
+        if (st.first.empty()) {
+          missing.emplace_back(j::object{
+              {"text", ex.text}, {"slot", "example"}, {"sample_entry_id", ex.entry_id},
+              {"pinyin", ex.pinyin}, {"pt", ex.pt}, {"has_slow", !st.second.empty()}});
         }
       }
     }
