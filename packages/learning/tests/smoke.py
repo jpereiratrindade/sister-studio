@@ -4,6 +4,7 @@ import io
 import json
 import os
 import pathlib
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -121,6 +122,35 @@ def wait_job():
     raise RuntimeError('generation job timed out')
 
 
+def test_idle_connections():
+    # Browsers preconnect without sending an HTTP request. Partial headers must
+    # also leave the server free to serve other clients.
+    sockets = []
+    try:
+        for _ in range(4):
+            sockets.append(socket.create_connection(('127.0.0.1', 18015), timeout=2))
+        partial = socket.create_connection(('127.0.0.1', 18015), timeout=2)
+        sockets.append(partial)
+        partial.sendall(b'GET /api/health HTTP/1.1\r\nHost:')
+        body = socket.create_connection(('127.0.0.1', 18015), timeout=2)
+        sockets.append(body)
+        body.sendall(
+            b'POST /api/seed HTTP/1.1\r\nHost: 127.0.0.1:18015\r\n'
+            b'Content-Length: 10\r\n\r\n{'
+        )
+        start = time.monotonic()
+        assert api('/api/health')['module'] == 'learning'
+        assert call('/').strip(), 'home unavailable with idle connections'
+        assert time.monotonic() - start < 2, 'idle connections blocked HTTP service'
+        for sock in sockets:
+            sock.settimeout(12)
+            assert sock.recv(1) == b'', 'idle or incomplete request was not expired'
+        assert api('/api/health')['module'] == 'learning'
+    finally:
+        for sock in sockets:
+            sock.close()
+
+
 def test_v1_migration(binary, web):
     wav = make_wav(120)
     with tempfile.TemporaryDirectory() as d:
@@ -177,6 +207,7 @@ def test(binary, web, xlsx):
 
         proc = start_server(binary, d, web, env=env)
         try:
+            test_idle_connections()
             assert b'Sister-Studio' in call('/')
             assert api('/api/state')['entries'] == []
             # eSpeak endpoint must be completely gone

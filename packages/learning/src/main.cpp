@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -1804,6 +1805,55 @@ static fs::path resolve_studio_root(const fs::path& data_dir, const fs::path& we
   return from_web;
 }
 
+// Browser preconnections may stay idle indefinitely. Only asynchronous Beast
+// operations enforce tcp_stream deadlines without blocking the accept loop.
+class HttpSession : public std::enable_shared_from_this<HttpSession> {
+  boost::beast::tcp_stream stream;
+  boost::beast::flat_buffer buffer;
+  http::request_parser<http::string_body> parser;
+  Response response;
+  DB& db;
+  GenerationManager& gen;
+  const fs::path& web;
+  std::shared_ptr<size_t> active;
+
+ public:
+  HttpSession(tcp::socket socket, DB& db, GenerationManager& gen,
+              const fs::path& web, std::shared_ptr<size_t> active)
+      : stream(std::move(socket)), db(db), gen(gen), web(web), active(std::move(active)) {
+    ++*this->active;
+    parser.body_limit(kMaxBody);
+    parser.header_limit(16384);
+  }
+
+  ~HttpSession() { --*active; }
+
+  void start() {
+    stream.expires_after(std::chrono::seconds(10));
+    http::async_read(stream, buffer, parser,
+                    [self = shared_from_this()](boost::system::error_code ec, size_t) {
+      if (ec) return;
+      try {
+        self->response = route(self->parser.release(), self->db, self->gen, self->web);
+      } catch (const Conflict& e) {
+        self->response = json_response(j::object{{"error", e.what()}}, http::status::conflict);
+      } catch (const Bad& e) {
+        self->response = json_response(j::object{{"error", e.what()}}, http::status::bad_request);
+      } catch (const std::exception&) {
+        self->response = json_response(j::object{{"error", "Falha local; operação não concluída"}},
+                                       http::status::internal_server_error);
+      }
+      self->response.keep_alive(false);
+      self->stream.expires_after(std::chrono::seconds(30));
+      http::async_write(self->stream, self->response,
+                        [self](boost::system::error_code, size_t) {
+        boost::system::error_code ignored;
+        self->stream.socket().shutdown(tcp::socket::shutdown_both, ignored);
+      });
+    });
+  }
+};
+
 int main(int argc, char** argv) {
   try {
     umask(0077);
@@ -1821,38 +1871,18 @@ int main(int argc, char** argv) {
     net::io_context io;
     tcp::acceptor accept(io, {net::ip::make_address("127.0.0.1"), kPort});
     std::cout << "Learning: " << kOrigin << std::endl;
-    for (;;) {
-      tcp::socket sock(io);
-      accept.accept(sock);
-      try {
-        boost::beast::tcp_stream stream(std::move(sock));
-        timeval timeout{10, 0};
-        setsockopt(stream.socket().native_handle(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-        setsockopt(stream.socket().native_handle(), SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-        boost::beast::flat_buffer b;
-        http::request_parser<http::string_body> parser;
-        parser.body_limit(kMaxBody);
-        parser.header_limit(16384);
-        boost::system::error_code ec;
-        http::read(stream, b, parser, ec);
-        if (ec) continue;
-        auto req = parser.release();
-        Response r;
-        try {
-          r = route(req, db, gen, web);
-        } catch (const Conflict& e) {
-          r = json_response(j::object{{"error", e.what()}}, http::status::conflict);
-        } catch (const Bad& e) {
-          r = json_response(j::object{{"error", e.what()}}, http::status::bad_request);
-        } catch (const std::exception&) {
-          r = json_response(j::object{{"error", "Falha local; operação não concluída"}},
-                            http::status::internal_server_error);
+    auto active = std::make_shared<size_t>(0);
+    std::function<void()> listen;
+    listen = [&] {
+      accept.async_accept([&](boost::system::error_code ec, tcp::socket socket) {
+        if (!ec && *active < 32) {
+          std::make_shared<HttpSession>(std::move(socket), db, gen, web, active)->start();
         }
-        http::write(stream, r, ec);
-        stream.socket().shutdown(tcp::socket::shutdown_both, ec);
-      } catch (const std::exception&) {
-      }
-    }
+        if (ec != net::error::operation_aborted) listen();
+      });
+    };
+    listen();
+    io.run();
   } catch (const std::exception& e) {
     std::cerr << "Learning: " << e.what() << '\n';
     return 1;

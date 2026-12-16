@@ -90,6 +90,12 @@ página e não é transmitida. Acesso ao usuário local dá acesso aos dados; n�
 usar instalação compartilhada para perfis privados diferentes. Conteúdo e
 backup podem conter dados pessoais; o operador decide sua retenção e descarte.
 
+O servidor HTTP atende até 32 conexões simultâneas com I/O assíncrono no mesmo
+loop C++20. Conexões ociosas e pedidos incompletos expiram após 10 segundos;
+escritas expiram após 30 segundos. Pré-conexões do navegador não bloqueiam novos
+pedidos. Rotas e acesso ao banco continuam serializados; não há novo processo,
+porta, formato persistente ou compartilhamento de dados.
+
 ## Critérios e evidências
 
 - compilação C++20 independente, teste sintético e XLSX real quando disponível;
