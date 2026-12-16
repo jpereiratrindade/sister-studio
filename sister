@@ -36,6 +36,7 @@ cmd_urls() {
   echo -e "  ${CYAN}🎵 Composição & Podcast:${RESET} http://${ip}:18013  ${YELLOW}(ou http://localhost:18013)${RESET}"
   echo -e "  ${CYAN}🎙️  Estúdio de Voz:${RESET}       https://${ip}:18043 ${YELLOW}(ou https://localhost:18043)${RESET}"
   echo -e "  ${CYAN}🎬 Produção de Vídeo:${RESET}     http://${ip}:18014  ${YELLOW}(ou http://localhost:18014)${RESET}"
+  echo -e "  ${CYAN}Aprendizagem (local):${RESET}   http://127.0.0.1:18015  ${YELLOW}(./sister learning start)${RESET}"
 }
 
 cmd_status() {
@@ -131,6 +132,7 @@ cmd_help() {
   echo -e "  ${GREEN}release <vX.Y>${RESET}         Cria tag anotada, testa e publica release no GitHub"
   echo -e "  ${GREEN}test${RESET}                   Executa a suíte de testes de qualidade e contratos"
   echo -e "  ${GREEN}logs [modulo]${RESET}          Acompanha logs (voice, worker, video, audio)"
+  echo -e "  ${GREEN}learning${RESET}              Módulo local de aprendizagem (learning help)"
   echo -e "  ${GREEN}help${RESET}                   Exibe esta ajuda"
   echo
   echo "Exemplos:"
@@ -180,6 +182,10 @@ case "$COMMAND" in
   logs|log)
     shift
     cmd_logs "$@"
+    ;;
+  learning)
+    shift
+    exec "$ROOT_DIR/scripts/learning.sh" "$@"
     ;;
   help|-h|--help)
     cmd_help

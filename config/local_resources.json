@@ -6,6 +6,7 @@
     {"owner": "audio_engine", "kind": "http", "host": "0.0.0.0", "port": 18013, "environment": "dev", "exposure": "lan"},
     {"owner": "voice_inference", "kind": "https", "host": "0.0.0.0", "port": 18043, "environment": "dev", "exposure": "lan"},
     {"owner": "video_renderer", "kind": "http", "host": "0.0.0.0", "port": 18014, "environment": "dev", "exposure": "lan"},
+    {"owner": "learning", "kind": "http", "host": "127.0.0.1", "port": 18015, "environment": "dev", "scope": "local", "exposure": "loopback"},
     {"owner": "voice_metadata", "kind": "postgresql", "host": "127.0.0.1", "port": 55433, "environment": "dev", "scope": "local", "container": "pocket_tts_postgres", "volume": "pocket_tts_postgres_data", "migration_note": "Volume e nomes físicos legados preservados para não perder mídia nem metadados."}
   ]
 }

@@ -116,6 +116,20 @@ Acesse diretamente na sua rede local:
 Para gravação pelo microfone em outro computador, instale o certificado local
 oferecido na porta `8088` antes de abrir o módulo de Voz.
 
+## Aprendizagem local (experimental)
+
+Mandarim, importação XLSX, flashcards bidirecionais, revisão espaçada por
+modalidade, edição, backups e referências de áudio. O módulo independente não
+inicia os motores audiovisuais e escuta exclusivamente em loopback.
+
+```bash
+./sister learning start
+./sister learning open
+./sister learning desktop install
+```
+
+Veja dependências, limites e critérios em [LEARNING-EXP00-A](docs/experiments/LEARNING-EXP00-A.md).
+
 ## Dados e privacidade
 
 Este modo confia na rede local: qualquer dispositivo que alcance as portas do

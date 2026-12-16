@@ -1,0 +1,15 @@
+{
+  "schema": "sister.learning/1",
+  "status": "experimental",
+  "owner": "packages/learning (C++20)",
+  "purpose": "Estudo pessoal de idiomas, inicialmente mandarim",
+  "transport": {"bind": "127.0.0.1", "port": 18015, "host": "127.0.0.1:18015", "mutation": "Origin exata + X-Sister-Learning: 1; sem CORS"},
+  "storage": "var/learning/learning.sqlite3 (0700 workspace, um perfil por instalação, sem autenticação de pessoas)",
+  "import": {"format": "XLSX", "sheets": ["Banco de vocabulário", "Gramática e frases"], "identity": "word:Hanzi ou grammar:Tema+frase", "policy": "upsert transacional, não apaga ausentes, preserva ID e histórico; tradução e metadados podem ser atualizados; origem não equivale a avaliação por modalidade"},
+  "review": {"modes": ["pinyin_pt", "pt_pinyin", "hanzi_pt", "pt_hanzi", "example_pt", "audio_pt"], "rating": {"0": "Ainda não: 10 min", "1": "Revisar: 1 dia", "2": "Sei: 1,2,4,8,16,32,64 dias conforme sequência"}, "semantics": "autoavaliação, não medição linguística objetiva"},
+  "audio": {"reference": "WAV local importado explicitamente pelo estudante", "preview": "eSpeak NG ou eSpeak opcional, local, não homologado; não é usado como referência de escuta", "recording": "memória da página, não enviada ao servidor", "limit_bytes_per_reference": 8388608, "limit_bytes_total": 33554432, "qwen": "API atual restringe português; não alterada"},
+  "backup": "JSON de entradas, histórico, proveniência e áudio hexadecimal; restauração substitutiva transacional mediante confirmação na interface; arquivo privado",
+  "limits": {"request_bytes": 134217728, "xlsx_uncompressed_xml_bytes": 33554432, "xlsx_parts": 512, "records_per_import": 10000},
+  "routes": ["GET /", "GET /api/health", "GET /api/state", "POST /api/import", "POST /api/entry", "POST /api/rate", "GET /api/backup", "POST /api/restore", "GET /api/audio/{id}", "POST /api/audio/{id}", "POST /api/speech"],
+  "privacy": "sem chamada externa de rede, sem login; outros processos locais com acesso ao usuário/porta podem alcançar dados; não expor via proxy; não versionar banco, backup ou planilha pessoal"
+}
