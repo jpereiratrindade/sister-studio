@@ -11,11 +11,16 @@ except ImportError:
     import gpu_control
 
 
+from collections.abc import Sequence
+
+
 class QwenProgress:
-    def __init__(self, cancel_file: str, root: Path, items: int):
+    def __init__(self, cancel_file: str, root: Path | Sequence[Path], items: int):
         self.cancel = Path(cancel_file).resolve() if cancel_file else None
+        roots = (root,) if isinstance(root, Path) else tuple(root)
         if self.cancel and (
-            not self.cancel.is_relative_to(root.resolve()) or self.cancel.name != "cancel"
+            not any(self.cancel.is_relative_to(r.resolve()) for r in roots)
+            or self.cancel.name != "cancel"
             or not self.cancel.parent.is_dir()
         ):
             raise HTTPException(status_code=400, detail="Controle de execução inválido.")

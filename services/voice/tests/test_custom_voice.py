@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -66,6 +67,31 @@ class CustomVoiceTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as err:
             inference_worker._resolve_custom_speaker(FakeModel(), "UnknownSpeaker")
         self.assertEqual(err.exception.status_code, 400)
+
+    def test_progress_accepts_learning_tmp_cancel_and_rejects_outside_paths(self):
+        from inference_progress import QwenProgress
+
+        with tempfile.TemporaryDirectory() as td:
+            allowed_root = Path(td) / "learning_tmp"
+            job_dir = allowed_root / "job-123"
+            job_dir.mkdir(parents=True)
+            cancel = job_dir / "cancel"
+            progress = QwenProgress(
+                str(cancel),
+                (Path(td) / "voice_jobs", allowed_root),
+                2,
+            )
+            self.assertEqual(progress.cancel, cancel.resolve())
+
+            outside_dir = Path(td) / "outside"
+            outside_dir.mkdir()
+            with self.assertRaises(HTTPException) as err:
+                QwenProgress(
+                    str(outside_dir / "cancel"),
+                    (Path(td) / "voice_jobs", allowed_root),
+                    1,
+                )
+            self.assertEqual(err.exception.status_code, 400)
 
 
 if __name__ == "__main__":

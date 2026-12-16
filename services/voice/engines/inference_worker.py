@@ -553,7 +553,11 @@ def _synthesize_custom_voice(req: CustomVoiceRequest):
 
     was_cached = req.engine in _MODELS
     started_gen = time.monotonic()
-    progress = QwenProgress(req.cancel_file, ROOT_DIR / "var/run/voice_jobs", len(req.items))
+    progress = QwenProgress(
+        req.cancel_file,
+        (ROOT_DIR / "var/run/voice_jobs", ROOT_DIR / "var/learning/tmp"),
+        len(req.items),
+    )
     model = get_qwen_model(req.engine, progress)
     if not callable(getattr(model, "generate_custom_voice", None)):
         raise HTTPException(status_code=400, detail=f"Modelo {req.engine} não suporta CustomVoice.")

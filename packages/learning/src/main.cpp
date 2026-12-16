@@ -1090,7 +1090,7 @@ struct GenerationManager {
     int proc_status = 0;
     bool done = false;
     bool cancelled = false;
-    for (int i = 0; i < 6000; ++i) {
+    for (int i = 0; i < 24000; ++i) {
       if (cancel_requested && !cancelled) {
         cancelled = true;
         std::ofstream cf(cancel_file, std::ios::trunc);
@@ -1114,9 +1114,23 @@ struct GenerationManager {
       std::error_code ec;
       if (fs::is_regular_file(err_file, ec)) {
         auto log = readfile(err_file);
-        if (!log.empty()) {
-          if (log.size() > 360) log = log.substr(log.size() - 360);
-          detail = log;
+        std::string last_line;
+        size_t pos = log.size();
+        while (pos > 0) {
+          size_t nl = log.rfind('\n', pos - 1);
+          size_t start = (nl == std::string::npos) ? 0 : nl + 1;
+          auto line = log.substr(start, pos - start);
+          while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+          if (!line.empty()) {
+            last_line = std::move(line);
+            break;
+          }
+          if (nl == std::string::npos) break;
+          pos = nl;
+        }
+        if (!last_line.empty()) {
+          if (last_line.size() > 360) last_line = last_line.substr(last_line.size() - 360);
+          detail = last_line;
         }
       }
       return {WIFEXITED(proc_status) ? WEXITSTATUS(proc_status) : -1, detail};
@@ -1242,6 +1256,7 @@ struct GenerationManager {
           std::lock_guard<std::mutex> lock(mu);
           failed = err_count;
           error = first_err;
+          if (ok_count == 0 && err_count >= 3) break;
           continue;
         }
 

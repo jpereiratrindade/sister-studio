@@ -69,7 +69,7 @@ def _try_worker(payload: dict[str, Any], socket_path: Path) -> dict[str, Any] | 
             health = client.get("http://worker/health", timeout=2.0)
             if health.status_code != 200:
                 return None
-            resp = client.post("http://worker/synthesize_custom_voice", json=payload, timeout=600.0)
+            resp = client.post("http://worker/synthesize_custom_voice", json=payload, timeout=1200.0)
             if resp.status_code == 200:
                 return resp.json()
             detail = resp.text
@@ -106,7 +106,11 @@ def _run_standalone(payload: dict[str, Any], models: dict[str, dict[str, Any]]) 
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
     hw = detect_hardware_profile()
     apply_runtime_tuning(hw)
-    progress = QwenProgress(payload.get("cancel_file", ""), ROOT_DIR / "var/run/voice_jobs", len(items))
+    progress = QwenProgress(
+        payload.get("cancel_file", ""),
+        (ROOT_DIR / "var/run/voice_jobs", ROOT_DIR / "var/learning/tmp"),
+        len(items),
+    )
 
     with contextlib.redirect_stdout(sys.stderr):
         import soundfile as sf
