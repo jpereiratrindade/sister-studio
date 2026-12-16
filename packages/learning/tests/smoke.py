@@ -264,6 +264,49 @@ def test(binary, web, xlsx):
             assert st_mid['missing'] == len(pdata_mid['missing_texts']), (st_mid, len(pdata_mid['missing_texts']))
             api(f"/api/pronunciations/{p_slow['id']}/review", {'status': 'approved'})
 
+            # Partial normal-only generation for next missing text must skip approved '爱'
+            gen2 = api('/api/pronunciations/generate', {
+                'engine': 'qwen3-tts-0.6b-customvoice',
+                'speaker': 'Serena',
+                'scope': 'missing',
+                'include_slow': False,
+                'limit': 1,
+            }, expected=202)
+            assert gen2['total'] == 1 and gen2['skipped_existing'] >= 1, gen2
+            job2 = wait_job()
+            assert job2['status'] == 'completed' and job2['completed'] == 1, job2
+            assert job2['skipped_existing'] >= 1, job2
+            plist2 = api('/api/pronunciations')['items']
+            assert any(x['text'] == '爱' and x['variant'] == 'normal' and x['status'] == 'approved' for x in plist2)
+            assert any(x['text'] == '爱' and x['variant'] == 'slow' and x['status'] == 'approved' for x in plist2)
+            second_item = next(x for x in plist2 if x['text'] != '爱' and x['variant'] == 'normal')
+            second_text = second_item['text']
+
+            # Preview endpoint: missing prioritizes unseen texts, missing_only_new skips partial texts, all warns overwrites
+            pv_missing = api('/api/pronunciations/preview', {
+                'scope': 'missing',
+                'include_slow': True,
+                'limit': 0,
+            })
+            assert pv_missing['skipped_existing'] >= 3, pv_missing
+            assert pv_missing['will_overwrite'] == 0 and pv_missing['will_overwrite_approved'] == 0, pv_missing
+            assert pv_missing['first_items'][0]['text'] not in ('爱', second_text), pv_missing['first_items']
+
+            pv_new = api('/api/pronunciations/preview', {
+                'scope': 'missing_only_new',
+                'include_slow': True,
+                'limit': 0,
+            })
+            assert pv_new['will_overwrite'] == 0 and pv_new['will_overwrite_approved'] == 0, pv_new
+            assert pv_new['to_generate'] == pv_missing['to_generate'] - 1, (pv_new, pv_missing)
+
+            pv_all = api('/api/pronunciations/preview', {
+                'scope': 'all',
+                'include_slow': True,
+                'limit': 10,
+            })
+            assert pv_all['will_overwrite'] >= 3 and pv_all['will_overwrite_approved'] >= 2, pv_all
+
             # Export portable ZIP pack
             pack_bytes = call('/api/pronunciations/pack?approved_only=1')
             assert pack_bytes[:2] == b'PK'

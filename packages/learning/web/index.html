@@ -218,18 +218,19 @@
             </label>
             <label>Escopo
               <select id="genScope">
-                <option value="missing">Somente sem áudio</option>
+                <option value="missing" selected>Somente os que faltam (pular já prontos)</option>
+                <option value="missing_only_new">Somente textos sem nenhum áudio</option>
+                <option value="missing_and_rejected">Faltantes + rejeitadas</option>
                 <option value="rejected">Somente rejeitadas</option>
-                <option value="missing_and_rejected">Sem áudio + rejeitadas</option>
-                <option value="all">Regenerar tudo</option>
+                <option value="all">Regenerar tudo (sobrescreve já prontos)</option>
               </select>
             </label>
             <label>Quantidade
               <select id="genLimit">
-                <option value="10">10 itens</option>
-                <option value="20" selected>20 itens</option>
-                <option value="50">50 itens</option>
-                <option value="2000">Todos (lote completo)</option>
+                <option value="10">10 áudios</option>
+                <option value="20" selected>20 áudios</option>
+                <option value="50">50 áudios</option>
+                <option value="0">Todos os que faltam (sem limite)</option>
               </select>
             </label>
           </div>
@@ -237,6 +238,7 @@
             <label class="inline-check"><input id="genExamples" type="checkbox"> Incluir frases de exemplo</label>
             <label class="inline-check"><input id="genSlow" type="checkbox"> Gerar também versão lenta dedicada</label>
           </div>
+          <div id="genPreview" class="gen-preview" aria-live="polite" hidden></div>
           <div class="actions">
             <button id="genStart" class="primary">Iniciar geração</button>
             <button id="genCancel" type="button" disabled>Cancelar</button>

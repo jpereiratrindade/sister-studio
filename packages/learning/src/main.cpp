@@ -965,11 +965,35 @@ struct DB {
     std::string text;
     std::string variant;
     std::string instruct;
+    bool has_other_variant = false;
+    std::string existing_status;
   };
 
-  std::vector<SynthTarget> collect_generation_targets(
+  struct GenerationPlan {
+    std::vector<SynthTarget> targets;
+    int64_t total_matching = 0;
+    int64_t to_generate_normal = 0;
+    int64_t to_generate_slow = 0;
+    int64_t skipped_existing = 0;
+    int64_t will_overwrite = 0;
+    int64_t will_overwrite_approved = 0;
+  };
+
+  static void validate_generation_params(const std::string& scope, int64_t limit) {
+    if (scope != "missing" && scope != "missing_only_new" &&
+        scope != "missing_and_rejected" && scope != "rejected" && scope != "all") {
+      throw Bad("Escopo de geração inválido");
+    }
+    if (limit < 0 || limit > 20000) {
+      throw Bad("Limite deve estar entre 0 (todos) e 20000");
+    }
+  }
+
+  GenerationPlan plan_generation(
       const std::string& scope, bool include_examples, bool include_slow,
       int64_t limit, const std::vector<std::string>& explicit_texts) {
+    validate_generation_params(scope, limit);
+
     std::unordered_map<std::pair<std::string, std::string>, std::string,
                        decltype([](const auto& k) {
                          return std::hash<std::string>{}(k.first + "\n" + k.second);
@@ -1006,33 +1030,78 @@ struct DB {
       }
     }
 
-    auto should_include = [&](const std::string& text, const std::string& variant) -> bool {
-      if (!explicit_texts.empty() || scope == "all") return true;
-      auto it = existing_status.find({text, variant});
-      if (it == existing_status.end()) {
-        return scope == "missing" || scope == "missing_and_rejected";
-      }
-      if (it->second == "rejected") {
-        return scope == "rejected" || scope == "missing_and_rejected";
-      }
+    auto find_status = [&](const std::string& t, const std::string& v) -> std::string {
+      auto it = existing_status.find({t, v});
+      return it == existing_status.end() ? std::string{} : it->second;
+    };
+
+    auto is_included = [&](const std::string& t, const std::string& v) -> bool {
+      const auto st = find_status(t, v);
+      if (scope == "all") return true;
+      if (scope == "missing") return st.empty();
+      if (scope == "missing_only_new") return find_status(t, "normal").empty() && st.empty();
+      if (scope == "missing_and_rejected") return st.empty() || st == "rejected";
+      if (scope == "rejected") return st == "rejected";
       return false;
     };
 
     const std::string slow_instruct =
         "请用缓慢、清晰的标准普通话发音，每个声调都要清楚。";
 
-    std::vector<SynthTarget> targets;
+    GenerationPlan plan;
+    std::vector<SynthTarget> matching;
+
+    auto push_if_included = [&](const std::string& t, const std::string& var,
+                                const std::string& instruct) {
+      if (!is_included(t, var)) return;
+      const auto st = find_status(t, var);
+      const std::string other_var = (var == "normal") ? "slow" : "normal";
+      matching.push_back({t, var, instruct, !find_status(t, other_var).empty(), st});
+    };
+
     for (const auto& t : candidate_texts) {
-      if (static_cast<int64_t>(targets.size()) >= limit) break;
-      if (should_include(t, "normal")) {
-        targets.push_back({t, "normal", ""});
-        if (static_cast<int64_t>(targets.size()) >= limit) break;
+      if (!is_included(t, "normal") && !find_status(t, "normal").empty()) {
+        ++plan.skipped_existing;
       }
-      if (include_slow && should_include(t, "slow")) {
-        targets.push_back({t, "slow", slow_instruct});
+      if (include_slow && !is_included(t, "slow") && !find_status(t, "slow").empty()) {
+        ++plan.skipped_existing;
       }
     }
-    return targets;
+
+    if (scope == "missing") {
+      for (const auto& t : candidate_texts) {
+        if (find_status(t, "normal").empty()) {
+          push_if_included(t, "normal", "");
+          if (include_slow) push_if_included(t, "slow", slow_instruct);
+        }
+      }
+      if (include_slow) {
+        for (const auto& t : candidate_texts) {
+          if (!find_status(t, "normal").empty()) {
+            push_if_included(t, "slow", slow_instruct);
+          }
+        }
+      }
+    } else {
+      for (const auto& t : candidate_texts) {
+        push_if_included(t, "normal", "");
+        if (include_slow) push_if_included(t, "slow", slow_instruct);
+      }
+    }
+
+    plan.total_matching = static_cast<int64_t>(matching.size());
+    const size_t cap = (limit == 0) ? 20000 : static_cast<size_t>(limit);
+    for (size_t i = 0; i < matching.size() && i < cap; ++i) {
+      const auto& tg = matching[i];
+      if (tg.variant == "normal") ++plan.to_generate_normal;
+      else ++plan.to_generate_slow;
+      if (!tg.existing_status.empty()) {
+        ++plan.will_overwrite;
+        if (tg.existing_status == "approved") ++plan.will_overwrite_approved;
+      }
+      plan.targets.push_back(tg);
+    }
+    return plan;
   }
 };
 
@@ -1043,10 +1112,12 @@ struct GenerationManager {
   std::thread worker;
   std::atomic<bool> cancel_requested{false};
   std::string status = "idle";
+  std::string scope = "missing";
   std::string engine;
   std::string speaker;
   std::string current_text;
   std::string current_variant;
+  bool current_has_other_variant = false;
   std::string phase_override;
   std::string error;
   fs::path active_job_dir;
@@ -1054,6 +1125,7 @@ struct GenerationManager {
   int64_t started_at = 0;
   int64_t finished_at = 0;
   int64_t total = 0;
+  int64_t skipped_existing = 0;
   int64_t completed = 0;
   int64_t failed = 0;
   j::array recent_items;
@@ -1119,10 +1191,12 @@ struct GenerationManager {
     return {
         {"job_id", job_seq},
         {"status", status},
+        {"scope", scope},
         {"engine", engine},
         {"speaker", speaker},
         {"current_text", current_text},
         {"current_variant", current_variant},
+        {"current_has_other_variant", current_has_other_variant},
         {"phase", phase},
         {"phase_label", phase.empty() ? "" : label_for_phase(phase)},
         {"completed_steps", completed_steps},
@@ -1134,6 +1208,7 @@ struct GenerationManager {
         {"elapsed_seconds", elapsed},
         {"error", error},
         {"total", total},
+        {"skipped_existing", skipped_existing},
         {"completed", completed},
         {"failed", failed},
         {"recent_items", recent_items},
@@ -1237,21 +1312,36 @@ struct GenerationManager {
     return {0, ""};
   }
 
-  j::object start(const j::object& req_obj) {
-    const auto req_engine = opt_str(req_obj, "engine", "qwen3-tts-0.6b-customvoice");
-    const auto req_speaker = opt_str(req_obj, "speaker", "Serena");
-    const auto scope = opt_str(req_obj, "scope", "missing");
+  static j::object preview_json(const std::string& scope, int64_t limit, const DB::GenerationPlan& plan) {
+    j::array first_items;
+    for (size_t i = 0; i < plan.targets.size() && i < 3; ++i) {
+      const auto& tg = plan.targets[i];
+      first_items.emplace_back(j::object{
+          {"text", tg.text},
+          {"variant", tg.variant},
+          {"has_other_variant", tg.has_other_variant},
+          {"existing_status", tg.existing_status},
+      });
+    }
+    return {
+        {"scope", scope},
+        {"limit", limit},
+        {"to_generate", static_cast<int64_t>(plan.targets.size())},
+        {"total_matching", plan.total_matching},
+        {"to_generate_normal", plan.to_generate_normal},
+        {"to_generate_slow", plan.to_generate_slow},
+        {"skipped_existing", plan.skipped_existing},
+        {"will_overwrite", plan.will_overwrite},
+        {"will_overwrite_approved", plan.will_overwrite_approved},
+        {"first_items", std::move(first_items)},
+    };
+  }
+
+  j::object preview(const j::object& req_obj) {
+    const auto req_scope = opt_str(req_obj, "scope", "missing");
     const bool include_examples = opt_bool(req_obj, "include_examples", false);
     const bool include_slow = opt_bool(req_obj, "include_slow", false);
     const int64_t limit = opt_num(req_obj, "limit", 20);
-
-    if (!kEngines.contains(req_engine)) throw Bad("Modelo Qwen3-TTS CustomVoice inválido");
-    if (!kSpeakers.contains(req_speaker)) throw Bad("Voz mandarim inválida");
-    if (scope != "missing" && scope != "rejected" &&
-        scope != "missing_and_rejected" && scope != "all") {
-      throw Bad("Escopo de geração inválido");
-    }
-    if (limit < 1 || limit > 2000) throw Bad("Limite deve estar entre 1 e 2000");
 
     std::vector<std::string> explicit_texts;
     if (req_obj.if_contains("texts")) {
@@ -1261,12 +1351,39 @@ struct GenerationManager {
       }
     }
 
-    std::vector<DB::SynthTarget> targets;
+    std::lock_guard<std::mutex> dblock(db.mu);
+    auto plan = db.plan_generation(
+        req_scope, include_examples, include_slow, limit, explicit_texts);
+    return preview_json(req_scope, limit, plan);
+  }
+
+  j::object start(const j::object& req_obj) {
+    const auto req_engine = opt_str(req_obj, "engine", "qwen3-tts-0.6b-customvoice");
+    const auto req_speaker = opt_str(req_obj, "speaker", "Serena");
+    const auto req_scope = opt_str(req_obj, "scope", "missing");
+    const bool include_examples = opt_bool(req_obj, "include_examples", false);
+    const bool include_slow = opt_bool(req_obj, "include_slow", false);
+    const int64_t limit = opt_num(req_obj, "limit", 20);
+
+    if (!kEngines.contains(req_engine)) throw Bad("Modelo Qwen3-TTS CustomVoice inválido");
+    if (!kSpeakers.contains(req_speaker)) throw Bad("Voz mandarim inválida");
+    DB::validate_generation_params(req_scope, limit);
+
+    std::vector<std::string> explicit_texts;
+    if (req_obj.if_contains("texts")) {
+      for (const auto& tv : arr(req_obj, "texts")) {
+        if (!tv.is_string()) throw Bad("Lista de textos inválida");
+        explicit_texts.push_back(std::string(tv.as_string()));
+      }
+    }
+
+    DB::GenerationPlan plan;
     {
       std::lock_guard<std::mutex> dblock(db.mu);
-      targets = db.collect_generation_targets(
-          scope, include_examples, include_slow, limit, explicit_texts);
+      plan = db.plan_generation(
+          req_scope, include_examples, include_slow, limit, explicit_texts);
     }
+    auto targets = std::move(plan.targets);
 
     {
       std::lock_guard<std::mutex> lock(mu);
@@ -1276,15 +1393,18 @@ struct GenerationManager {
       ++job_seq;
       started_at = now_epoch();
       finished_at = 0;
+      scope = req_scope;
       engine = req_engine;
       speaker = req_speaker;
       current_text.clear();
       current_variant.clear();
+      current_has_other_variant = false;
       phase_override.clear();
       active_job_dir.clear();
       error.clear();
       recent_items.clear();
       total = static_cast<int64_t>(targets.size());
+      skipped_existing = plan.skipped_existing;
       completed = 0;
       failed = 0;
       last_result = j::object{};
@@ -1293,7 +1413,8 @@ struct GenerationManager {
         finished_at = started_at;
         last_result = {{"generated", 0}, {"failed", 0}, {"message", "Nenhum texto pendente para este filtro."}};
         return {
-            {"job_id", job_seq}, {"status", status}, {"total", 0}, {"engine", engine}, {"speaker", speaker}};
+            {"job_id", job_seq}, {"status", status}, {"total", 0},
+            {"skipped_existing", skipped_existing}, {"engine", engine}, {"speaker", speaker}};
       }
       status = "running";
     }
@@ -1344,6 +1465,7 @@ struct GenerationManager {
           std::lock_guard<std::mutex> lock(mu);
           current_text = t.text;
           current_variant = t.variant;
+          current_has_other_variant = t.has_other_variant;
           phase_override.clear();
         }
         const fs::path wav_out = job_dir / ("item-" + std::to_string(idx) + ".wav");
@@ -1418,6 +1540,7 @@ struct GenerationManager {
       std::lock_guard<std::mutex> lock(mu);
       current_text.clear();
       current_variant.clear();
+      current_has_other_variant = false;
       phase_override.clear();
       active_job_dir.clear();
       finished_at = now_epoch();
@@ -1435,6 +1558,7 @@ struct GenerationManager {
         {"job_id", job_seq},
         {"status", "running"},
         {"total", target_count},
+        {"skipped_existing", skipped_existing},
         {"engine", req_engine},
         {"speaker", req_speaker}};
   }
@@ -1630,6 +1754,10 @@ static Response route(const Request& req, DB& db, GenerationManager& gen, const 
       }
       std::lock_guard<std::mutex> lock(db.mu);
       return json_response(db.import_pack_entries(items));
+    }
+    if (p == "/api/pronunciations/preview") {
+      auto o = req.body().empty() ? j::object{} : obj(parse_json(req.body()));
+      return json_response(gen.preview(o));
     }
     if (p == "/api/pronunciations/generate") {
       auto o = req.body().empty() ? j::object{} : obj(parse_json(req.body()));

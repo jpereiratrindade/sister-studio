@@ -6,7 +6,7 @@ let round = [], pos = 0, revealed = false, ratings = [], activeMode = '';
 let edit = null, page = 0, pPage = 0, replacePid = null;
 let recorder = null, stream = null, recordingUrl = null;
 let busy = false, dialogBusy = false, jobTimer = null, elapsedTimer = null;
-let latestJob = null;
+let latestJob = null, latestPreview = null;
 
 const LS_VIEW = 'sister-learning-view';
 const LS_MIN = 'sister-learning-gen-minimized';
@@ -73,6 +73,50 @@ async function refresh() {
 async function refreshPronunciations() {
   pData = await api('/api/pronunciations');
   renderPronunciations();
+  await refreshGenPreview();
+}
+
+async function refreshGenPreview() {
+  const box = $('genPreview');
+  if (!box || !$('genScope')) return;
+  const payload = {
+    scope: $('genScope').value,
+    include_examples: $('genExamples').checked,
+    include_slow: $('genSlow').checked,
+    limit: Number($('genLimit').value)
+  };
+  const pv = await api('/api/pronunciations/preview', payload);
+  latestPreview = pv;
+  box.hidden = false;
+
+  if (!pv.to_generate) {
+    box.className = 'gen-preview ok';
+    box.textContent = `Tudo pronto para este filtro · ${pv.skipped_existing || 0} áudios já prontos serão mantidos.`;
+    return;
+  }
+
+  const parts = [];
+  if (pv.to_generate_normal) parts.push(`${pv.to_generate_normal} normais`);
+  if (pv.to_generate_slow) parts.push(`${pv.to_generate_slow} lentos`);
+  const detail = parts.join(' + ');
+  const first = (pv.first_items || [])[0];
+  const firstLabel = first
+    ? `${first.text} (${first.variant === 'slow' ? (first.has_other_variant ? 'lenta · normal já pronta' : 'lenta') : 'normal'})`
+    : '';
+
+  if (pv.will_overwrite > 0) {
+    box.className = 'gen-preview warn';
+    const appWarn = pv.will_overwrite_approved > 0 ? `, incluindo ${pv.will_overwrite_approved} aprovados` : '';
+    box.textContent = `Atenção: vai gerar ${pv.to_generate} áudios (${detail}) — ${pv.will_overwrite} já prontos serão sobrescritos${appWarn}` +
+      (firstLabel ? ` · Primeiro: ${firstLabel}` : '');
+    return;
+  }
+
+  box.className = 'gen-preview';
+  const totalTail = pv.total_matching > pv.to_generate ? ` de ${pv.total_matching} faltantes` : '';
+  const skipTail = ` · ${pv.skipped_existing || 0} já prontos serão pulados`;
+  box.textContent = `Vai gerar ${pv.to_generate} áudios faltantes (${detail})${totalTail}${skipTail}` +
+    (firstLabel ? ` · Próximo: ${firstLabel}` : '');
 }
 
 function filtered() {
@@ -436,7 +480,7 @@ function renderPronunciations() {
     if (r.missing) {
       const genBtn = document.createElement('button');
       genBtn.textContent = 'Gerar';
-      genBtn.onclick = () => startSingleGenerate([r.text]);
+      genBtn.onclick = () => startSingleGenerate([r.text], 'missing');
       actions.append(genBtn);
     } else {
       const playBtn = document.createElement('button');
@@ -459,7 +503,7 @@ function renderPronunciations() {
       }
       const regenBtn = document.createElement('button');
       regenBtn.textContent = 'Regenerar';
-      regenBtn.onclick = () => startSingleGenerate([r.text]);
+      regenBtn.onclick = () => startSingleGenerate([r.text], 'all');
       const repBtn = document.createElement('button');
       repBtn.textContent = 'Substituir áudio';
       repBtn.onclick = () => { replacePid = r.id; $('pReplaceFile').value = ''; $('pReplaceFile').click(); };
@@ -634,7 +678,9 @@ function updateJobPresentation(job) {
     txt('genLiveHanzi', curText);
     txt('genLivePinyin', entry ? entry.pinyin : '');
     txt('genLivePt', entry ? (entry.hanzi === curText ? entry.pt : entry.example_pt) : '');
-    txt('genLiveVariant', job.current_variant === 'slow' ? 'Lenta' : 'Normal');
+    txt('genLiveVariant', job.current_variant === 'slow'
+      ? (job.current_has_other_variant ? 'Lenta (normal já pronta)' : 'Lenta')
+      : 'Normal');
     $('genLiveCard').hidden = false;
   } else {
     $('genLiveCard').hidden = true;
@@ -642,7 +688,8 @@ function updateJobPresentation(job) {
 
   const doneCount = job.completed || 0;
   const totalCount = Math.max(1, job.total || 1);
-  txt('genModalCount', `${doneCount} de ${job.total || 0} gerados`);
+  const skippedTxt = job.skipped_existing ? ` · ${job.skipped_existing} já prontos pulados` : '';
+  txt('genModalCount', `${doneCount} de ${job.total || 0} gerados${skippedTxt}`);
   txt('genModalFails', job.failed ? `${job.failed} falha(s)` : '');
   $('genModalProgress').max = totalCount;
   $('genModalProgress').value = doneCount + (job.failed || 0);
@@ -710,12 +757,12 @@ async function startGeneration(payload) {
   await pollJob(false);
 }
 
-async function startSingleGenerate(texts) {
+async function startSingleGenerate(texts, scope = 'all') {
   await run(async () => {
     await startGeneration({
       engine: $('genEngine').value,
       speaker: $('genSpeaker').value,
-      scope: 'all',
+      scope,
       include_slow: $('genSlow').checked,
       limit: Math.max(1, texts.length * 2),
       texts
@@ -749,13 +796,31 @@ async function pollJob(quiet) {
   }
 }
 
+for (const id of ['genScope', 'genLimit', 'genExamples', 'genSlow']) {
+  $(id).onchange = () => run(refreshGenPreview);
+}
+
 $('genForm').onsubmit = e => {
   e.preventDefault();
   run(async () => {
+    await refreshGenPreview();
+    if (latestPreview && !latestPreview.to_generate) {
+      notice('Nenhum áudio faltante para este filtro.');
+      return;
+    }
+    const scope = $('genScope').value;
+    if (scope === 'all' && latestPreview && latestPreview.will_overwrite > 0) {
+      const appMsg = latestPreview.will_overwrite_approved > 0
+        ? `, incluindo ${latestPreview.will_overwrite_approved} já aprovados`
+        : '';
+      if (!confirm(`Regenerar tudo vai sobrescrever ${latestPreview.will_overwrite} áudios já prontos${appMsg}. Deseja continuar?`)) {
+        return;
+      }
+    }
     await startGeneration({
       engine: $('genEngine').value,
       speaker: $('genSpeaker').value,
-      scope: $('genScope').value,
+      scope,
       include_examples: $('genExamples').checked,
       include_slow: $('genSlow').checked,
       limit: Number($('genLimit').value)
