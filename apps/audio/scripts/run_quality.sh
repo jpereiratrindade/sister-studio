@@ -10,6 +10,8 @@ ctest --test-dir "$BUILD_DIR" --output-on-failure
 ./scripts/check_canonical_midi.sh
 
 if command -v node >/dev/null 2>&1; then
+    node --check web/sound-lab.js
+    node --check web/platform-home.js
     node --check web/app.js
     node --check web/podcast.js
     node --check web/podcast-editor.js

@@ -7,8 +7,11 @@ import subprocess
 import tempfile
 import time
 import unittest
-from urllib.request import Request,urlopen
+from urllib.request import Request, ProxyHandler, build_opener
 from urllib.error import HTTPError
+
+# Requests are exclusively to the isolated loopback server.
+urlopen = build_opener(ProxyHandler({})).open
 ROOT=Path(__file__).resolve().parents[2]
 class CompositionRecordsTest(unittest.TestCase):
  def test_title_persistence_conflict_and_origin(self):
@@ -31,8 +34,13 @@ class CompositionRecordsTest(unittest.TestCase):
      with error:return error.code,json.load(error)
    try:
     for _ in range(100):
-     try:call();break
-     except OSError:time.sleep(.03)
+     try:
+      status, _ = call()
+      if status == 200:break
+     except OSError:pass
+     if process.poll() is not None:self.fail('Isolated server exited during startup')
+     time.sleep(.03)
+    else:self.fail('Isolated server did not become ready')
     status,value=call('PATCH',{'title':'Trilha de abertura','version':0})
     self.assertEqual(status,200);self.assertEqual(value['record_version'],1)
     self.assertEqual(call()[1]['title'],'Trilha de abertura')

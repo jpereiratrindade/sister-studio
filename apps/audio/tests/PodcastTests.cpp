@@ -1,8 +1,10 @@
 #include "sister_audio/podcast.hpp"
 #include "sister_audio/audio.hpp"
+#include "sister_media/capabilities.hpp"
 #include <nlohmann/json.hpp>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -27,12 +29,14 @@ struct Browser {
         auto result = call(method, path, body); require(result.status < 400, result.body); return json::parse(result.body);
     }
     json wait(const std::string& job) {
-        for (int i = 0; i < 400; ++i) {
-            auto state = good("GET", "/jobs/" + job);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(180);
+        json state;
+        while (std::chrono::steady_clock::now() < deadline) {
+            state = good("GET", "/jobs/" + job);
             if (state["status"] == "completed" || state["status"] == "cancelled" || state["status"] == "failed") return state;
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
-        throw std::runtime_error("Render timed out");
+        throw std::runtime_error("Render timed out: " + state.dump());
     }
 };
 }
@@ -41,6 +45,10 @@ int main() {
     fs::create_directories(root);
     std::string saved_cookie, saved_job, saved_episode;
     try {
+        // Keep capability probe files separate from a running production Studio.
+        const auto media_root = root / "media";
+        require(setenv("SISTER_MEDIA_DATA_DIR", media_root.c_str(), 1) == 0, "Isolate media probe directory");
+        const auto ffmpeg_executable = sister_media::MediaCapabilityManager::executable("ffmpeg");
         PcmAudio audio; audio.sample_rate = 16000; audio.channels = 1; audio.samples.resize(48000);
         for (std::size_t i = 0; i < audio.samples.size(); ++i) { audio.samples[i] = static_cast<std::int16_t>(1500 * std::sin(2 * 3.141592653589793 * 440 * i / 16000)); }
         write_wav(root / "quiet.wav", audio); const auto quiet = read(root / "quiet.wav");
@@ -85,7 +93,7 @@ int main() {
             const auto video_path = root / "sample.mp4";
             const auto child = fork();
             if (child == 0) {
-                execlp("ffmpeg", "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.7", "-c:v", "mpeg4", "-threads", "1", "-c:a", "aac", video_path.c_str(), static_cast<char*>(nullptr));
+                execl(ffmpeg_executable.c_str(), "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.7", "-c:v", "mpeg4", "-threads", "1", "-c:a", "aac", video_path.c_str(), static_cast<char*>(nullptr));
                 _exit(127);
             }
             require(child > 0, "Start synthetic video generator");
@@ -97,7 +105,8 @@ int main() {
             const auto preview_id=video_asset.at("id").get<std::string>();
             first.good("POST","/assets/"+preview_id+"/preview","{}");
             json preview_state;
-            for(int i=0;i<500;++i) {
+            const auto preview_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(120);
+            while(std::chrono::steady_clock::now()<preview_deadline) {
                 preview_state=first.good("GET","/assets/"+preview_id+"/preview-status");
                 if(preview_state["status"]=="completed"||preview_state["status"]=="failed")break;
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));

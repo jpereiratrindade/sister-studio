@@ -101,9 +101,11 @@ configure_project_target(sister_animation)
 add_executable(sister_audio
     src/main.cpp
     src/server.cpp
+    src/sound_lab.cpp
 )
 target_link_libraries(sister_audio PRIVATE sister_audio_core sister_podcast)
 target_include_directories(sister_audio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_definitions(sister_audio PRIVATE SISTER_SOUND_LAB_DEFAULT_KITS="${CMAKE_CURRENT_SOURCE_DIR}/../../var/sound-lab-kits")
 configure_project_target(sister_audio)
 
 add_executable(sister_studio_gateway src/studio_gateway.cpp)
@@ -208,6 +210,10 @@ include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME sister_sound_lab_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_STUDIO_TEST_SERVER=$<TARGET_FILE:sister_audio>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sound_lab.py)
         add_test(NAME sister_composition_record_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_STUDIO_TEST_SERVER=$<TARGET_FILE:sister_audio>"
@@ -229,9 +235,17 @@ if(BUILD_TESTING)
                 "SISTER_ANIMATION_BIN=$<TARGET_FILE:sister_animation>"
                 "SISTER_VIDEO_RECORDS_BIN=$<TARGET_FILE:sister_video_records>"
                 ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/animation/tests/test_animation_pipeline.py)
+
+        add_test(NAME sister_media_terminal_probe_tests
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/tests/test_media_terminal_probe.py
+                $<TARGET_FILE:sister_media_cli>)
+        set_tests_properties(sister_media_terminal_probe_tests PROPERTIES TIMEOUT 120)
     endif()
     find_program(NODE_EXE NAMES node)
     if(NODE_EXE)
+        add_test(NAME sister_sound_lab_theme_tests
+            COMMAND ${NODE_EXE} --test ${CMAKE_CURRENT_SOURCE_DIR}/tests/sound_lab_themes.test.cjs)
         add_test(NAME sister_gpu_observe_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_GPU_OBSERVE=$<TARGET_FILE:sister_gpu_observe>"
@@ -240,6 +254,7 @@ if(BUILD_TESTING)
     add_test(NAME sister_voice_speakers_tests COMMAND sister_voice_speakers_tests)
     add_test(NAME sister_voice_fidelity_tests COMMAND sister_voice_fidelity_tests)
     add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)
+    set_tests_properties(sister_podcast_tests PROPERTIES TIMEOUT 900)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
     add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)
     add_test(NAME sister_animation_tests COMMAND sister_animation_tests)

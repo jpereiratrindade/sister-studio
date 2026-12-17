@@ -7,6 +7,7 @@ um workspace local compartilhado e são acessados diretamente em suas portas.
 ## Capacidades
 
 - composição procedural determinística com exportação MIDI, WAV e OGG;
+- **Sound Lab** para bateria, baixo e arranjos em camadas, com partituras editáveis e síntese local;
 - renderização instrumental opcional com FluidSynth e SoundFont;
 - síntese e clonagem local de voz em português com o motor neural Qwen3-TTS (aceleração GPU AMD ROCm e fallback adaptativo para CPU);
 - estúdio de montagem sequencial de podcast com cortes, organização de blocos e harmonização de volume LUFS em duas passagens;
@@ -204,3 +205,8 @@ Copyright © 2026 Sister-Studio contributors.
 
 A seção Animation e a amostra local “Amanhecer no Pampa” estão descritas em
 [ANIMATION-EXP00-A](docs/experiments/ANIMATION-EXP00-A.md).
+
+Sound Lab: `http://<host>:18013/sound-lab.html`; Composição:
+`http://<host>:18013/composition.html`. A página inicial reúne os sete módulos,
+incluindo Animation e Aprendizagem. Detalhes em
+[Sound Lab](docs/governance/SOUND_LAB.md).

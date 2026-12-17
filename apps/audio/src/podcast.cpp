@@ -17,6 +17,7 @@
 #include <fstream>
 #include <functional>
 #include <iomanip>
+#include <iostream>
 #include <mutex>
 #include <regex>
 #include <sstream>
@@ -497,8 +498,18 @@ struct PodcastStudio::Impl {
             const auto info = load(result_preview ? source.parent_path() / "report.json" : folder / "assets" / (asset_id + ".json"));
             const double duration = info.at(result_preview ? "duration_seconds" : "duration");
             if (duration > 1800) throw ProcessingError("Prévia compatível limitada a arquivos de até 30 minutos.");
+            if (cancelled(job)) throw Interrupted();
+            status(job,"running","Verificando codificador VP9 para prévia",5);
             sister_media::MediaCapabilityManager manager;
-            const auto encoder = manager.select({{"container","webm"},{"codec","vp9"},{"acceleration","cpu"},{"quality","speed"},{"purpose","preview"}});
+            const auto encoder = [&] {
+                try {
+                    return manager.select({{"container","webm"},{"codec","vp9"},{"acceleration","cpu"},{"quality","speed"},{"purpose","preview"}});
+                } catch (const std::exception& error) {
+                    std::cerr << "podcast_preview_encoder_failed: " << error.what() << '\n';
+                    throw ProcessingError("Não foi possível validar um codificador VP9 para a prévia. Consulte o log do Sister-Audio.");
+                }
+            }();
+            if (cancelled(job)) throw Interrupted();
             auto args = sister_media::MediaCapabilityManager::apply({"ffmpeg","-hide_banner","-nostdin","-y","-i",source.string(),"-map","0:v:0","-map","0:a:0","-vf","scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,fps=24","-c:a","libopus","-b:a","96k","-threads","2","-fs","104857600","-map_metadata","-1",(job / "work/preview.webm").string()},encoder);
             command(job,args,duration,"Preparando prévia compatível do vídeo",20);
             auto report=manager.provenance(encoder);

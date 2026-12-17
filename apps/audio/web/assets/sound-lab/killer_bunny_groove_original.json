@@ -1,0 +1,467 @@
+{
+  "format": "SIS-SOUND-SCORE",
+  "version": "0.1.0",
+  "title": "The Killer Bunny Groove",
+  "description": "Suspense, revelação, ataque, silêncio e epílogo cômico. Composição original de teste.",
+  "timing": {
+    "bpm": 76,
+    "beats_per_bar": 4,
+    "beat_unit": 4,
+    "steps_per_bar": 16,
+    "bar_count": 6
+  },
+  "render": {
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "seed": 20261204,
+    "instrument_bank": "procedural-drums-v1",
+    "master_gain": 0.8
+  },
+  "event_encoding": {
+    "bar_index_base": 1,
+    "step_index_base": 0,
+    "velocity_min": 1,
+    "velocity_max": 127,
+    "event_tuple": [
+      "step",
+      "velocity"
+    ]
+  },
+  "instruments": [
+    {
+      "id": "kick",
+      "pan": 0,
+      "gain": 0.92
+    },
+    {
+      "id": "snare",
+      "pan": 0,
+      "gain": 0.75
+    },
+    {
+      "id": "hat_closed",
+      "pan": -0.23,
+      "gain": 0.37
+    },
+    {
+      "id": "hat_open",
+      "pan": -0.23,
+      "gain": 0.42
+    },
+    {
+      "id": "tom_high",
+      "pan": -0.33,
+      "gain": 0.75
+    },
+    {
+      "id": "floor_tom",
+      "pan": 0.34,
+      "gain": 0.85
+    },
+    {
+      "id": "crash",
+      "pan": 0.28,
+      "gain": 0.47
+    },
+    {
+      "id": "rim",
+      "pan": 0.12,
+      "gain": 0.64
+    }
+  ],
+  "bars": [
+    {
+      "bar": 1,
+      "label": "Despertar I",
+      "tracks": {
+        "kick": [
+          [
+            0,
+            90
+          ],
+          [
+            2,
+            60
+          ],
+          [
+            8,
+            87
+          ],
+          [
+            10,
+            58
+          ]
+        ],
+        "hat_closed": [
+          [
+            0,
+            32
+          ],
+          [
+            4,
+            30
+          ],
+          [
+            7,
+            22
+          ],
+          [
+            8,
+            34
+          ],
+          [
+            12,
+            30
+          ],
+          [
+            15,
+            24
+          ]
+        ],
+        "snare": [
+          [
+            7,
+            20
+          ],
+          [
+            12,
+            55
+          ],
+          [
+            15,
+            24
+          ]
+        ],
+        "floor_tom": [
+          [
+            8,
+            49
+          ]
+        ]
+      }
+    },
+    {
+      "bar": 2,
+      "label": "Despertar II",
+      "tracks": {
+        "kick": [
+          [
+            0,
+            94
+          ],
+          [
+            2,
+            65
+          ],
+          [
+            8,
+            94
+          ],
+          [
+            10,
+            64
+          ]
+        ],
+        "hat_closed": [
+          [
+            0,
+            38
+          ],
+          [
+            4,
+            36
+          ],
+          [
+            7,
+            25
+          ],
+          [
+            8,
+            38
+          ],
+          [
+            12,
+            35
+          ],
+          [
+            15,
+            29
+          ]
+        ],
+        "snare": [
+          [
+            7,
+            25
+          ],
+          [
+            12,
+            64
+          ],
+          [
+            15,
+            29
+          ]
+        ],
+        "floor_tom": [
+          [
+            8,
+            58
+          ],
+          [
+            14,
+            44
+          ]
+        ]
+      }
+    },
+    {
+      "bar": 3,
+      "label": "Revelação",
+      "tracks": {
+        "kick": [
+          [
+            0,
+            99
+          ],
+          [
+            2,
+            68
+          ],
+          [
+            8,
+            105
+          ],
+          [
+            10,
+            74
+          ],
+          [
+            14,
+            86
+          ]
+        ],
+        "hat_closed": [
+          [
+            0,
+            40
+          ],
+          [
+            2,
+            36
+          ],
+          [
+            4,
+            45
+          ],
+          [
+            6,
+            41
+          ],
+          [
+            8,
+            55
+          ],
+          [
+            10,
+            50
+          ],
+          [
+            12,
+            62
+          ],
+          [
+            13,
+            55
+          ],
+          [
+            14,
+            66
+          ]
+        ],
+        "hat_open": [
+          [
+            15,
+            73
+          ]
+        ],
+        "snare": [
+          [
+            4,
+            35
+          ],
+          [
+            8,
+            43
+          ],
+          [
+            10,
+            50
+          ],
+          [
+            12,
+            61
+          ],
+          [
+            13,
+            71
+          ],
+          [
+            14,
+            81
+          ],
+          [
+            15,
+            92
+          ]
+        ],
+        "floor_tom": [
+          [
+            0,
+            65
+          ],
+          [
+            8,
+            78
+          ],
+          [
+            12,
+            85
+          ]
+        ]
+      }
+    },
+    {
+      "bar": 4,
+      "label": "Ataque",
+      "tracks": {
+        "crash": [
+          [
+            0,
+            105
+          ],
+          [
+            12,
+            122
+          ]
+        ],
+        "kick": [
+          [
+            0,
+            108
+          ],
+          [
+            1,
+            85
+          ],
+          [
+            4,
+            102
+          ],
+          [
+            6,
+            91
+          ],
+          [
+            8,
+            109
+          ],
+          [
+            9,
+            96
+          ],
+          [
+            10,
+            104
+          ],
+          [
+            11,
+            108
+          ],
+          [
+            12,
+            122
+          ]
+        ],
+        "snare": [
+          [
+            4,
+            88
+          ],
+          [
+            5,
+            93
+          ],
+          [
+            6,
+            100
+          ],
+          [
+            7,
+            108
+          ],
+          [
+            12,
+            123
+          ]
+        ],
+        "tom_high": [
+          [
+            2,
+            92
+          ],
+          [
+            3,
+            96
+          ],
+          [
+            8,
+            104
+          ],
+          [
+            9,
+            109
+          ]
+        ],
+        "floor_tom": [
+          [
+            10,
+            113
+          ],
+          [
+            11,
+            117
+          ],
+          [
+            12,
+            123
+          ]
+        ]
+      }
+    },
+    {
+      "bar": 5,
+      "label": "Silêncio",
+      "tracks": {}
+    },
+    {
+      "bar": 6,
+      "label": "Epílogo",
+      "tracks": {
+        "rim": [
+          [
+            8,
+            63
+          ]
+        ]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "bar": 4,
+      "step": 14,
+      "action": "cut_all_tails",
+      "fade_ms": 8
+    }
+  ]
+}

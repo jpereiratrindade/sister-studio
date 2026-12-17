@@ -639,7 +639,7 @@ $('anim-player').addEventListener('timeupdate', updateFrameReadout);
 
 const studioHost = location.hostname;
 $('compositionHome').href = `http://${studioHost}:18013/`;
-$('compositionLink').href = `http://${studioHost}:18013/`;
+$('compositionLink').href = `http://${studioHost}:18013/composition.html`;
 $('podcast-module-link').href = `http://${studioHost}:18013/podcast.html`;
 $('media-settings-link').href = `http://${studioHost}:18013/settings.html`;
 $('voiceLink').href = `https://${studioHost}:18043/`;

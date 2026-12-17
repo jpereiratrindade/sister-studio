@@ -7,7 +7,7 @@ TEST_USER_HEADER="X-Sister-User-Id: 00000000-0000-4000-8000-000000000001"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
-curl -fsS "$BASE_URL/" >"$TEMP_DIR/index.html"
+curl -fsS "$BASE_URL/composition.html" >"$TEMP_DIR/index.html"
 curl -fsS "$BASE_URL/app.js" >"$TEMP_DIR/app.js"
 grep -q "Rede local · sem login" "$TEMP_DIR/index.html"
 grep -q 'id="voice-module-link"' "$TEMP_DIR/index.html"

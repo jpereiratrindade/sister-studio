@@ -105,3 +105,29 @@ proprietário dos snapshots imutáveis, estados/progresso, cancelamento e recupe
 de trabalhos interrompidos. A seção opera sem
 abrir nova porta, banco de dados ou serviço Python de orquestração, e sem
 alterar o fluxo de Vídeo legado (`kind: "video"`).
+
+## Sound Lab experimental
+
+Sound Lab usa o shell/porta atuais do áudio, em `sound-lab.html`, e motor C++20
+`src/sound_lab.cpp`. Não inicia serviço nem inferência. `SISTER_SOUND_LAB_ENABLED=0`
+desativa sua API; a seção continua acessível e informa indisponibilidade.
+A home da plataforma é `/`; Composição tem endereço próprio `composition.html`.
+Partitura declarativa `SIS-SOUND-SCORE` tem contrato em `sound_score_v1.json`.
+Síntese procedural usa CPU, oito instrumentos versionados e semente por evento.
+WAV é calculado em memória e exportado explicitamente; a síntese procedural não
+usa GPU, FFmpeg, Python, SSA-K ou provedores. Bancos PCM locais explicitamente
+instalados pelo operador são suportados pelos motores sample do EXP03, conforme
+`apps/audio/docs/SOUND_LAB_EXP03_AB.md` e `SOUND_LAB_EXP03_C.md`. Projetos têm IDs opacos, trava por dono,
+versão otimista e gravação atômica privada. Renderização síncrona é limitada a
+120 segundos musicais e 2048 eventos; não representa fila/agendamento de GPU.
+A demonstração Pulso azul foi criada para esta implementação; não é o EXP01
+original, cujos arquivos ainda não foram fornecidos.
+
+EXP02 acrescenta motor `procedural-0.2.0` mantendo contrato de partitura `0.1.0`.
+Projetos sem recursos novos conservam o motor e a atenuação de pico 0.1. Ganho,
+pan e controles selecionam explicitamente o motor 0.2 na partitura normalizada;
+a interface oferece relatório antes da confirmação da importação. Este motor
+aplica saturação fixa, sem compensar o master. A fonte, sua normalização inicial
+e a edição corrente são campos separados do registro privado. Imagens e fixture
+são recursos locais de produto; referências visuais ficam em `docs/experiments`.
+A evolução permanece experimental e não integra MIDI/SoundFont à Composição.

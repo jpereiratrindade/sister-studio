@@ -8,7 +8,10 @@ import subprocess
 import tempfile
 import time
 import unittest
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
+
+# Requests are exclusively to the isolated loopback server.
+urlopen = build_opener(ProxyHandler({})).open
 
 ROOT = Path(__file__).resolve().parents[3]
 BINARY = Path(os.environ.get('SISTER_GPU_TEST_SERVER', ROOT / 'var/diagnostics/gpu/build/sister_audio'))

@@ -877,3 +877,36 @@ Por solicitação do operador nesta sessão, o Studio acrescenta a subseção
 7. **Registro de decisão e responsável aprovador:** implementação experimental
    solicitada pelo operador em 17/12/2026 (`ANIMATION-EXP00-A`), pendente de
    homologação visual e de aceitação final antes de qualquer publicação externa.
+
+## Projetos do Sound Lab
+
+O operador solicitou criação da seção experimental para edição e síntese local
+por partitura JSON. Título, rótulos e partitura podem conter conteúdo pessoal/
+restrito. A finalidade é organizar, reproduzir, corrigir, duplicar e exportar
+composições solicitadas, sem análise de pessoas ou nova coleta de identidade.
+Decisão local: operador solicitante; conteúdo de terceiros permanece sujeito
+à base aplicável definida pelo controlador. Não há compartilhamento externo.
+
+Projetos ficam em `var/audio/sound-lab/<owner>/<id>.json`, diretório 0700 e arquivo
+0600, até exclusão explícita. A identidade técnica LAN existente delimita acesso;
+ID não é autenticação. Importação lê somente JSON selecionado e envia ao motor
+local para validação; não interpreta código, URLs ou caminhos nem carrega samples externos.
+WAV e prévia são produzidos em memória, sem persistência no servidor. Prévia no
+navegador é descartada na troca de projeto, edição ou saída; downloads JSON/WAV
+ficam sob responsabilidade do destino escolhido. Rascunhos ficam na memória da
+aba, com aviso de saída; salvar persiste a partitura, excluir elimina o registro.
+Não há logs de conteúdo, novo banco, consumidor ou porta. Versão otimista impede
+sobrescrita silenciosa entre abas. Limites e retenção: `sound_score_v1.json`.
+
+No EXP02, o mesmo registro privado do Sound Lab preserva o objeto original,
+texto original quando fornecido, normalização inicial, edição atual e hashes
+SHA-256 de conteúdo. Títulos e descrições seguem a classificação da partitura;
+hashes são derivados restritos quando vinculados ao projeto. A finalidade é
+verificar fidelidade e permitir exportação separada da fonte e da edição.
+Retenção, exclusão, proprietário e ausência de compartilhamento permanecem os
+mesmos. A interface guarda texto de importação em memória; salvar persiste-o
+explicitamente no registro, excluir projeto remove todos esses campos. Não há
+histórico ilimitado de revisões nem persistência automática de WAV.
+A edição pode manter em memória o áudio da última renderização para escuta,
+com aviso explícito de desatualização. Nova renderização ou troca de projeto
+revoga a URL anterior; saída da página descarta esse áudio e a fonte em memória.

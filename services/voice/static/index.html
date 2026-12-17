@@ -27,11 +27,13 @@
         <div class="studio-destinations">
 <a class="studio-destination nav-item app-item" data-studio="podcast" id="podcastLink" href="http://127.0.0.1:18013/podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
           <a class="studio-destination nav-item app-item selected active" data-studio="voice" id="voiceLink" href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
-          <a class="studio-destination nav-item app-item" data-studio="composition" id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="composition" id="compositionLink" href="http://127.0.0.1:18013/composition.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
           <a class="studio-destination nav-item app-item" data-studio="video" id="videoLink" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a>
           <a class="studio-destination nav-item app-item" data-studio="animation" id="animationLink" href="http://127.0.0.1:18014/animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10l4 2-4 2zM14 14h3"/><path d="M7 3v3m5-3v3m5-3v3"/></svg><span>Animation<small>Takes e camadas</small></span></a>
           <a class="studio-destination nav-item app-item" data-studio="learning" href="http://127.0.0.1:18015/" title="Inicie com ./sister learning start no computador local"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15"/></svg><span>Aprendizagem<small>Estude idiomas</small></span></a>
-        </div>
+
+<a class="studio-destination nav-item app-item" data-studio="sound-lab" href="http://127.0.0.1:18013/sound-lab.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l3-8 4 16 4-13 3 5h2"/></svg><span>Sound Lab<small>Bateria e instrumentos</small></span></a>
+</div>
         <div class="context-nav">
           <span class="nav-section-title">Área de trabalho</span>
           <a class="context-link subitem active" href="#home">Início de Voz</a><a class="context-link subitem" href="#studio">Nova locução</a>
@@ -308,7 +310,7 @@
                 <span id="transcribeFileLabel">Selecionar áudio ou vídeo</span>
               </label>
               <input id="transcribeFileInput" type="file" accept=".wav,.mp3,.webm,.ogg,.oga,.flac,.m4a,.mp4,.mkv,.mov,.avi,audio/*,video/mp4,video/webm,video/x-matroska,video/quicktime,video/x-msvideo" hidden>
-              
+
               <div style="display: flex; align-items: center; gap: 8px;">
                 <label for="transcribeLangSelect" style="font-size: 0.75rem; font-weight: 700; color: var(--ink);">Idioma:</label>
                 <select id="transcribeLangSelect" style="padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); font-size: 0.75rem;">
@@ -473,5 +475,5 @@
   <script src="/static/app.js?v=blue-2" defer></script>
   <script src="/static/speakers.js?v=neural-diarization-context-1" defer></script>
   <script src="/static/fidelity.js?v=sections-1" defer></script>
-<script>for(const [id,path] of [["podcast-module-link","podcast.html"],["media-settings-link","settings.html"]]){const link=document.getElementById(id);if(link)link.href=`http://${location.hostname}:18013/${path}`;}</script></body>
+<script>for(const [id,path] of [["podcast-module-link","podcast.html"],["media-settings-link","settings.html"]]){const link=document.getElementById(id);if(link)link.href=`http://${location.hostname}:18013/${path}`;}</script><script>document.querySelectorAll('[data-studio="sound-lab"]').forEach(a=>a.href=`http://${location.hostname}:18013/sound-lab.html`);</script><script src="/static/studio-navigation.js?v=modules-1" defer></script></body>
 </html>
