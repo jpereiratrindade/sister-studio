@@ -398,6 +398,7 @@ async function init() {
   showView(location.hash.slice(1)||'home');
   $("#voice-module-link").href = `https://${location.hostname}:18043/`;
   $("#video-module-link").href = `http://${location.hostname}:18014/`;
+  if ($("#animation-module-link")) $("#animation-module-link").href = `http://${location.hostname}:18014/animation`;
   fetch(`https://${location.hostname}:18043/api/system/update`).then(r=>r.ok?r.json():null).then(data=>{
     if(!data)return;
     const vb=$("#versionBadge");

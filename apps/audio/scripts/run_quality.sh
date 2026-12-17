@@ -31,6 +31,8 @@ if command -v clang-tidy >/dev/null 2>&1; then
 fi
 
 python3 -m json.tool ../../contracts/podcast_v1.json >/dev/null
+python3 -m json.tool ../../contracts/animation_package_v1.json >/dev/null
+python3 -m json.tool ../../contracts/studio_records_v1.json >/dev/null
 python3 scripts/validate_tool_contracts.py
 python3 scripts/validate_governance_repo.py
 bash -n scripts/*.sh

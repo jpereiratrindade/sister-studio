@@ -14,7 +14,8 @@
     "voice_profiles": "/#profiles",
     "voice_narrations": "/#files",
     "transcriptions": "/#transcriptions",
-    "video": "/#home"
+    "video": "/#home",
+    "animation": "/animation"
   },
   "labels": {
     "routes": [
@@ -46,11 +47,13 @@
     "root": "var/video/users/{owner}/projects/{opaque32hex}",
     "legacy": "Existing owner/project.json, assets and output preserved as legacy; legacy cannot be deleted through catalog",
     "contents": [
-      "project.json",
+      "project.json (when kind=video)",
+      "animation/{manifest.json,provenance.json,source/,assets/,work/,outputs/} (when kind=animation)",
       "record.json",
       "assets/",
       "output/"
     ],
+    "kinds": ["video", "animation"],
     "limit": 200,
     "duplicate_limits": {
       "assets_bytes": 2147483648,

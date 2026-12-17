@@ -10,6 +10,7 @@ if (!tabId) { tabId = uuid(); sessionStorage.setItem('podcast.tab', tabId); }
 if ($('voice-link')) $('voice-link').href = `https://${location.hostname}:18043/`;
 if ($('voice-module-link')) $('voice-module-link').href = `https://${location.hostname}:18043/`;
 if ($('video-module-link')) $('video-module-link').href = `http://${location.hostname}:18014/`;
+if ($('animation-module-link')) $('animation-module-link').href = `http://${location.hostname}:18014/animation`;
 fetch(`https://${location.hostname}:18043/api/system/update`).then(r=>r.ok?r.json():null).then(data=>{
   if(!data)return;
   const vb=$('versionBadge');

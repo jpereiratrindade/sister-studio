@@ -1,0 +1,91 @@
+{
+  "schema": "sister.animation/1.0",
+  "status": "experimental",
+  "experiment": "ANIMATION-EXP00-A",
+  "owner": "packages/animation + services/video/src/animation.cpp (C++20); services/video web adapter forwards calls on port 18014",
+  "purpose": "Importar pacotes declarativos .sisvideo, sequenciar takes/camadas/keyframes em C++20 e renderizar MP4 local com prévia e áudio",
+  "package": {
+    "extension": ".sisvideo",
+    "format": "zip",
+    "declarative_only": true,
+    "no_scripts_or_executables": true,
+    "manifest_path": "manifest.json",
+    "relative_posix_paths": true,
+    "exact_asset_inventory_match": true
+  },
+  "limits": {
+    "compressed_bytes_max": 157286400,
+    "extracted_bytes_max": 524288000,
+    "entries_max": 1000,
+    "takes_max": 60,
+    "layers_per_take_max": 16,
+    "duration_seconds_max": 180,
+    "image_pixels_max": 33554432,
+    "resolutions": [
+      "960x540",
+      "1920x1080"
+    ],
+    "fps": [
+      24,
+      30
+    ],
+    "title_unicode_chars_max": 160,
+    "total_image_pixels_max": 67108864
+  },
+  "media_formats": {
+    "image": [
+      "png",
+      "jpeg"
+    ],
+    "audio": [
+      "wav",
+      "ogg"
+    ],
+    "validation": "ffprobe + full real decode; extension alone is rejected"
+  },
+  "semantics": {
+    "base_fit": "cover preserving aspect ratio",
+    "scale": "positive finite multiplier relative to cover around canvas center",
+    "coordinates": "x and y in canvas pixels relative to center; +Y grows downward",
+    "layer_order": "unique integer z per take, sorted ascending",
+    "alpha_compositing": "premultiplied RGBA bilinear sampling, multiplicative opacity [0,1], Porter-Duff source-over onto opaque black",
+    "keyframes": "linear interpolation of complete (x, y, scale, opacity) states; first keyframe at frame 0; strictly increasing integer frames < take.frames",
+    "transitions_v1": [
+      "cut"
+    ],
+    "audio_mixing": "48 kHz stereo deterministic float mix at start_frame / fps, linear gain [0,1], explicit [-1,1] clamp with clipping telemetry",
+    "asset_inventory": "Immutable after import; edits change only declarative composition parameters"
+  },
+  "preview": {
+    "resolution": "480x270",
+    "fps_preserved": true,
+    "separate_from_final": true
+  },
+  "storage": {
+    "project_root": "var/video/users/{owner}/projects/{opaque32hex}/animation/{source,assets,work,outputs}",
+    "jobs_root": "var/video/users/{owner}/.animation-jobs/",
+    "no_new_services_or_ports": true
+  },
+  "routes": [
+    "GET /animation",
+    "GET /api/animation/projects",
+    "POST /api/animation/import",
+    "GET /api/animation/projects/{id}",
+    "PATCH /api/animation/projects/{id}",
+    "POST /api/animation/projects/{id}/duplicate",
+    "DELETE /api/animation/projects/{id}",
+    "POST /api/animation/projects/{id}/preview",
+    "POST /api/animation/projects/{id}/render",
+    "GET /api/animation/jobs/{id}",
+    "POST /api/animation/jobs/{id}/cancel",
+    "GET /api/animation/projects/{id}/output",
+    "GET /api/animation/projects/{id}/assets/{asset_id}"
+  ],
+  "determinism": {
+    "raw_frames_sha256": "SHA-256 over pre-compression RGBA frame stream recorded in render report",
+    "output_validation": "sister_media ffprobe + full decode + exact frame count check"
+  },
+  "privacy": "Local trusted LAN only. No external API calls, automatic media imports, or model downloads. No internal filesystem paths in API responses.",
+  "retention": "Projects, imported sources, assets, and outputs persist until explicit deletion by the operator. Temporary job/work files are deleted on finish, cancellation, failure, or startup recovery.",
+  "jobs": "C++20 owns immutable revision snapshots, progress, terminal states, cancellation and stale-process recovery; web adapter forwards calls"
+}

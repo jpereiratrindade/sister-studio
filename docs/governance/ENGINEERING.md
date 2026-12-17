@@ -91,3 +91,17 @@ vídeo pertencem aos CLIs C++20 `sister_record_labels` e `sister_video_records`;
 adaptadores web apenas encaminham dados e mantêm mecanismos existentes de mídia.
 Contrato `studio_records_v1.json` e implantação em `STUDIO_WORKSPACES.md`. Projetos
 legados são preservados; dados novos ficam exclusivamente sob `var/`.
+
+## Animação em camadas e takes (ANIMATION-EXP00-A)
+
+A seção **Animation** (`packages/animation`, `services/video/src/animation.cpp` e
+CLI `sister_animation`) implementa em C++20 a importação segura de pacotes
+declarativos `.sisvideo`, validação de manifesto (`contracts/animation_package_v1.json`),
+compilação de timeline por takes/camadas/keyframes lineares, composição RGBA
+pré-multiplicada, mixagem determinística de áudio e codificação via
+`MediaCapabilityManager` (`sister_media`). O adaptador web `services/video`
+apenas encaminha chamadas e inicia o CLI na porta `18014`. O CLI C++20 é
+proprietário dos snapshots imutáveis, estados/progresso, cancelamento e recuperação
+de trabalhos interrompidos. A seção opera sem
+abrir nova porta, banco de dados ou serviço Python de orquestração, e sem
+alterar o fluxo de Vídeo legado (`kind: "video"`).

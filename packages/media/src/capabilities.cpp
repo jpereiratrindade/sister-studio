@@ -29,12 +29,12 @@ struct Work {
 };
 Json run(const std::vector<std::string>& args, int timeout=30) {
     Work work;
-    const int out=open((work.path/"out").c_str(),O_CREAT|O_WRONLY|O_TRUNC,0600), err=open((work.path/"err").c_str(),O_CREAT|O_WRONLY|O_TRUNC,0600);
-    if(out<0||err<0) throw std::runtime_error("Cannot capture media process");
+    const int out=open((work.path/"out").c_str(),O_CREAT|O_WRONLY|O_TRUNC|O_CLOEXEC,0600), err=open((work.path/"err").c_str(),O_CREAT|O_WRONLY|O_TRUNC|O_CLOEXEC,0600), devnull=open("/dev/null",O_RDONLY|O_CLOEXEC);
+    if(out<0||err<0||devnull<0) { if(out>=0)close(out); if(err>=0)close(err); if(devnull>=0)close(devnull); throw std::runtime_error("Cannot capture media process"); }
     std::vector<char*> argv; for(const auto& arg:args) argv.push_back(const_cast<char*>(arg.c_str())); argv.push_back(nullptr);
     const auto pid=fork();
-    if(pid==0) { setpgid(0,0); dup2(out,1); dup2(err,2); close(out);close(err); execv(argv[0],argv.data()); _exit(127); }
-    close(out);close(err); if(pid<0) throw std::runtime_error("Cannot launch media process"); setpgid(pid,pid);
+    if(pid==0) { setpgid(0,0); dup2(devnull,0); dup2(out,1); dup2(err,2); close(devnull); close(out); close(err); execv(argv[0],argv.data()); _exit(127); }
+    close(devnull); close(out); close(err); if(pid<0) throw std::runtime_error("Cannot launch media process"); setpgid(pid,pid);
     int status=0; bool timedout=false;
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(timeout);
     while(true) {
@@ -189,7 +189,7 @@ Json MediaCapabilityManager::provenance(const Selection& s)const {return {{"ffmp
 Json MediaCapabilityManager::sample(const Selection& s,const std::string& destination) {
     Work work;const auto output=destination.empty()?(work.path/("sample."+s.container)).string():destination;
     const bool audio=s.codec!="h264"&&s.codec!="hevc"&&s.codec!="av1"&&s.codec!="vp9";
-    auto args=apply({ffmpeg_,"-v","error","-y","-f","lavfi","-i",audio?"sine=frequency=440:duration=0.3":"testsrc2=s=320x180:r=30:d=0.2",audio?"-vn":"-an","-threads","1",output},s);
+    auto args=apply({ffmpeg_,"-nostdin","-v","error","-y","-f","lavfi","-i",audio?"sine=frequency=440:duration=0.3":"testsrc2=s=320x180:r=30:d=0.2",audio?"-vn":"-an","-threads","1",output},s);
     const auto encoded=run(args,30); Json result=provenance(s);result["encode_exit_code"]=encoded.at("exit_code"); result["error"]=encoded.at("stderr");
     if(encoded.at("exit_code")!=0) {result["status"]="unavailable";result["reason"]="runtime_probe_failed";return result;}
     result["validation"]=validate(output,s.container,s.codec);result["status"]=result.at("validation").at("valid").get<bool>()?"available":"validation_failed";return result;

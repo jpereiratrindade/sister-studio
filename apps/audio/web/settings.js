@@ -2,6 +2,7 @@
 const byId=id=>document.getElementById(id);
 byId('settings-voice').href=`https://${location.hostname}:18043/`;
 byId('settings-video').href=`http://${location.hostname}:18014/`;
+if(byId('settings-animation'))byId('settings-animation').href=`http://${location.hostname}:18014/animation`;
 let report;
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
 function render(data){

@@ -12,6 +12,7 @@ um workspace local compartilhado e são acessados diretamente em suas portas.
 - estúdio de montagem sequencial de podcast com cortes, organização de blocos e harmonização de volume LUFS em duas passagens;
 - geração de legendas SRT sincronizadas;
 - editor de cenas com imagens, narração, trilha e legendas;
+- estúdio **Animation** (`ANIMATION-EXP00-A`) para importação de pacotes `.sisvideo`, edição de takes/camadas/keyframes e renderização MP4 por camadas em C++20;
 - renderização MP4 com FFmpeg e perfil experimental de acabamento e movimento;
 - biblioteca local de arquivos gerados e carregados;
 - download, reutilização e exclusão no workspace compartilhado da instalação.
@@ -53,12 +54,12 @@ tratem dados também seguem a
 
 No Fedora:
 ```bash
-sudo dnf install -y --allowerasing gcc-c++ cmake ninja-build python3-devel ffmpeg podman openssl-devel json-devel
+sudo dnf install -y --allowerasing gcc-c++ cmake ninja-build python3-devel ffmpeg podman openssl-devel json-devel libarchive-devel
 ```
 
 No Ubuntu / Debian:
 ```bash
-sudo apt update && sudo apt install -y build-essential cmake ninja-build python3-venv python3-dev ffmpeg podman libssl-dev nlohmann-json3-dev
+sudo apt update && sudo apt install -y build-essential cmake ninja-build python3-venv python3-dev ffmpeg podman libssl-dev nlohmann-json3-dev libarchive-dev
 ```
 
 ### Adaptação ao Hardware e Performance
@@ -111,6 +112,7 @@ Acesse diretamente na sua rede local:
 - montagem de podcast: `http://<ip-da-maquina>:18013/podcast.html`;
 - voz: `https://<ip-da-maquina>:18043`;
 - vídeo: `http://<ip-da-maquina>:18014`;
+- animação (Animation Studio): `http://<ip-da-maquina>:18014/animation`;
 - preparação do certificado local: `http://<ip-da-maquina>:8088`.
 
 Para gravação pelo microfone em outro computador, instale o certificado local
@@ -199,3 +201,6 @@ Copyright © 2026 Sister-Studio contributors.
 **Simples, leve. Sempre pronto. Sempre incompleto!**
 
 [Significado e símbolos das premissas](docs/sister-principles/README.md).
+
+A seção Animation e a amostra local “Amanhecer no Pampa” estão descritas em
+[ANIMATION-EXP00-A](docs/experiments/ANIMATION-EXP00-A.md).

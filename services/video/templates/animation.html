@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071e38">
+  <title>Sister-Studio · Animation</title>
+  <link rel="stylesheet" href="/static/animation-studio.css?v=anim-1">
+  <link rel="stylesheet" href="/static/studio-system.css?v=blue-2">
+  <script src="/static/record-tools.js?v=blue-2" defer></script>
+</head>
+<body data-studio-module="animation">
+<div class="system-layout">
+  <header class="app-topbar">
+    <a class="mini-brand" id="compositionHome" href="http://127.0.0.1:18013/" aria-label="Início do Sister-Studio">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.8"><path d="M32 5 55 18v28L32 59 9 46V18z"/><path d="M32 5v54M9 18l46 28M55 18 9 46"/></g><g fill="currentColor"><circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/><circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/><circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/><circle cx="32" cy="32" r="5"/></g></svg>
+      <span class="brand-text"><span>PLATAFORMA</span><strong>Sister-Studio</strong></span>
+    </a>
+    <div class="top-center-label">Animation Studio · Produção por takes, camadas e keyframes</div>
+    <div class="top-actions">
+      <span class="status-dot"><i></i><span id="anim-engine-status">Motor C++20 · FFmpeg</span></span>
+      <a class="top-button" href="/api/health">API</a>
+      <span class="account-name">Rede local · sem login</span>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
+      <span class="nav-section-title">Estúdios criativos</span>
+      <div class="studio-destinations">
+        <a class="studio-destination nav-item app-item" data-studio="podcast" id="podcast-module-link" href="http://127.0.0.1:18013/podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
+        <a class="studio-destination nav-item app-item" data-studio="voice" id="voiceLink" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+        <a class="studio-destination nav-item app-item" data-studio="composition" id="compositionLink" href="http://127.0.0.1:18013/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+        <a class="studio-destination nav-item app-item" data-studio="video" id="videoLink" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a>
+        <a class="studio-destination nav-item app-item selected active" data-studio="animation" id="animationLink" href="/animation" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10l4 2-4 2zM14 14h3"/><path d="M7 3v3m5-3v3m5-3v3"/></svg><span>Animation<small>Takes e camadas</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="learning" href="http://127.0.0.1:18015/" title="Inicie com ./sister learning start no computador local"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15"/></svg><span>Aprendizagem<small>Estude idiomas</small></span></a>
+      </div>
+      <div class="context-nav">
+        <span class="nav-section-title">Área de trabalho</span>
+        <a class="nav-item subitem selected" href="#home">Início de Animation</a>
+        <a class="nav-item subitem" href="#editor">Editor de animação</a>
+      </div>
+      <a id="media-settings-link" class="studio-settings nav-item" href="http://127.0.0.1:18013/settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
+    </nav>
+    <div class="sidebar-footer">
+      <span>SISTER-STUDIO</span>
+      <strong>animation/1.0 · EXP00-A</strong>
+      <small>C++20 · FFmpeg · .sisvideo</small>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <section id="anim-home">
+      <header class="section-head">
+        <div>
+          <span class="eyebrow">Seu estúdio · Animation</span>
+          <h1>Cenas em camadas, takes e movimento.</h1>
+          <p>Importe pacotes declarativos <code>.sisvideo</code>, confira takes e paralaxe na prévia e renderize MP4 localmente.</p>
+        </div>
+        <div class="section-actions">
+          <label class="studio-button is-primary import-label">
+            ＋ Importar pacote .sisvideo
+            <input id="anim-import-file" type="file" accept=".sisvideo,application/zip">
+          </label>
+        </div>
+      </header>
+
+      <section class="studio-hero">
+        <div>
+          <span class="eyebrow">SIS-ANIMATION · sister.animation/1.0</span>
+          <h2>Profundidade real<br>a partir de camadas.</h2>
+          <p>Pacotes autocontidos reúnem fundo, planos transparentes, keyframes lineares e áudio. O Studio valida, compõe em C++20 e codifica no ambiente local.</p>
+        </div>
+        <svg class="studio-art" viewBox="0 0 480 220" aria-hidden="true">
+          <g class="orbit"><ellipse cx="245" cy="110" rx="210" ry="78"/><ellipse cx="245" cy="110" rx="150" ry="104" transform="rotate(-20 245 110)"/></g>
+          <g transform="translate(80 44)">
+            <rect width="170" height="106" rx="12" fill="#17386d" stroke="#85b0ff" stroke-width="1.5"/>
+            <rect x="34" y="20" width="170" height="106" rx="12" fill="#23509d" fill-opacity=".86" stroke="#a6c7ff" stroke-width="1.5"/>
+            <rect x="68" y="40" width="170" height="106" rx="12" fill="#edf4ff" fill-opacity=".95" stroke="#ffffff" stroke-width="1.5"/>
+            <path d="m140 78 24 14-24 14z" fill="#326ce5"/>
+          </g>
+        </svg>
+      </section>
+
+      <div class="studio-metrics">
+        <div class="studio-metric"><strong id="anim-total">—</strong><span>Projetos<br>na biblioteca</span></div>
+        <div class="studio-metric"><strong id="anim-takes">—</strong><span>Takes<br>importados</span></div>
+        <div class="studio-metric"><strong id="anim-ready">—</strong><span>Animações com<br>MP4 final</span></div>
+      </div>
+
+      <div class="library-heading">
+        <div>
+          <h2>Minhas animações</h2>
+          <p>Reabra um pacote importado para editar keyframes, gerar prévia ou exportar MP4.</p>
+        </div>
+        <button type="button" id="anim-refresh" class="studio-button">Atualizar</button>
+      </div>
+
+      <div class="record-toolbar" data-record-tools="anim-projects">
+        <label>Buscar animações<input type="search" aria-label="Buscar animações" placeholder="Pesquisar por título…"></label>
+        <label>Ordenar<select aria-label="Ordenar animações"><option value="recent">Mais recentes</option><option value="title">Nome de A a Z</option></select></label>
+      </div>
+
+      <p id="anim-catalog-status" role="status" class="record-status">Carregando animações…</p>
+      <div id="anim-projects" class="record-grid"></div>
+      <p class="section-footnote">Pacotes <code>.sisvideo</code> permanecem privados no workspace local até exclusão explícita.</p>
+    </section>
+
+    <section id="anim-editor" hidden>
+      <a class="section-back" href="#home">← Minhas animações</a>
+
+      <div class="anim-editor-bar">
+        <div class="anim-editor-title">
+          <strong id="anim-current-title">Animação</strong>
+          <span class="anim-pill" id="anim-revision-badge">Rev. 1</span>
+          <span class="anim-pill" id="anim-format-badge">960×540 · 24 FPS</span>
+        </div>
+        <div class="anim-actions">
+          <button type="button" class="studio-button" id="anim-save">Salvar revisão</button>
+          <button type="button" class="studio-button" id="anim-preview-btn">Gerar prévia</button>
+          <button type="button" class="studio-button is-primary" id="anim-render-btn">Renderizar MP4</button>
+          <button type="button" class="studio-button" id="anim-cancel-btn" hidden>Cancelar</button>
+          <a class="studio-button" id="anim-download-btn" href="#" hidden>Baixar MP4</a>
+        </div>
+      </div>
+
+      <div class="anim-alert" id="anim-error-banner" hidden role="alert"></div>
+
+      <div class="anim-grid">
+        <div>
+          <div class="anim-card">
+            <div class="anim-stage">
+              <div class="anim-stage-empty" id="anim-stage-empty">
+                <strong>Pré-visualização ainda não gerada</strong>
+                Clique em <em>Gerar prévia</em> para renderizar em 480×270 no FPS original, ou em <em>Renderizar MP4</em> para o vídeo final.
+              </div>
+              <video id="anim-player" controls hidden></video>
+            </div>
+            <div class="anim-transport">
+              <div class="anim-transport-group">
+                <button type="button" class="anim-btn-sm is-active" id="anim-mode-preview">Prévia (480×270)</button>
+                <button type="button" class="anim-btn-sm" id="anim-mode-final">Final</button>
+              </div>
+              <div class="anim-transport-group">
+                <button type="button" class="anim-btn-sm" id="anim-step-back" title="Retroceder 1 quadro">← 1q</button>
+                <button type="button" class="anim-btn-sm" id="anim-play-toggle">Reproduzir / Pausar</button>
+                <button type="button" class="anim-btn-sm" id="anim-step-fwd" title="Avançar 1 quadro">1q →</button>
+                <span class="anim-readout" id="anim-frame-readout">Quadro 0 / 0 · 0.00 s</span>
+              </div>
+            </div>
+            <div class="anim-progress-wrap">
+              <div class="anim-progress-head">
+                <strong id="anim-job-phase">Pronto</strong>
+                <span id="anim-job-encoder">Aguardando ação explícita</span>
+              </div>
+              <div class="anim-progress-bar"><div class="anim-progress-fill" id="anim-job-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="anim-card anim-timeline-card">
+            <h2>Timeline por takes</h2>
+            <div class="anim-takes-bar" id="anim-takes-bar"></div>
+            <div class="anim-take-meta" id="anim-take-meta">
+              <div class="anim-field">
+                <label for="anim-take-title">Título do take selecionado</label>
+                <input id="anim-take-title" type="text" maxlength="160">
+              </div>
+              <span class="anim-readout" id="anim-take-info">—</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="anim-card anim-panel">
+          <div>
+            <h2>Camadas do take</h2>
+            <div id="anim-layers-list" style="display:grid;gap:12px;"></div>
+          </div>
+
+          <div>
+            <h2>Faixas de áudio</h2>
+            <div id="anim-audio-list"></div>
+          </div>
+
+          <div>
+            <h2>Proveniência e diagnóstico</h2>
+            <dl class="anim-prov-dl" id="anim-provenance-dl"></dl>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/animation-studio.js?v=anim-1" defer></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ find_program(CLANG_TIDY_EXE NAMES clang-tidy)
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
 find_package(nlohmann_json 3.11 REQUIRED)
+find_package(LibArchive REQUIRED)
 
 function(configure_project_target target_name)
     if(MSVC)
@@ -69,6 +70,33 @@ add_library(sister_podcast src/podcast.cpp ../../services/video/src/podcast.cpp)
 target_include_directories(sister_podcast PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/../../services/video/include)
 target_link_libraries(sister_podcast PUBLIC sister_media nlohmann_json::nlohmann_json OpenSSL::Crypto Threads::Threads)
 configure_project_target(sister_podcast)
+
+add_library(sister_animation_core
+    ../../packages/animation/src/timeline.cpp
+    ../../packages/animation/src/render_plan.cpp
+    ../../packages/animation/src/package.cpp
+    ../../services/video/src/animation.cpp
+)
+target_include_directories(sister_animation_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/animation/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../services/video/include
+)
+target_link_libraries(sister_animation_core PUBLIC
+    sister_media
+    nlohmann_json::nlohmann_json
+    OpenSSL::Crypto
+    LibArchive::LibArchive
+    Threads::Threads
+)
+configure_project_target(sister_animation_core)
+target_compile_definitions(sister_animation_core PUBLIC SISTER_ANIMATION_DEFAULT_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../../var/media")
+if(NOT MSVC)
+    target_compile_options(sister_animation_core PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O2>)
+endif()
+
+add_executable(sister_animation ../../packages/animation/src/cli.cpp)
+target_link_libraries(sister_animation PRIVATE sister_animation_core)
+configure_project_target(sister_animation)
 
 add_executable(sister_audio
     src/main.cpp
@@ -159,6 +187,10 @@ target_link_libraries(sister_podcast_tests PRIVATE sister_podcast sister_audio_c
 target_compile_definitions(sister_podcast_tests PRIVATE PODCAST_TEST_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../../var/tests")
 configure_project_target(sister_podcast_tests)
 
+add_executable(sister_animation_tests tests/AnimationTests.cpp)
+target_link_libraries(sister_animation_tests PRIVATE sister_animation_core)
+configure_project_target(sister_animation_tests)
+
 if(CLANG_FORMAT_EXE)
     file(GLOB_RECURSE FORMAT_SOURCES CONFIGURE_DEPENDS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
@@ -192,6 +224,11 @@ if(BUILD_TESTING)
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_GPU_CONTROL_LIBRARY=$<TARGET_FILE:sister_gpu_control>"
                 ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/media/tests/test_gpu_control.py)
+        add_test(NAME sister_animation_pipeline_tests
+            COMMAND ${CMAKE_COMMAND} -E env
+                "SISTER_ANIMATION_BIN=$<TARGET_FILE:sister_animation>"
+                "SISTER_VIDEO_RECORDS_BIN=$<TARGET_FILE:sister_video_records>"
+                ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../../packages/animation/tests/test_animation_pipeline.py)
     endif()
     find_program(NODE_EXE NAMES node)
     if(NODE_EXE)
@@ -205,6 +242,7 @@ if(BUILD_TESTING)
     add_test(NAME sister_podcast_tests COMMAND sister_podcast_tests)
     add_test(NAME sister_audio_tests COMMAND sister_audio_tests)
     add_test(NAME sister_voice_quality_tests COMMAND sister_voice_quality_tests)
+    add_test(NAME sister_animation_tests COMMAND sister_animation_tests)
 endif()
 
 target_link_libraries(sister_audio_core PUBLIC sister_media)

@@ -13,6 +13,7 @@ fi
 if command -v node >/dev/null 2>&1; then
     node --check static/video-editor.js
     node --check static/video-home.js
+    node --check static/animation-studio.js
     node --check static/record-tools.js
 fi
 bash -n iniciar.sh scripts/*.sh

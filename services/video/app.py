@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
+import shutil
 import subprocess
 import sys
 import threading
 import time
 import re
-import shutil
 from pathlib import Path
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packages/media/python"))
 import sister_media
 
@@ -78,6 +78,15 @@ def base_user_root() -> Path:
 
 
 VIDEO_RECORDS = CODE_ROOT.parents[1] / "apps/audio/build/sister_video_records"
+ANIMATION_CLI = Path(
+    os.getenv("SISTER_ANIMATION_CLI", str(CODE_ROOT.parents[1] / "apps/audio/build/sister_animation"))
+)
+ANIMATION_MAX_UPLOAD_BYTES = 150 * 1024 * 1024
+HEX32_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+ASSET_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+animation_jobs_lock = threading.Lock()
+active_animation_procs: dict[str, subprocess.Popen[str]] = {}
+active_animation_owners: dict[str, str] = {}
 
 
 class RecordError(RuntimeError):
@@ -115,6 +124,8 @@ def user_root() -> Path:
     if failed:
         raise RecordError(data)
     if has_request_context():
+        if data.get("kind", "video") != "video":
+            raise RecordError({"error": "O projeto selecionado pertence ao Animation Studio.", "status": 400})
         g.video_workspace = Path(data["workspace"])
         g.video_record_id = data["id"]
     return Path(data["workspace"])
@@ -143,20 +154,120 @@ ASSETS_DIR = LocalProxy(lambda: user_root() / "assets")
 render_state = LocalProxy(user_render_state)
 
 
+def animation_jobs_dir(owner_id: str) -> Path:
+    path = USERS_ROOT / owner_id / ".animation-jobs"
+    path.mkdir(parents=True, exist_ok=True)
+    os.chmod(path, 0o700)
+    return path
+
+
+def _write_private_json(path: Path, payload: dict[str, Any]) -> None:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    try:
+        os.write(fd, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+def _public_animation_report(report: dict[str, Any]) -> dict[str, Any]:
+    allowed = {
+        "schema", "mode", "backend", "width", "height", "fps", "frames",
+        "duration_seconds", "raw_frames_sha256", "output_sha256", "output_bytes",
+        "encoder", "codec", "container", "device", "audio", "project_id", "revision",
+        "package_sha256", "canonical_manifest_sha256",
+    }
+    return {key: value for key, value in report.items() if key in allowed}
+
+
+def _public_animation_project(data: dict[str, Any]) -> dict[str, Any]:
+    if "reports" in data:
+        data["reports"] = {key: _public_animation_report(value) for key, value in data["reports"].items()}
+    return data
+
+
+def _sanitize_job(job: dict[str, Any]) -> dict[str, Any]:
+    allowed = (
+        "job_id",
+        "project_id",
+        "mode",
+        "status",
+        "phase",
+        "current_frame",
+        "total_frames",
+        "progress",
+        "revision",
+        "started_at",
+        "finished_at",
+        "error",
+        "code",
+        "report",
+    )
+    out = {k: job[k] for k in allowed if k in job}
+    if isinstance(out.get("report"), dict):
+        out["report"] = _public_animation_report(out["report"])
+    return out
+
+
+def reconcile_animation_jobs(owner_id: str) -> list[dict[str, Any]]:
+    if not ANIMATION_CLI.is_file():
+        return []
+    data, failed = animation_cli(["jobs", str(USERS_ROOT), owner_id])
+    if failed:
+        raise RecordError(data)
+    return data
+
+
+def owner_render_busy(owner_id: str) -> bool:
+    with state_lock:
+        if render_states.get(owner_id, {}).get("status") == "running":
+            return True
+    with animation_jobs_lock:
+        if any(o == owner_id for o in active_animation_owners.values()):
+            return True
+    # A CLI child may survive a web-adapter restart; ask its C++ coordinator.
+    if ANIMATION_CLI.is_file() and (USERS_ROOT / owner_id).is_dir():
+        jobs, failed = animation_cli(["jobs", str(USERS_ROOT), owner_id])
+        if failed:
+            raise RecordError(jobs)
+        return any(job.get("status") == "running" for job in jobs)
+    return False
+
+
+def animation_cli(args: list[str], payload: dict[str, Any] | None = None, timeout: int = 180) -> tuple[dict[str, Any], int]:
+    if not ANIMATION_CLI.is_file():
+        return {"error": "Motor de animação indisponível. Compile sister_animation.", "status": 503}, 1
+    command = [str(ANIMATION_CLI), *args]
+    try:
+        result = subprocess.run(
+            command,
+            input=json.dumps(payload) if payload is not None else None,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        data = json.loads(result.stdout) if result.stdout.strip() else {"error": "Resposta vazia do motor.", "status": 503}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return {"error": "Falha ao executar o motor de animação.", "status": 503}, 1
+    return data, result.returncode
+
+
 @app.before_request
 def require_local_workspace():
     if request.path == "/api/health":
         return None
-    if not current_user_id():
+    owner_id = current_user_id()
+    if not owner_id:
         return jsonify(error="Workspace local do Sister-Studio não configurado."), 503
     # Adapter synchronization: do not copy/delete a catalog while uploads or saves
     # are writing its files. RLock permits the existing load/save helpers.
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         project_lock.acquire()
         g.project_mutation_lock = True
-        with state_lock:
-            if render_state["status"] == "running":
-                return jsonify(error="Aguarde a renderização terminar antes de alterar arquivos ou projetos."), 409
+        is_cancel = request.path.startswith("/api/animation/jobs/") and request.path.endswith("/cancel")
+        if not is_cancel and owner_render_busy(owner_id):
+            return jsonify(error="Aguarde a renderização terminar antes de alterar arquivos ou projetos."), 409
     return None
 
 
@@ -327,6 +438,12 @@ def health():
                 "pipeline": ["denoise", "sharpen", "motion_interpolation"],
             },
         ],
+        animation={
+            "available": ANIMATION_CLI.is_file(),
+            "public_path": "/animation",
+            "schema": "sister.animation/1.0",
+            "package_extension": ".sisvideo",
+        },
     )
 
 
@@ -348,10 +465,14 @@ def manage_video_records(record_id=None, action=None):
         return jsonify(error="Origem não permitida."), 403
     if request.method == "GET":
         data, failed = video_records("list")
+        if not failed and isinstance(data, dict):
+            data["records"] = [r for r in data.get("records", []) if r.get("kind", "video") != "animation"]
         return jsonify(data), data.get("status", 503) if failed else 200
     operation = {"PATCH":"rename", "DELETE":"delete"}.get(request.method, action or "create")
     if operation not in ("create", "open", "rename", "duplicate", "delete"):
         return jsonify(error="Ação inválida."), 400
+    if owner_render_busy(current_user_id()):
+        return jsonify(error="Aguarde o render terminar antes de trocar ou alterar projetos."), 409
     with state_lock:
         if render_state["status"] == "running":
             return jsonify(error="Aguarde o render terminar antes de trocar ou alterar projetos."), 409
@@ -388,6 +509,8 @@ def start_render():
     except (ValueError, FileNotFoundError, TypeError, KeyError) as exc:
         return jsonify(error=str(exc)), 400
 
+    if owner_render_busy(current_user_id()):
+        return jsonify(error="Já existe um render em andamento."), 409
     with state_lock:
         if render_state["status"] == "running":
             return jsonify(error="Já existe um render em andamento."), 409
@@ -754,6 +877,334 @@ def delete_video():
             returncode=None,
         )
     return jsonify(ok=True)
+
+
+def _check_same_origin():
+    origin = request.headers.get("Origin")
+    if origin is not None and origin != request.host_url.rstrip("/"):
+        return jsonify(error="Origem não permitida."), 403
+    return None
+
+
+def _animation_worker(
+    users_root: Path,
+    owner_id: str,
+    project_id: str,
+    job_id: str,
+    mode: str,
+    revision: int,
+    options: dict[str, Any],
+) -> None:
+    jobs_dir = users_root / owner_id / ".animation-jobs"
+    job_file = jobs_dir / f"{job_id}.json"
+    cancel_file = jobs_dir / f"{job_id}.cancel"
+    cmd = [
+        str(ANIMATION_CLI),
+        "render",
+        str(users_root),
+        owner_id,
+        project_id,
+        "--mode",
+        mode,
+        "--job-file",
+        str(job_file),
+        "--cancel-file",
+        str(cancel_file),
+    ]
+    if isinstance(options.get("codec"), str) and options["codec"]:
+        cmd.extend(["--codec", options["codec"]])
+    if isinstance(options.get("acceleration"), str) and options["acceleration"]:
+        cmd.extend(["--acceleration", options["acceleration"]])
+
+    try:
+        # Lifecycle, snapshots, progress, cancellation and recovery belong to C++.
+        process = subprocess.Popen(
+            cmd, cwd=CODE_ROOT, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        with animation_jobs_lock:
+            active_animation_procs[job_id] = process
+        process.wait()
+    except OSError:
+        # Transport failure before the engine could start.
+        _write_private_json(job_file, {
+            "job_id": job_id, "project_id": project_id, "mode": mode,
+            "status": "error", "error": "Falha ao iniciar motor de animação.",
+            "code": "launch_failed", "revision": revision,
+        })
+    finally:
+        with animation_jobs_lock:
+            active_animation_procs.pop(job_id, None)
+            active_animation_owners.pop(job_id, None)
+
+
+@app.get("/animation")
+@app.get("/animation.html")
+def animation_page():
+    return render_template("animation.html")
+
+
+@app.get("/api/animation/projects")
+def list_animation_projects():
+    base_user_root()
+    owner_id = current_user_id()
+    jobs = reconcile_animation_jobs(owner_id)
+    active_job = next((_sanitize_job(j) for j in jobs if j.get("status") == "running"), None)
+    if not VIDEO_RECORDS.is_file():
+        return jsonify(error="Catálogo indisponível. Compile sister_video_records."), 503
+    data, failed = video_records("list")
+    if failed:
+        return jsonify(data), data.get("status", 503)
+    records = [r for r in data.get("records", []) if r.get("kind") == "animation"]
+    return jsonify(records=records, active_job=active_job)
+
+
+@app.post("/api/animation/import")
+def import_animation_package():
+    origin_err = _check_same_origin()
+    if origin_err is not None:
+        return origin_err
+    base_user_root()
+    owner_id = current_user_id()
+    if not ANIMATION_CLI.is_file():
+        return jsonify(error="Motor de animação indisponível."), 503
+
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify(error="Selecione um pacote .sisvideo."), 400
+    if not uploaded.filename.lower().endswith(".sisvideo"):
+        return jsonify(error="Use um pacote com extensão .sisvideo."), 400
+
+    staging_dir = USERS_ROOT / owner_id / ".animation-staging"
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(staging_dir, 0o700)
+    tmp_pkg = staging_dir / f"upload-{secrets.token_hex(12)}.sisvideo"
+
+    total = 0
+    try:
+        fd = os.open(tmp_pkg, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        try:
+            while True:
+                chunk = uploaded.stream.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > ANIMATION_MAX_UPLOAD_BYTES:
+                    return jsonify(error="O pacote .sisvideo excede o limite de 150 MiB."), 413
+                os.write(fd, chunk)
+        finally:
+            os.close(fd)
+
+        args = ["import", str(USERS_ROOT), owner_id, str(tmp_pkg)]
+        title_override = (request.form.get("title") or "").strip()
+        if title_override:
+            args.extend(["--title", title_override])
+        allow_dup = (request.form.get("allow_duplicate") or "").lower() in {"1", "true", "yes"}
+        if allow_dup:
+            args.append("--allow-duplicate")
+
+        data, failed = animation_cli(args, timeout=120)
+        if failed:
+            return jsonify(_public_animation_project(data)), data.get("status", 400)
+        return jsonify(_public_animation_project(data)), 201
+    finally:
+        tmp_pkg.unlink(missing_ok=True)
+
+
+@app.get("/api/animation/projects/<project_id>")
+def get_animation_project(project_id: str):
+    if not HEX32_PATTERN.fullmatch(project_id):
+        return jsonify(error="Projeto de animação não encontrado."), 404
+    base_user_root()
+    owner_id = current_user_id()
+    reconcile_animation_jobs(owner_id)
+    data, failed = animation_cli(["inspect", str(USERS_ROOT), owner_id, project_id])
+    if failed:
+        return jsonify(_public_animation_project(data)), data.get("status", 404)
+    return jsonify(_public_animation_project(data))
+
+
+@app.patch("/api/animation/projects/<project_id>")
+def patch_animation_project(project_id: str):
+    origin_err = _check_same_origin()
+    if origin_err is not None:
+        return origin_err
+    if not HEX32_PATTERN.fullmatch(project_id):
+        return jsonify(error="Projeto de animação não encontrado."), 404
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="Corpo JSON inválido."), 400
+    base_user_root()
+    owner_id = current_user_id()
+    data, failed = animation_cli(["update", str(USERS_ROOT), owner_id, project_id], payload=payload)
+    if failed:
+        return jsonify(_public_animation_project(data)), data.get("status", 400)
+    return jsonify(_public_animation_project(data))
+
+
+@app.post("/api/animation/projects/<project_id>/duplicate")
+def duplicate_animation_project(project_id: str):
+    origin_err = _check_same_origin()
+    if origin_err is not None:
+        return origin_err
+    if not HEX32_PATTERN.fullmatch(project_id):
+        return jsonify(error="Projeto de animação não encontrado."), 404
+    base_user_root()
+    resolved, r_failed = video_records("resolve", project_id)
+    if r_failed:
+        return jsonify(resolved), resolved.get("status", 404)
+    if resolved.get("kind") != "animation":
+        return jsonify(error="O registro selecionado não é uma animação."), 400
+    data, failed = video_records("duplicate", project_id, request.get_json(silent=True))
+    return jsonify(data), data.get("status", 400) if failed else 200
+
+
+@app.delete("/api/animation/projects/<project_id>")
+def delete_animation_project(project_id: str):
+    origin_err = _check_same_origin()
+    if origin_err is not None:
+        return origin_err
+    if not HEX32_PATTERN.fullmatch(project_id):
+        return jsonify(error="Projeto de animação não encontrado."), 404
+    base_user_root()
+    resolved, r_failed = video_records("resolve", project_id)
+    if r_failed:
+        return jsonify(resolved), resolved.get("status", 404)
+    if resolved.get("kind") != "animation":
+        return jsonify(error="O registro selecionado não é uma animação."), 400
+    data, failed = video_records("delete", project_id, request.get_json(silent=True))
+    return jsonify(data), data.get("status", 400) if failed else 200
+
+
+def _start_animation_render(project_id: str, mode: str):
+    origin_err = _check_same_origin()
+    if origin_err is not None:
+        return origin_err
+    if not HEX32_PATTERN.fullmatch(project_id):
+        return jsonify(error="Projeto de animação não encontrado."), 404
+    if not ANIMATION_CLI.is_file():
+        return jsonify(error="Motor de animação indisponível."), 503
+    base_user_root()
+    owner_id = current_user_id()
+    if owner_render_busy(owner_id):
+        return jsonify(error="Já existe uma renderização em andamento."), 409
+
+    options = request.get_json(silent=True) or {}
+    if not isinstance(options, dict):
+        return jsonify(error="Opções inválidas."), 400
+    initial_job, failed = animation_cli(["job-create", str(USERS_ROOT), owner_id, project_id, mode])
+    if failed:
+        return jsonify(initial_job), initial_job.get("status", 503)
+    job_id = initial_job["job_id"]
+    revision = initial_job["revision"]
+    with animation_jobs_lock:
+        active_animation_owners[job_id] = owner_id
+
+    thread = threading.Thread(
+        target=_animation_worker,
+        args=(USERS_ROOT, owner_id, project_id, job_id, mode, revision, options),
+        daemon=True,
+    )
+    thread.start()
+    return jsonify(_sanitize_job(initial_job)), 202
+
+
+@app.post("/api/animation/projects/<project_id>/preview")
+def start_animation_preview(project_id: str):
+    return _start_animation_render(project_id, "preview")
+
+
+@app.post("/api/animation/projects/<project_id>/render")
+def start_animation_render(project_id: str):
+    return _start_animation_render(project_id, "final")
+
+
+@app.get("/api/animation/jobs/<job_id>")
+def get_animation_job(job_id: str):
+    if not HEX32_PATTERN.fullmatch(job_id):
+        return jsonify(error="Trabalho de animação não encontrado."), 404
+    base_user_root()
+    owner_id = current_user_id()
+    reconcile_animation_jobs(owner_id)
+    job_file = animation_jobs_dir(owner_id) / f"{job_id}.json"
+    if not job_file.is_file() or job_file.is_symlink():
+        return jsonify(error="Trabalho de animação não encontrado."), 404
+    try:
+        data = json.loads(job_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return jsonify(error="Estado do trabalho indisponível."), 503
+    return jsonify(_sanitize_job(data))
+
+
+@app.post("/api/animation/jobs/<job_id>/cancel")
+def cancel_animation_job(job_id: str):
+    origin_err = _check_same_origin()
+    if origin_err is not None:
+        return origin_err
+    if not HEX32_PATTERN.fullmatch(job_id):
+        return jsonify(error="Trabalho de animação não encontrado."), 404
+    base_user_root()
+    owner_id = current_user_id()
+    result, failed = animation_cli(["job-cancel", str(USERS_ROOT), owner_id, job_id])
+    return jsonify(result), result.get("status", 503) if failed else 200
+
+
+@app.get("/api/animation/projects/<project_id>/output")
+def get_animation_output(project_id: str):
+    if not HEX32_PATTERN.fullmatch(project_id):
+        return jsonify(error="Projeto de animação não encontrado."), 404
+    kind = (request.args.get("kind") or "final").lower()
+    if kind not in {"preview", "final"}:
+        return jsonify(error="Tipo de saída inválido."), 400
+    base_user_root()
+    owner_id = current_user_id()
+    resolved, r_failed = video_records("resolve", project_id)
+    if r_failed:
+        return jsonify(resolved), resolved.get("status", 404)
+    if resolved.get("kind") != "animation":
+        return jsonify(error="O registro selecionado não é uma animação."), 400
+
+    outputs_dir = Path(resolved["workspace"]) / "animation" / "outputs"
+    if request.args.get("format") == "report":
+        report_file = outputs_dir / f"{kind}.report.json"
+        if not report_file.is_file() or report_file.is_symlink():
+            return jsonify(error="Relatório ainda não disponível."), 404
+        data = json.loads(report_file.read_text(encoding="utf-8"))
+        resp = jsonify(_public_animation_report(data))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
+
+    mp4_file = outputs_dir / f"{kind}.mp4"
+    if not mp4_file.is_file() or mp4_file.is_symlink():
+        return jsonify(error="Vídeo de animação ainda não disponível."), 404
+    download = request.args.get("download", "").lower() in {"1", "true", "yes"}
+    resp = send_file(
+        str(mp4_file),
+        mimetype="video/mp4",
+        conditional=True,
+        as_attachment=download,
+        download_name=f"sister-studio-animation-{kind}.mp4",
+    )
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@app.get("/api/animation/projects/<project_id>/assets/<asset_id>")
+def get_animation_asset(project_id: str, asset_id: str):
+    if not HEX32_PATTERN.fullmatch(project_id) or not ASSET_ID_PATTERN.fullmatch(asset_id):
+        return jsonify(error="Ativo não encontrado."), 404
+    base_user_root()
+    owner_id = current_user_id()
+    data, failed = animation_cli(["asset-path", str(USERS_ROOT), owner_id, project_id, asset_id])
+    if failed:
+        return jsonify(data), data.get("status", 404)
+    asset_path = Path(data["path"])
+    if not asset_path.is_file():
+        return jsonify(error="Ativo não encontrado."), 404
+    resp = send_file(str(asset_path), mimetype=data.get("mime", "application/octet-stream"), conditional=True)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 if __name__ == "__main__":

@@ -833,3 +833,47 @@ o selecionado; não contém título ou mídia. As
 verificações por proprietário/LAN permanecem. Contrato `studio_records_v1.json`
 registra limites e concorrência. Não há nova porta, banco, modelo, catálogo global
 ou consumidor. Não são gravados nomes, títulos ou conteúdos em logs novos.
+
+## Animação local por takes e camadas (ANIMATION-EXP00-A)
+
+Por solicitação do operador nesta sessão, o Studio acrescenta a subseção
+**Animation** na porta existente `18014` para importar pacotes declarativos
+`.sisvideo`, editar takes/camadas/keyframes em C++20 e renderizar MP4 local.
+
+1. **Inventário e classificação:** pacotes `.sisvideo`, imagens PNG/JPEG, áudios
+   WAV/OGG, manifestos, metadados de proveniência declarados (`source`,
+   `artist`, `license`, `notes`), prévias e MP4s finais são **conteúdo e mídia**
+   restritos (podem conter dados pessoais, vozes ou direitos de terceiros).
+   Hashes SHA-256, relatórios técnicos e estados de trabalho em
+   `var/video/users/<owner>/.animation-jobs/` são derivados operacionais sem
+   exposição de caminhos internos na API.
+2. **Finalidade e base autorizativa:** finalidade local e específica de compor e
+   codificar animações por camadas a partir de materiais explicitamente
+   importados pelo operador. O operador solicitante é o responsável pela
+   decisão local; a base legal aplicável a vozes, imagens ou obras de terceiros
+   permanece sob responsabilidade do controlador. Não há chamada a ChatGPT,
+   APIs externas, busca automática de vozes, download de modelos ou envio ao
+   SisTer.
+3. **Contrato da API:** delimitado por `contracts/animation_package_v1.json` e
+   `contracts/studio_records_v1.json`.
+4. **Retenção e eliminação:** pacotes importados, ativos, revisões, prévias e
+   MP4s finais permanecem sob `var/video/users/<owner>/projects/<id>/animation/`
+   até exclusão explícita do projeto pelo operador, que remove o conjunto
+   completo sem alterar originais externos ao Studio. Temporários de staging,
+   extração, trabalho e cancelamento são eliminados na conclusão, falha,
+   cancelamento ou recuperação de reinício.
+5. **Ameaças e controles:** validação estrita do ZIP via `libarchive` sem
+   scripts/executáveis, recusa de ZIP criptografado, path traversal, symlinks,
+   hardlinks, arquivos não declarados e bombas de descompactação (150 MiB
+   compactado, 500 MiB extraído, 1000 entradas, 32 MP por imagem, 60 takes, 16
+   camadas, 180 s, 64 MP somados entre as imagens); validação real de mídia por `ffprobe` e decodificação;
+   execução de FFmpeg sem shell; verificação de `Origin` em mutações; fronteira
+   LAN confiável existente; isolamento por proprietário técnico e `sessionStorage`
+   na aba.
+6. **Exercício de direitos:** o operador pode listar, consultar, editar
+   revisões, exportar/baixar MP4 e relatórios e excluir permanentemente projetos
+   e derivados pela interface ou rotas da API. Cópias exportadas ficam sob
+   responsabilidade do destino.
+7. **Registro de decisão e responsável aprovador:** implementação experimental
+   solicitada pelo operador em 17/12/2026 (`ANIMATION-EXP00-A`), pendente de
+   homologação visual e de aceitação final antes de qualquer publicação externa.

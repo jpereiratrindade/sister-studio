@@ -16,7 +16,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ libssl-dev nlohmann-json3-dev ffmpeg curl curl
+          sudo apt-get install -y cmake ninja-build g++ libssl-dev nlohmann-json3-dev libarchive-dev ffmpeg curl
 
       - uses: actions/setup-python@v5
         with:
