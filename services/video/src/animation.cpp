@@ -173,13 +173,15 @@ RgbaImage decode_image_asset(const fs::path& asset_path, const fs::path& work_di
 
     const auto raw = run_capture_stdout_bytes(
         {ffmpeg_exe, "-nostdin", "-v", "error", "-i", asset_path.string(), "-frames:v", "1", "-f", "rawvideo",
-         "-pixel_format", "rgba", "pipe:1"},
+         "-pix_fmt", "rgba", "pipe:1"},
         work_dir, 60);
 
     const std::size_t expected = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4ULL;
     if (raw.size() != expected) {
         throw sister::animation::AnimationError(400, "image_decode_mismatch",
-                                                "Tamanho RGBA inesperado ao decodificar imagem.");
+                                                "Tamanho RGBA inesperado ao decodificar imagem " + asset_path.filename().string() +
+                                                    ": esperados " + std::to_string(expected) +
+                                                    " bytes, recebidos " + std::to_string(raw.size()) + ".");
     }
     return make_premultiplied_rgba(width, height, raw);
 }

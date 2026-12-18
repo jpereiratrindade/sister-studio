@@ -24,17 +24,19 @@ RECORDS_BIN = Path(os.environ.get("SISTER_VIDEO_RECORDS_BIN", str(ROOT / "apps/a
 OWNER = "00000000-0000-4000-8000-000000000001"
 
 
-def encode_rgba_png(width: int, height: int, rgba: bytes) -> bytes:
+def encode_png(width: int, height: int, pixels: bytes, channels: int = 4) -> bytes:
+    assert channels in (3, 4)
+    assert len(pixels) == width * height * channels
     def chunk(tag: bytes, payload: bytes) -> bytes:
         crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
         return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
 
-    stride = width * 4
+    stride = width * channels
     raw = bytearray()
     for y in range(height):
         raw.append(0)
-        raw.extend(rgba[y * stride : (y + 1) * stride])
-    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        raw.extend(pixels[y * stride : (y + 1) * stride])
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6 if channels == 4 else 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
 
 
@@ -74,9 +76,11 @@ def make_wav_bytes(duration_s: float = 2.0, freq: float = 440.0) -> bytes:
 
 def build_synthetic_sisvideo(dest: Path, with_audio: bool = True) -> None:
     w, h = 960, 540
-    bg_png = encode_rgba_png(w, h, make_solid_rgba(w, h, 12, 30, 90, 255))
-    mid_png = encode_rgba_png(w, h, make_marker_rgba(w, h, w // 2, h // 2, 24, (20, 230, 40, 255)))
-    fg_png = encode_rgba_png(w, h, make_marker_rgba(w, h, w // 2, h // 2, 10, (240, 30, 30, 255)))
+    # Real imports can mix opaque RGB PNGs and RGBA transparency layers.
+    # Regression: the image decoder must explicitly convert RGB24 to RGBA.
+    bg_png = encode_png(w, h, bytes([12, 30, 90]) * (w * h), channels=3)
+    mid_png = encode_png(w, h, make_marker_rgba(w, h, w // 2, h // 2, 24, (20, 230, 40, 255)))
+    fg_png = encode_png(w, h, make_marker_rgba(w, h, w // 2, h // 2, 10, (240, 30, 30, 255)))
 
     assets = [
         {"id": "bg", "path": "assets/bg.png", "kind": "image"},
