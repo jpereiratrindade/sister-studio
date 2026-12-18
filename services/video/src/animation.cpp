@@ -6,6 +6,8 @@
 #include <cerrno>
 #include <chrono>
 #include <cmath>
+#include <numbers>
+#include <utility>
 #include <csignal>
 #include <cstring>
 #include <fcntl.h>
@@ -292,17 +294,34 @@ AudioMixReport mix_audio_tracks(const sister::animation::Manifest& manifest,
                             kSampleRate)));
 
         const float gain = static_cast<float>(track.gain);
-        for (std::size_t i = 0; i < audio_frames; ++i) {
+        const auto samples_per_frame = static_cast<std::size_t>(kSampleRate / timeline.fps);
+        const auto source_start = static_cast<std::size_t>(track.source_frame) * samples_per_frame;
+        if (manifest.schema == "sister.animation/2.0" && source_start >= audio_frames)
+            throw sister::animation::AnimationError(400, "invalid_audio_source", "Offset de áudio fora do ativo: " + track.asset);
+        const std::size_t available = audio_frames > source_start ? audio_frames - source_start : 0;
+        if (available == 0 || start_audio_frame >= total_frames_audio) continue;
+        std::size_t count = total_frames_audio - start_audio_frame;
+        if (track.duration_frames > 0) count = std::min(count, static_cast<std::size_t>(track.duration_frames) * samples_per_frame);
+        if (!track.loop) count = std::min(count, available);
+        const auto fade_in = static_cast<std::size_t>(track.fade_in_frames) * samples_per_frame;
+        const auto fade_out = static_cast<std::size_t>(track.fade_out_frames) * samples_per_frame;
+        const float left_gain = gain * static_cast<float>(1 - std::max(0.0, track.pan));
+        const float right_gain = gain * static_cast<float>(1 + std::min(0.0, track.pan));
+        for (std::size_t i = 0; i < count; ++i) {
             const std::size_t dst_frame = start_audio_frame + i;
             if (dst_frame >= total_frames_audio) {
                 break;
             }
             float l = 0.0f;
             float r = 0.0f;
-            std::memcpy(&l, raw_bytes.data() + (i * 2ULL) * sizeof(float), sizeof(float));
-            std::memcpy(&r, raw_bytes.data() + (i * 2ULL + 1ULL) * sizeof(float), sizeof(float));
-            mix_buffer[dst_frame * 2ULL] += l * gain;
-            mix_buffer[dst_frame * 2ULL + 1ULL] += r * gain;
+            const std::size_t src_index = source_start + (track.loop ? i % available : i);
+            std::memcpy(&l, raw_bytes.data() + (src_index * 2ULL) * sizeof(float), sizeof(float));
+            std::memcpy(&r, raw_bytes.data() + (src_index * 2ULL + 1ULL) * sizeof(float), sizeof(float));
+            double env = 1;
+            if (fade_in) env = std::min(env, double(i) / fade_in);
+            if (fade_out) env = std::min(env, double(count - 1 - i) / fade_out);
+            mix_buffer[dst_frame * 2ULL] += l * left_gain * static_cast<float>(env);
+            mix_buffer[dst_frame * 2ULL + 1ULL] += r * right_gain * static_cast<float>(env);
         }
         ++report.tracks_mixed;
     }
@@ -387,10 +406,123 @@ RgbaImage make_premultiplied_rgba(int width, int height, const std::vector<std::
     return img;
 }
 
+namespace {
+
+using Pixel = std::array<double, 4>;
+
+Pixel sample_premul(const RgbaImage& img, double x, double y) {
+    // Guard before conversion to integer (tiny scales, off-screen actors).
+    if (x <= -1.0 || y <= -1.0 || x >= img.width || y >= img.height) return {};
+    const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
+    const double fx = x - ix, fy = y - iy;
+    Pixel sum{};
+    for (int j = 0; j < 2; ++j) for (int i = 0; i < 2; ++i) {
+        const int sx = ix + i, sy = iy + j;
+        if (sx < 0 || sx >= img.width || sy < 0 || sy >= img.height) continue;
+        const double weight = (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
+        const auto off = (static_cast<std::size_t>(sy) * img.width + sx) * 4;
+        for (int c = 0; c < 4; ++c) sum[c] += img.premul_rgba[off + c] * weight;
+    }
+    return sum;
+}
+
+std::uint8_t cinema_byte(double v) {
+    return static_cast<std::uint8_t>(std::clamp(std::lround(v), 0L, 255L));
+}
+
+void composite_cinematic(int width, int height, const sister::animation::ResolvedFrame& frame,
+                         double sx, double sy, const std::unordered_map<std::string, RgbaImage>& images,
+                         std::vector<std::uint8_t>& out) {
+    out.assign(static_cast<std::size_t>(width) * height * 4, 0);
+    for (std::size_t i = 3; i < out.size(); i += 4) out[i] = 255;
+    for (const auto& l : frame.layers) {
+        if (l.opacity <= 0 || l.scale <= 0) continue;
+        const auto it = images.find(l.asset);
+        if (it == images.end()) continue;
+        const auto& img = it->second;
+        if (img.width <= 0 || img.height <= 0) continue;
+        const double x = width * 0.5 + l.x * sx, y = height * 0.5 + l.y * sy;
+        const double eff = l.scale * (l.native_fit ? sx : std::max(double(width) / img.width, double(height) / img.height));
+        const double a = l.rotation * std::numbers::pi / 180.0;
+        const double cs = std::cos(a), sn = std::sin(a);
+        const double px = img.width * l.pivot_x, py = img.height * l.pivot_y;
+        const double wind = l.wind_offset * sx;
+        const double blur = l.blur * sx;
+        // A soft ground-contact ellipse is intentionally not a simulated 3D cast shadow.
+        if (l.shadow.opacity > 0) {
+            const auto& sh = l.shadow;
+            const double mx = x + sh.x * l.scale * sx, my = y + sh.y * l.scale * sy;
+            const double rx = sh.radius_x * l.scale * sx, ry = sh.radius_y * l.scale * sy;
+            for (int yy = std::max(0, int(std::floor(my - ry))); yy < std::min(height, int(std::ceil(my + ry))); ++yy)
+                for (int xx = std::max(0, int(std::floor(mx - rx))); xx < std::min(width, int(std::ceil(mx + rx))); ++xx) {
+                    const double u = (xx + 0.5 - mx) / rx, v = (yy + 0.5 - my) / ry;
+                    const double d = std::max(0.0, 1.0 - u*u - v*v);
+                    const double factor = 1.0 - sh.opacity * l.opacity * d*d;
+                    auto* dst = &out[(static_cast<std::size_t>(yy) * width + xx) * 4];
+                    for (int c = 0; c < 3; ++c) dst[c] = cinema_byte(dst[c] * factor);
+                }
+        }
+        // Clip rotated bounds, including the sampling fringe, wind and soft-focus radius.
+        double minx = x, maxx = x, miny = y, maxy = y;
+        for (double cx : {-px, img.width - px}) for (double cy : {-py, img.height - py}) {
+            const double dx = x + eff * (cs * cx - sn * cy), dy = y + eff * (sn * cx + cs * cy);
+            minx = std::min(minx, dx); maxx = std::max(maxx, dx);
+            miny = std::min(miny, dy); maxy = std::max(maxy, dy);
+        }
+        const double pad = std::abs(wind) + blur + 2 * eff + 2;
+        const int x0 = int(std::clamp(std::floor(minx - pad), 0.0, double(width)));
+        const int x1 = int(std::clamp(std::ceil(maxx + pad), 0.0, double(width)));
+        const int y0 = int(std::clamp(std::floor(miny - pad), 0.0, double(height)));
+        const int y1 = int(std::clamp(std::ceil(maxy + pad), 0.0, double(height)));
+        const double inv = 1.0 / eff;
+        for (int yy = y0; yy < y1; ++yy) for (int xx = x0; xx < x1; ++xx) {
+            const double dx = xx + 0.5 - x, dy = yy + 0.5 - y;
+            double u = px + (cs * dx + sn * dy) * inv - 0.5;
+            const double v = py + (-sn * dx + cs * dy) * inv - 0.5;
+            // Bottom anchored bend: top moves, roots stay fixed. Work in local image coordinates.
+            const double h = std::clamp(1.0 - (v + 0.5) / img.height, 0.0, 1.0);
+            u -= wind * inv * h * h;
+            auto p = sample_premul(img, u, v);
+            if (blur > 0) {
+                const double r = blur * inv;
+                for (const auto& [ox, oy] : std::array<std::pair<double,double>,4>{{{r,0},{-r,0},{0,r},{0,-r}}}) {
+                    const auto q = sample_premul(img, u + ox, v + oy);
+                    for (int c = 0; c < 4; ++c) p[c] += q[c];
+                }
+                for (double& value : p) value *= 0.2;
+            }
+            const double alpha = p[3] * l.opacity;
+            if (alpha <= 0.001) continue;
+            auto* dst = &out[(static_cast<std::size_t>(yy) * width + xx) * 4];
+            for (int c = 0; c < 3; ++c)
+                dst[c] = cinema_byte(std::min(p[3], p[c] * l.light) * l.opacity + dst[c] * (1 - alpha / 255.0));
+        }
+    }
+    const auto& g = frame.look;
+    if (g.exposure == 0 && g.contrast == 1 && g.saturation == 1 && g.warmth == 0 && g.vignette == 0) return;
+    const double exposure = std::exp2(g.exposure);
+    for (int yy = 0; yy < height; ++yy) for (int xx = 0; xx < width; ++xx) {
+        auto* p = &out[(static_cast<std::size_t>(yy) * width + xx) * 4];
+        const double lum = 0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2];
+        const double u = (xx + 0.5) / width * 2 - 1, v = (yy + 0.5) / height * 2 - 1;
+        const double falloff = 1 - 0.6 * g.vignette * std::min(1.0, (u*u + v*v)*0.5);
+        for (int c = 0; c < 3; ++c) {
+            const double tint = c == 0 ? 1 + 0.20*g.warmth : c == 2 ? 1 - 0.20*g.warmth : 1.0;
+            const double value = ((lum + (p[c] - lum)*g.saturation)*exposure*tint - 128)*g.contrast + 128;
+            p[c] = cinema_byte(value * falloff);
+        }
+    }
+}
+} // namespace
+
 void composite_frame(int target_width, int target_height, const sister::animation::ResolvedFrame& frame,
                      double coord_scale_x, double coord_scale_y,
                      const std::unordered_map<std::string, RgbaImage>& images,
                      std::vector<std::uint8_t>& out_rgba) {
+    if (frame.cinematic) {
+        composite_cinematic(target_width, target_height, frame, coord_scale_x, coord_scale_y, images, out_rgba);
+        return;
+    }
     const std::size_t pixel_count = static_cast<std::size_t>(target_width) * static_cast<std::size_t>(target_height);
     out_rgba.resize(pixel_count * 4ULL);
     for (std::size_t i = 0; i < pixel_count; ++i) {
@@ -800,6 +932,7 @@ nlohmann::json render_animation(const sister::animation::Manifest& manifest,
                 {"frames", timeline.total_frames},
                 {"duration_seconds", timeline.duration_seconds},
                 {"raw_frames_sha256", raw_frames_sha256},
+                {"animation_schema", manifest.schema},
                 {"output_sha256", sister::animation::sha256_file(output_mp4)},
                 {"output_bytes", fs::file_size(output_mp4)},
                 {"encoder", selection.encoder},

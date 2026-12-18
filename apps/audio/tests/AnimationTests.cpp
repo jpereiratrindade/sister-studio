@@ -91,7 +91,7 @@ void test_manifest_validation() {
 
     {
         auto bad = base;
-        bad["schema"] = "sister.animation/2.0";
+        bad["schema"] = "sister.animation/3.0";
         expect_animation_error([&]() { parse_and_validate_manifest(bad); }, "unsupported_schema", "bad schema");
     }
     {
@@ -252,6 +252,88 @@ void test_compositor_parallax_alpha_and_determinism() {
     require(out1[bg_idx + 0] == 10 && out1[bg_idx + 1] == 20 && out1[bg_idx + 2] == 200, "background preserved");
 }
 
+
+void test_cinema_schema_motion_and_roundtrip() {
+    auto j = valid_manifest_fixture();
+    j["schema"] = "sister.animation/2.0";
+    auto& take = j["takes"][0];
+    auto& child = take["layers"][0];
+    auto& parent = take["layers"][1];
+    parent["keyframes"][0]["rotation"] = 90;
+    parent["motion"] = {{"depth", 0.5}};
+    child["keyframes"][0]["x"] = 10;
+    child["keyframes"][0]["y"] = 0;
+    child["motion"] = {{"parent", "sky-layer"}, {"fit", "native"}, {"easing", "hold"},
+        {"pivot_x", 0.25}, {"pivot_y", 1}, {"wind", {{"amplitude", 12}, {"frequency", 1}, {"phase", 0.25}}},
+        {"cycle", {{"assets", {"clouds", "sky"}}, {"hold_frames", 3}, {"phase_frames", 1}, {"loop", true}}}};
+    take["camera"] = {{{"frame", 0}, {"x", 20}, {"y", 0}, {"zoom", 1}}};
+    take["look"] = {{"warmth", 0.2}, {"saturation", 1.2}};
+    j["audio"][0].update(json{{"pan", -0.5}, {"source_frame", 3}, {"loop", true},
+                                {"duration_frames", 48}, {"fade_in_frames", 2}, {"fade_out_frames", 3}});
+    const auto m = parse_and_validate_manifest(j);
+    const auto canonical = serialize_manifest(m);
+    require(serialize_manifest(parse_and_validate_manifest(canonical)) == canonical, "v2 canonical roundtrip");
+    const auto tl = compile_timeline(m);
+    const auto& f = tl.resolve_frame(0);
+    require(f.cinematic && std::abs(f.look.warmth - 0.2) < 1e-9, "cinematic look");
+    require(std::abs(f.layers[0].x + 10) < 1e-8, "camera depth");
+    require(std::abs(f.layers[1].x + 10) < 1e-8 && std::abs(f.layers[1].y - 10) < 1e-8,
+            "hierarchy pivot rotation and inherited depth");
+    require(f.layers[1].native_fit && f.layers[1].pivot_y == 1, "native actor anchor");
+    require(std::abs(f.layers[1].wind_offset - 12) < 1e-8, "wind phase");
+    require(f.layers[1].asset == "clouds" && tl.resolve_frame(2).layers[1].asset == "sky" &&
+            tl.resolve_frame(5).layers[1].asset == "clouds", "sprite cycle and phase");
+    require(m.audio[0].loop && m.audio[0].duration_frames == 48 && m.audio[0].pan == -0.5, "audio parameters");
+
+    auto bad = j;
+    bad["schema"] = "sister.animation/1.0";
+    expect_animation_error([&] { parse_and_validate_manifest(bad); }, "unsupported_field", "v1 rejects v2 keys");
+    bad = j;
+    bad["takes"][0]["layers"][1]["motion"]["parent"] = "clouds-layer";
+    expect_animation_error([&] { parse_and_validate_manifest(bad); }, "invalid_parent", "parent cycle");
+    bad = j;
+    bad["takes"][0]["layers"][0]["motion"]["cycle"]["assets"][0] = "ambience";
+    expect_animation_error([&] { parse_and_validate_manifest(bad); }, "invalid_sprite_cycle", "audio as pose");
+    bad = j;
+    bad["takes"][0]["layers"][0]["motion"]["wind"]["amplitude"] = 10000;
+    expect_animation_error([&] { parse_and_validate_manifest(bad); }, "invalid_cinematic_field", "wind bounds");
+    bad = j;
+    bad["takes"][0]["layers"][1]["keyframes"][0]["scale"] = 64;
+    bad["takes"][0]["layers"][0]["keyframes"][0]["scale"] = 64;
+    expect_animation_error([&] { compile_timeline(parse_and_validate_manifest(bad)); }, "invalid_world_transform", "scale bounds");
+}
+
+void test_cinema_pixels() {
+    std::vector<std::uint8_t> bg(32*32*4, 255), fg(4*8*4, 0);
+    for (int i = 0; i < 4*8; ++i) {
+        fg[4*i] = 220; fg[4*i+1] = 20; fg[4*i+2] = 20; fg[4*i+3] = 255;
+    }
+    std::unordered_map<std::string,RgbaImage> images{{"bg",make_premultiplied_rgba(32,32,bg)},
+                                                     {"actor",make_premultiplied_rgba(4,8,fg)}};
+    ResolvedFrame f;
+    f.cinematic = true;
+    f.layers = {ResolvedLayer{"bg","bg","",0,0,0,1,1}, ResolvedLayer{"a","actor","",1,0,4,1,1}};
+    auto& actor = f.layers.back();
+    actor.native_fit = true; actor.pivot_y = 1;
+    std::vector<std::uint8_t> before, bent, graded, again;
+    composite_frame(32,32,f,1,1,images,before);
+    auto pixel = [](const std::vector<std::uint8_t>& im, int x, int y, int c) { return im[(y*32+x)*4+c]; };
+    require(pixel(before,15,13,1) == 20 && pixel(before,15,21,1) == 255, "native fit and bottom anchor");
+    actor.wind_offset = 8;
+    composite_frame(32,32,f,1,1,images,bent);
+    require(pixel(bent,15,13,1) == 255 && pixel(bent,21,13,1) < 100, "wind moves tips");
+    require(pixel(bent,15,19,1) == pixel(before,15,19,1), "roots fixed");
+    actor.shadow = {0.8,0,1,6,2};
+    f.look.saturation = 0;
+    composite_frame(32,32,f,1,1,images,graded);
+    composite_frame(32,32,f,1,1,images,again);
+    require(graded == again, "v2 deterministic raw pixels");
+    require(pixel(graded,15,21,0) < 150, "shadow darkens ground");
+    require(pixel(graded,21,13,0) == pixel(graded,21,13,1), "desaturation");
+    actor.wind_offset = 0; actor.rotation = 90; f.look = {}; actor.shadow = {};
+    composite_frame(32,32,f,1,1,images,again);
+    require(pixel(again,21,19,1) == 20 && pixel(again,15,13,1) == 255, "rotation around bottom pivot");
+}
 } // namespace
 
 int main() {
@@ -259,6 +341,8 @@ int main() {
         test_manifest_validation();
         test_timeline_interpolation_and_boundaries();
         test_compositor_parallax_alpha_and_determinism();
+        test_cinema_schema_motion_and_roundtrip();
+        test_cinema_pixels();
         std::cout << "AnimationTests passed.\n";
         return 0;
     } catch (const std::exception& exc) {

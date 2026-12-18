@@ -26,7 +26,7 @@ RenderPlan build_render_plan(const Manifest& m, const Timeline& t, RenderMode mo
         plan.media_policy = {{"container", "mp4"},
                              {"codec", "auto"},
                              {"acceleration", "auto"},
-                             {"quality", "balanced"},
+                             {"quality", m.schema == "sister.animation/2.0" ? "quality" : "balanced"},
                              {"purpose", "distribution"}};
     }
 

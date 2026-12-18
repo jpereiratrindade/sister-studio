@@ -1,0 +1,33 @@
+{
+  "schema": "sister.animation/2.0",
+  "status": "experimental",
+  "experiment": "ANIMATION-EXP00-B-CINEMA",
+  "base": "contracts/animation_package_v1.json",
+  "compatibility": "Same ZIP, inventory, image/audio types, storage, routes and bounds as 1.0. Version 1.0 retains its parser, serialization and compositor. No execution, remote media or new service.",
+  "semantics": {
+    "coordinates": "Canvas pixels at declared resolution; origin canvas center; positive Y down. Sprite native fit uses source pixels at declared resolution, cover retains original fitting. Preview scales all canvas pixels equally.",
+    "keyframes_optional": {"rotation": "Clockwise degrees [-3600,3600], linearly interpolated unless motion.easing changes interpolation."},
+    "take_optional": {
+      "camera": "Array of {frame,x,y,zoom}; frame 0 first, increasing, within take. x [-1920,1920], y [-1080,1080], zoom [0.5,2]; smoothstep interpolation.",
+      "look": {"exposure": [-2,2], "contrast": [0.25,2], "saturation": [0,2], "warmth": [-1,1], "vignette": [0,1]}
+    },
+    "layer_motion_optional": {
+      "parent": "ID of earlier-z layer in same take; child offsets are local to parent's pivot, inherit rotation, scale, opacity and depth. Strictly earlier z prohibits cycles. Accumulated scales [0.001,64], positions +/- 1000000.",
+      "fit": ["cover", "native"],
+      "easing": ["linear", "smooth", "hold"],
+      "pivot_x": [0,1],
+      "pivot_y": [0,1],
+      "depth": [0,1.5],
+      "light": [0,2],
+      "blur": [0,8],
+      "cycle": {"assets": "1..64 declared image IDs, aligned poses", "hold_frames": [1,240], "phase_frames": [0,15359], "loop": "bool, true by default"},
+      "wind": {"amplitude": [0,120], "frequency": [0,8], "phase": [0,1]},
+      "shadow": {"opacity": [0,0.85], "x": [-1920,1920], "y": [-1080,1080], "radius_x": [1,960], "radius_y": [1,540]}
+    },
+    "audio_optional": {"source_frame": [0,5400], "duration_frames": "0=remaining source/project; otherwise <= remaining project frames", "fade_in_frames": "0..remaining project frames", "fade_out_frames": "0..remaining project frames", "pan": [-1,1], "loop": "boolean, defaults false"},
+    "neutral_defaults": "Omitted cinematic values are neutral: x/y/rotation/wind/shadow/blur/exposure/warmth/vignette/pan/fades/source offset=0, zoom/scale/depth/light/contrast/saturation=1, pivots=.5, fit=cover, easing=linear. Existing v1 required fields remain required.",
+    "limits": "No automatic 3D, inverse kinematics, optical flow, physical collisions, volumetric lighting, true cast shadow, anti-alias/temporal motion blur, automatic segmentation or 4K added. Wind is a local sinusoidal horizontal bend anchored at bottom; shadow is a soft ground ellipse; blur is five-tap soft focus; look is an RGB display-space grade.",
+    "occlusion": "Existing ascending z premultiplied alpha, use transparent foreground assets to occlude actors. Skeletal motion is declarative FK only: separated artwork and accurate pivots must be supplied.",
+    "audio_sync": "Frame-accurate starts/trims and explicit loops/gain/fades/stereo balance; no automatic hoof contact detection or Sound Lab calls."
+  }
+}

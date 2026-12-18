@@ -896,6 +896,7 @@ nlohmann::json update_animation_project(const fs::path& users_root, const std::s
         }
     }
 
+    (void)compile_timeline(updated); // Reject invalid accumulated transforms before committing the revision.
     const auto canonical = serialize_manifest(updated);
     write_atomic_0600(project_dir / "animation/manifest.json", canonical.dump(2) + "\n");
 

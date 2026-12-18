@@ -39,6 +39,57 @@ struct Keyframe {
     double y{0.0};
     double scale{1.0};
     double opacity{1.0};
+    double rotation{0.0}; // degrees, clockwise in canvas coordinates
+};
+
+struct SpriteCycle {
+    std::vector<std::string> assets;
+    int hold_frames{1};
+    int phase_frames{0};
+    bool loop{true};
+};
+
+struct Wind {
+    double amplitude{0.0}; // canvas pixels at the top of the image
+    double frequency{1.0}; // cycles per second
+    double phase{0.0}; // cycles
+};
+
+struct ContactShadow {
+    double opacity{0.0};
+    double x{0.0};
+    double y{0.0};
+    double radius_x{40.0};
+    double radius_y{10.0};
+};
+
+struct LayerMotion {
+    std::string parent;
+    std::string fit{"cover"};
+    std::string easing{"linear"};
+    double pivot_x{0.5};
+    double pivot_y{0.5};
+    double depth{1.0};
+    double light{1.0};
+    double blur{0.0};
+    SpriteCycle cycle;
+    Wind wind;
+    ContactShadow shadow{};
+};
+
+struct CameraKeyframe {
+    int frame{0};
+    double x{0.0};
+    double y{0.0};
+    double zoom{1.0};
+};
+
+struct CinematicLook {
+    double exposure{0.0}; // stops
+    double contrast{1.0};
+    double saturation{1.0};
+    double warmth{0.0};
+    double vignette{0.0};
 };
 
 struct Layer {
@@ -46,6 +97,7 @@ struct Layer {
     std::string asset;
     int z{0};
     std::vector<Keyframe> keyframes;
+    LayerMotion motion;
 };
 
 struct Take {
@@ -54,6 +106,8 @@ struct Take {
     int frames{0};
     std::string transition_out{"cut"};
     std::vector<Layer> layers;
+    std::vector<CameraKeyframe> camera;
+    CinematicLook look;
 };
 
 struct Asset {
@@ -66,6 +120,12 @@ struct AudioTrack {
     std::string asset;
     int start_frame{0};
     double gain{1.0};
+    int duration_frames{0}; // zero: play to source end (or project end if looping)
+    int source_frame{0};
+    int fade_in_frames{0};
+    int fade_out_frames{0};
+    double pan{0.0};
+    bool loop{false};
 };
 
 struct ProvenanceDecl {
@@ -99,6 +159,14 @@ struct ResolvedLayer {
     double y{0.0};
     double scale{1.0};
     double opacity{1.0};
+    double rotation{0.0};
+    double pivot_x{0.5};
+    double pivot_y{0.5};
+    bool native_fit{false};
+    double wind_offset{0.0};
+    double light{1.0};
+    double blur{0.0};
+    ContactShadow shadow{};
 };
 
 struct ResolvedFrame {
@@ -107,6 +175,8 @@ struct ResolvedFrame {
     int take_frame{0};
     double time_seconds{0.0};
     std::vector<ResolvedLayer> layers; // Sorted ascending by z
+    bool cinematic{false};
+    CinematicLook look;
 };
 
 struct TakeSpan {

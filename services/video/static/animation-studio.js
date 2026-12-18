@@ -338,12 +338,66 @@ function renderTimeline() {
   }
 }
 
+// Advanced declarative controls use the existing revision API. JSON stays data,
+ // never HTML or executable code; server-side validation remains authoritative.
+function cinemaEditor(label, value, onApply) {
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = label;
+  const textarea = document.createElement('textarea');
+  textarea.value = JSON.stringify(value, null, 2);
+  textarea.rows = 7;
+  textarea.style.width = '100%';
+  textarea.setAttribute('aria-label', label);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'anim-btn-sm';
+  button.textContent = 'Aplicar parâmetros';
+  button.onclick = () => {
+    try {
+      const parsed = JSON.parse(textarea.value);
+      onApply(parsed);
+      animDirty = true;
+      toast('Parâmetros aplicados ao rascunho. Salve a revisão antes de renderizar.');
+    } catch (err) {
+      toast('Parâmetros inválidos: ' + err.message);
+    }
+  };
+  details.append(summary, textarea, button);
+  return details;
+}
+
 function renderTakeInspector() {
   const container = $('anim-layers-list');
   container.replaceChildren();
   const take = currentProject.manifest.takes[selectedTakeIndex];
   if (!take) return;
 
+  const cinema = currentProject.manifest.schema === 'sister.animation/2.0';
+  if (!cinema) {
+    const upgrade = document.createElement('button');
+    upgrade.type = 'button';
+    upgrade.className = 'anim-btn-sm';
+    upgrade.textContent = 'Habilitar cinema 2.0 nesta produção';
+    upgrade.onclick = () => {
+      if (!window.confirm('Converter o rascunho ao contrato 2.0? O pacote original será preservado; salvar substituirá o manifesto editável.')) return;
+      currentProject.manifest.schema = 'sister.animation/2.0';
+      animDirty = true;
+      renderTakeInspector();
+      renderAudioList();
+    };
+    container.append(upgrade);
+  } else {
+    container.append(cinemaEditor('Câmera e cor do take', {
+      camera: take.camera || [{frame: 0, x: 0, y: 0, zoom: 1}],
+      look: take.look || {exposure: 0, contrast: 1, saturation: 1, warmth: 0, vignette: 0}
+    }, (obj) => {
+      if (!obj || !Array.isArray(obj.camera) || !obj.look || typeof obj.look !== 'object')
+        throw new Error('Informe camera e look.');
+      take.camera = obj.camera;
+      take.look = obj.look;
+    }));
+  }
   const sorted = [...take.layers].sort((a, b) => a.z - b.z);
   for (const layer of sorted) {
     const card = document.createElement('div');
@@ -361,7 +415,8 @@ function renderTakeInspector() {
     const nameEl = document.createElement('strong');
     nameEl.textContent = layer.id;
     const subEl = document.createElement('small');
-    subEl.textContent = `Ativo: ${layer.asset} · z=${layer.z}`;
+    subEl.textContent = `Ativo: ${layer.asset} · z=${layer.z}` +
+      (cinema && layer.motion?.cycle?.assets?.length ? ` · ${layer.motion.cycle.assets.length} poses` : '');
     titleWrap.append(nameEl, subEl);
 
     const addKfBtn = document.createElement('button');
@@ -381,6 +436,7 @@ function renderTakeInspector() {
         y: last ? last.y : 0,
         scale: last ? last.scale : 1,
         opacity: last ? last.opacity : 1,
+        ...(cinema ? {rotation: last?.rotation ?? 0} : {}),
       });
       animDirty = true;
       renderTakeInspector();
@@ -442,6 +498,37 @@ function renderTakeInspector() {
     });
 
     card.append(head, table);
+    if (cinema) {
+      card.append(cinemaEditor('Movimento, articulação, vento e sombra', layer.motion || {
+        fit: 'cover', easing: 'linear', pivot_x: 0.5, pivot_y: 0.5, depth: 1, light: 1, blur: 0
+      }, (obj) => {
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Informe um objeto.');
+        layer.motion = obj;
+      }));
+      const rotation = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = 'Rotação dos keyframes (graus)';
+      rotation.append(title);
+      layer.keyframes.forEach(kf => {
+        const label = document.createElement('label');
+        label.textContent = ` Q${kf.frame} `;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '-3600';
+        input.max = '3600';
+        input.step = '0.5';
+        input.value = String(kf.rotation ?? 0);
+        input.onchange = () => {
+          if (input.value !== '' && Number.isFinite(Number(input.value))) {
+            kf.rotation = Number(input.value);
+            animDirty = true;
+          }
+        };
+        label.append(input);
+        rotation.append(label);
+      });
+      card.append(rotation);
+    }
     container.append(card);
   }
 }
@@ -485,6 +572,17 @@ function renderAudioList() {
     };
     row.append(name, frameInp, gainInp);
     container.append(row);
+    if (currentProject.manifest.schema === 'sister.animation/2.0') {
+      container.append(cinemaEditor(`Mixagem · ${tr.asset}`, {
+        source_frame: tr.source_frame ?? 0, duration_frames: tr.duration_frames ?? 0,
+        fade_in_frames: tr.fade_in_frames ?? 0, fade_out_frames: tr.fade_out_frames ?? 0,
+        pan: tr.pan ?? 0, loop: tr.loop ?? false
+      }, (obj) => {
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Informe um objeto.');
+        for (const key of ['source_frame', 'duration_frames', 'fade_in_frames', 'fade_out_frames', 'pan', 'loop'])
+          if (Object.hasOwn(obj, key)) tr[key] = obj[key];
+      }));
+    }
   });
 }
 

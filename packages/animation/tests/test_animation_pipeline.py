@@ -210,6 +210,56 @@ class AnimationPipelineTests(unittest.TestCase):
             self.assertNotEqual(res.returncode, 0, f"Expected failure, got success: {res.stdout}")
         return data, res.returncode
 
+
+    def test_cinema_v2_package_render_and_audio(self) -> None:
+        base = self.root / "base.sisvideo"
+        build_synthetic_sisvideo(base)
+        pkg = self.root / "cinema.sisvideo"
+        with zipfile.ZipFile(base) as source, zipfile.ZipFile(pkg, "w", zipfile.ZIP_DEFLATED) as out:
+            manifest = json.loads(source.read("manifest.json"))
+            manifest["schema"] = "sister.animation/2.0"
+            take = manifest["takes"][0]
+            manifest["takes"] = [take]
+            take["frames"] = 24
+            take["layers"] = take["layers"][:2]
+            actor = take["layers"][1]
+            actor["keyframes"] = actor["keyframes"][:1]
+            actor["keyframes"][0]["rotation"] = 0
+            actor["motion"] = {"cycle": {"assets": ["mid", "fg"], "hold_frames": 3}, "depth": 1}
+            take["camera"] = [{"frame": 0, "x": 0, "y": 0, "zoom": 1}]
+            manifest["audio"][0].update(duration_frames=12, source_frame=2, pan=-1,
+                                        fade_in_frames=2, fade_out_frames=2, loop=True)
+            out.writestr("manifest.json", json.dumps(manifest))
+            for a in manifest["assets"]:
+                data = make_wav_bytes(0.2, 330.0) if a["kind"] == "audio" else source.read(a["path"])
+                out.writestr(a["path"], data)
+        validated, _ = self.run_anim("validate", str(pkg))
+        self.assertEqual(validated["schema"], "sister.animation/2.0")
+        imported, _ = self.run_anim("import", str(self.users_root), OWNER, str(pkg))
+        self.assertEqual(imported["manifest"]["takes"][0]["layers"][1]["motion"]["cycle"]["hold_frames"], 3)
+        first = self.root / "cinema1.mp4"
+        second = self.root / "cinema2.mp4"
+        r1, _ = self.run_anim("render-package", str(pkg), str(first), "--mode", "preview", "--codec", "h264", "--acceleration", "cpu")
+        r2, _ = self.run_anim("render-package", str(pkg), str(second), "--mode", "preview", "--codec", "h264", "--acceleration", "cpu")
+        self.assertEqual(r1["raw_frames_sha256"], r2["raw_frames_sha256"])
+        self.assertEqual(r1["animation_schema"], "sister.animation/2.0")
+        self.assertEqual(r1["frames"], 24)
+        self.assertTrue(r1["audio"]["present"])
+        rgb = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-i", str(first),
+                                       "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"])
+        frame_bytes = 480 * 270 * 3
+        center = (135 * 480 + 240) * 3
+        self.assertGreater(rgb[center+1], 170)    # green pose 0
+        self.assertGreater(rgb[3*frame_bytes+center], 170)  # red pose 1
+        pcm = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-i", str(first),
+                                       "-vn", "-ar", "48000", "-ac", "2", "-f", "s16le", "pipe:1"])
+        samples = list(struct.iter_unpack("<hh", pcm))
+        middle = samples[6000:18000]
+        tail = samples[28000:40000]
+        self.assertGreater(sum(abs(l) for l, _ in middle), 100 * len(middle))
+        self.assertLess(sum(abs(r) for _, r in middle), sum(abs(l) for l, _ in middle) // 20)
+        self.assertLess(sum(abs(l) for l, _ in tail), 20 * len(tail))
+
     def test_security_rejections_leave_no_partial_project(self) -> None:
         good_pkg = self.root / "good.sisvideo"
         build_synthetic_sisvideo(good_pkg, with_audio=False)
