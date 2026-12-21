@@ -92,6 +92,84 @@
       "Pico espectral local: " + frequency.toFixed(1) + " Hz";
   }
 
+  function drawSpectrogram(audioBuffer) {
+    const canvas = $("spectrogram");
+    if (!canvas || !audioBuffer) return;
+
+    const ctx = canvas.getContext("2d");
+    const data = audioBuffer.getChannelData(0);
+    const width = canvas.width;
+    const height = canvas.height;
+    const windowSize = 1024;
+    const hop = Math.max(1, Math.floor(
+      (data.length - windowSize) / width
+    ));
+
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#10213b";
+    ctx.fillRect(0, 0, width, height);
+
+    for (let x = 0; x < width; x++) {
+      const start = Math.min(x * hop, data.length - windowSize);
+
+      for (let y = 0; y < height; y++) {
+        const bin = Math.floor(
+          (1 - y / height) * windowSize / 2
+        );
+
+        let real = 0;
+        let imag = 0;
+
+        for (let n = 0; n < windowSize; n += 4) {
+          const sample = data[start + n] *
+            (0.5 - 0.5 * Math.cos(
+              2 * Math.PI * n / (windowSize - 1)
+            ));
+          const phase = 2 * Math.PI * bin * n / windowSize;
+          real += sample * Math.cos(phase);
+          imag -= sample * Math.sin(phase);
+        }
+
+        const power = Math.sqrt(real * real + imag * imag);
+        const intensity = Math.min(1, power * 2.5);
+        const red = Math.round(35 + 210 * intensity);
+        const green = Math.round(55 + 150 * intensity);
+        const blue = Math.round(90 + 130 * (1 - intensity));
+
+        ctx.fillStyle = `rgb(${red},${green},${blue})`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  function drawEnergyBands(bands) {
+    const target = $("energy-bands");
+    if (!target || !bands) return;
+
+    target.replaceChildren();
+
+    for (const [name, value] of Object.entries(bands)) {
+      const row = document.createElement("div");
+      row.className = "energy-band";
+
+      const label = document.createElement("span");
+      label.textContent = name.replace("_", " ");
+
+      const bar = document.createElement("div");
+      bar.className = "energy-bar";
+
+      const fill = document.createElement("span");
+      fill.style.width = `${Math.min(100, value * 100)}%`;
+      bar.append(fill);
+
+      const percent = document.createElement("strong");
+      percent.textContent = `${(value * 100).toFixed(1)}%`;
+
+      row.append(label, bar, percent);
+      target.append(row);
+    }
+  }
+
   function draw(peaks) {
     const c = $("wave"), ctx = c.getContext("2d");
     ctx.clearRect(0,0,c.width,c.height);
@@ -156,7 +234,7 @@
             for(let j=Math.floor(i*a.length/240);j<Math.floor((i+1)*a.length/240);j++) peak=Math.max(peak,Math.abs(a[j]));
           } return peak;
         });
-        draw(peaks); drawSpectrum(audio); file=candidate; objectUrl=URL.createObjectURL(file); $("player").src=objectUrl;
+        draw(peaks); drawSpectrum(audio); drawSpectrogram(audio); file=candidate; objectUrl=URL.createObjectURL(file); $("player").src=objectUrl;
         $("file-info").textContent=file.name+" · "+audio.duration.toFixed(2)+" s";
         say("Pronto para analisar.");
       } finally { await ac.close(); }
@@ -165,6 +243,7 @@
   });
   function show(data) {
     result=data; const v=data.evidence, s=data.semantic;
+    drawEnergyBands(v.energy_bands);
     if (s.state === "complete") {
       sessionHistory.push({
         question: $("prompt").value.trim(),
