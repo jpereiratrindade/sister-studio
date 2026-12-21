@@ -71,6 +71,12 @@ O identificador aleatório por trabalho protege resultado de outras abas
 acidentais, não constitui credencial contra processos locais hostis.
 Não disponibilizar a API por proxy reverso ou gateway sem revisão de autenticação.
 
+O histórico da bancada é salvo no IndexedDB do navegador em projetos locais.
+Cada projeto inclui WAV, edição, último resultado e análises anteriores; reabrir
+restaura o arquivo e permite continuar. Renomear e excluir projetos, corrigir
+perguntas e excluir análises operam nesse armazenamento. Não existe histórico
+compartilhado entre navegadores. Limpar dados do site elimina o histórico.
+
 ## Validação
 
 Script run_exp01b.sh: teste NumPy real em CPU, teste C++20 real IPC com executor

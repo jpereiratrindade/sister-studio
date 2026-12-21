@@ -919,3 +919,12 @@ exportação do último IR somente por ação explícita. Sessões residuais pod
 existir após falha abrupta; seguir limpeza seletiva descrita em
 apps/audio/docs/SIS_AUDIO_ENGINE_EXP01_B.md. Hipóteses semânticas não são
 evidência acústica nem identificadores de pessoas.
+
+O histórico do Intelligence, solicitado pelo operador, guarda localmente no
+IndexedDB do navegador o WAV selecionado, nome do projeto, edição, perguntas,
+respostas e resultados acústicos/semânticos. A finalidade é reabrir e continuar
+um projeto após recarregar a página. Cada projeto e análise pode ser consultado,
+alterado ou excluído; a retenção dura até exclusão explícita ou limpeza dos dados
+do navegador. Não há sincronização entre navegadores ou envio adicional ao
+servidor, SisTer ou provedores. O armazenamento do navegador pode ser removido
+por política ou falta de espaço; cópias exportadas dependem do destino escolhido.

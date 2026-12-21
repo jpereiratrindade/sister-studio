@@ -4,6 +4,51 @@
   const base = "api/sound-lab/intelligence/";
   let file = null, objectUrl = null, result = null, busy = false, available = false, generation = 0;
   let sessionHistory = [];
+  let projectId = null, projectTitle = "", historyDb = null, saveTimer = null, restoring = false, projectEpoch = 0;
+  const activeSaves = new Set();
+  const defaultPrompt = $("prompt").value;
+  function openHistoryDb() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open("sister-studio-intelligence", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("projects", {keyPath:"id"});
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  function historyRequest(mode, operation) {
+    return new Promise((resolve, reject) => {
+      const tx = historyDb.transaction("projects", mode);
+      const request = operation(tx.objectStore("projects"));
+      let value;
+      request.onsuccess = () => { value=request.result; };
+      tx.oncomplete = () => resolve(value);
+      request.onerror = () => reject(request.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+  const getProject = id => historyRequest("readonly", store => store.get(id));
+  const listProjects = () => historyRequest("readonly", store => store.getAll());
+  const putProject = value => historyRequest("readwrite", store => store.put(value));
+  const deleteProject = id => historyRequest("readwrite", store => store.delete(id));
+  const historyError = error => { $("history-status").textContent = "Histórico indisponível: " + (error?.name === "QuotaExceededError" ? "espaço esgotado; exclua projetos antigos." : error?.message || error); };
+  async function saveProject() {
+    if (!historyDb || !projectId || !file || restoring) return;
+    const id=projectId, epoch=projectEpoch;
+    const work=(async()=>{
+    try {
+      const prior = await getProject(id);
+      if(id!==projectId || epoch!==projectEpoch)return;
+      const now = new Date().toISOString();
+      await putProject({id,title:projectTitle || file.name,created_at:prior?.created_at || now,
+        updated_at:now,file,result,history:sessionHistory,prompt:$("prompt").value,edits:settings()});
+      $("history-status").textContent = "Projeto salvo neste navegador.";
+      await renderHistory();
+    } catch(error) { historyError(error); }
+    })();
+    activeSaves.add(work);
+    try {await work;} finally {activeSaves.delete(work);}
+  }
+  function queueSave() { if(restoring) return; clearTimeout(saveTimer); saveTimer=setTimeout(saveProject,300); }
   const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
   const local = ["localhost","127.0.0.1"].includes(location.hostname) && location.protocol === "http:";
   const say = message => { $("progress").textContent = message; $("studio-status").textContent = message; };
@@ -115,38 +160,88 @@
     $("timing").textContent=""; $("uncertainty").textContent="A interpretação do modelo não é uma medição acústica.";
     controls();
   }
-  function renderHistory() {
+  async function renderHistory() {
     const target = $("conversation-history");
     target.replaceChildren();
-    if (!sessionHistory.length) {
+    if (!historyDb) { target.textContent="Armazenamento local indisponível."; return; }
+    let projects;
+    try { projects = (await listProjects()).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)); }
+    catch(error) { historyError(error); return; }
+    if (!projects.length) {
       const empty = document.createElement("p");
       empty.className = "history-empty";
-      empty.textContent = "Nenhuma pergunta enviada ainda.";
+      empty.textContent = "Nenhum projeto salvo. Importe um WAV para começar.";
       target.append(empty);
       return;
     }
-    for (const entry of sessionHistory) {
+    for (const entry of projects) {
       const card = document.createElement("article");
       card.className = "history-entry";
-      const question = document.createElement("div");
-      question.className = "history-question";
-      question.textContent = "Pergunta: " + entry.question;
-      const answer = document.createElement("div");
-      answer.className = "history-answer";
-      answer.textContent = entry.answer;
-      const meta = document.createElement("div");
-      meta.className = "history-meta";
-      meta.textContent = "Qwen2-Audio · " + entry.elapsed;
-      card.append(question, answer, meta);
+      if(entry.id===projectId) card.classList.add("current");
+      const name=document.createElement("strong");name.textContent=entry.title;
+      const meta=document.createElement("small");meta.textContent=new Date(entry.updated_at).toLocaleString("pt-BR")+" · "+(entry.history?.length || 0)+" análise(s)";
+      const actions=document.createElement("div");actions.className="history-actions";
+      const reopen=document.createElement("button");reopen.textContent="Abrir e continuar";reopen.onclick=()=>restoreProject(entry.id);
+      const rename=document.createElement("button");rename.textContent="Renomear";rename.onclick=async()=>{
+        const title=prompt("Nome do projeto",entry.title)?.trim();if(!title || title.length>120) return;
+        entry.title=title;entry.updated_at=new Date().toISOString();
+        try {await putProject(entry);if(entry.id===projectId)projectTitle=title;await renderHistory();}catch(error){historyError(error);}
+      };
+      const remove=document.createElement("button");remove.textContent="Excluir";remove.onclick=async()=>{
+        if(!confirm("Excluir projeto, WAV, edição e análises salvos?"))return;
+        try {clearTimeout(saveTimer);if(entry.id===projectId)projectEpoch++;await Promise.all(activeSaves);await deleteProject(entry.id);if(entry.id===projectId)clearWorkspace();await renderHistory();}catch(error){historyError(error);}
+      };
+      actions.append(reopen,rename,remove);card.append(name,meta,actions);
+      if(entry.history?.length) {
+        const turns=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Ver análises e perguntas";turns.append(summary);
+        for(const [index,turn] of entry.history.entries()){const row=document.createElement("div");row.className="history-turn";
+          const title=document.createElement("strong");title.textContent=turn.question || "Medição acústica";
+          const answer=document.createElement("p");answer.textContent=turn.answer || "Dados acústicos disponíveis em Resultados.";
+          const actions=document.createElement("div");actions.className="history-actions";
+          const view=document.createElement("button");view.textContent="Ver resultado";view.onclick=async()=>{await restoreProject(entry.id);show(turn.result);openWindow("audio-results",view);};
+          const again=document.createElement("button");again.textContent="Continuar pergunta";again.onclick=async()=>{await restoreProject(entry.id);$("prompt").value=turn.question || defaultPrompt;openWindow("audio-analysis",again);$("prompt").focus();};
+          const edit=document.createElement("button");edit.textContent="Editar pergunta";edit.onclick=async()=>{const question=prompt("Pergunta registrada",turn.question || "")?.trim();if(question===undefined || question.length>1000)return;entry.history[index].question=question;entry.updated_at=new Date().toISOString();await putProject(entry);if(entry.id===projectId)sessionHistory=entry.history;await renderHistory();};
+          const drop=document.createElement("button");drop.textContent="Excluir análise";drop.onclick=async()=>{if(!confirm("Excluir esta análise do histórico?"))return;entry.history.splice(index,1);entry.result=entry.history.at(-1)?.result || null;entry.updated_at=new Date().toISOString();await putProject(entry);if(entry.id===projectId){sessionHistory=entry.history;result=entry.result;if(result)show(result);else clearResult();}await renderHistory();};
+          actions.append(view,again,edit,drop);row.append(title,answer,actions);turns.append(row);
+        }card.append(turns);
+      }
       target.append(card);
     }
   }
+  function clearWorkspace() {
+    ++generation;++projectEpoch;clearTimeout(saveTimer);projectId=null;projectTitle="";sessionHistory=[];result=null;
+    resetSource();file=null;clearResult();$("audio-file").value="";$("prompt").value=defaultPrompt;
+    if(objectUrl) URL.revokeObjectURL(objectUrl);objectUrl=null;
+    $("player").removeAttribute("src");$("player").load();$("file-info").textContent="Importe um arquivo para começar.";
+    say("Novo projeto pronto.");controls();
+  }
+  async function restoreProject(id) {
+    try {
+      clearWorkspace();const saved=await getProject(id);if(!saved)return;
+      restoring=true;projectId=id;projectTitle=saved.title;
+      await loadFile(saved.file);
+      if(!file)throw Error("WAV salvo não pôde ser aberto.");
+      restore(saved.edits);refreshRestored();
+      sessionHistory=saved.history || [];$("prompt").value=saved.prompt || defaultPrompt;
+      if(saved.result) show(saved.result);
+      $("history-status").textContent="Projeto recuperado. Continue edição ou análise.";
+      await renderHistory();
+    } catch(error) {historyError(error);clearWorkspace();}
+    finally {restoring=false;}
+  }
   $("audio-file").addEventListener("change", async () => {
+    const candidate = $("audio-file").files[0];
+    clearWorkspace();
+    if(!candidate)return;
+    projectId=token();projectTitle=candidate.name;
+    await loadFile(candidate);
+    if(file) await saveProject();
+  });
+  async function loadFile(candidate) {
     const epoch = ++generation;
     resetSource(); file = null; clearResult(); $("file-info").textContent="";
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     $("player").removeAttribute("src"); $("player").load();
-    const candidate = $("audio-file").files[0];
     if (!candidate || candidate.size > 8*1024*1024) { say("Arquivo ausente ou maior que 8 MiB."); return; }
     try {
       const bytes = await candidate.arrayBuffer();
@@ -171,7 +266,7 @@
       } finally { await ac.close(); }
     } catch(e) { if(epoch===generation) say(e.message); }
     controls();
-  });
+  }
   function showDiagnostics(diagnostics) {
     if (!diagnostics) return;
 
@@ -194,19 +289,18 @@
     }
   }
 
-  function show(data) {
+  function show(data, recordTurn = false, question = "") {
     result=data; const v=data.evidence, s=data.semantic;
     drawEnergyBands(v.energy_bands);
     showDiagnostics(v.diagnostics);
-    if (s.state === "complete") {
+    if (recordTurn) {
       sessionHistory.push({
-        question: $("prompt").value.trim(),
-        answer: s.text,
-        elapsed: s.elapsed_s.toFixed(2) + " s",
+        question: s.state === "not_requested" ? "" : question,
+        answer: s.state === "complete" ? s.text : s.state === "error" ? "Inferência falhou: " + s.code : "Medição acústica",
+        elapsed: s.state === "complete" ? s.elapsed_s.toFixed(2) + " s" : "",
         source_sha256: data.source_sha256 || null,
-        created_at: new Date().toISOString()
+        created_at: new Date().toISOString(),result:data
       });
-      renderHistory();
     }
     const values = [["Duração",v.duration_s,"s"],["Frequência dominante",v.dominant_hz,"Hz"],["Centroide",v.centroid_hz,"Hz"],["RMS",v.rms_linear,""],["Pico",v.peak_linear,""],["Taxa de amostragem",v.sample_rate_hz,"Hz"],["Resolução FFT",v.fft_bin_hz,"Hz"]];
     $("metrics").replaceChildren();
@@ -222,7 +316,7 @@
   async function analyze(mode) {
     if(busy||!file||!available) return;
     clearResult();busy=true;controls();say("Enviando áudio ao motor local…");
-    const id=token();
+    const id=token(), question=$("prompt").value.trim(), selectedProject=projectId;
     try {
       await api("analyze",{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream","X-SIS-Mode":mode,"X-SIS-Prompt":encodeURIComponent($("prompt").value)}},id);
       say("Processando. O carregamento inicial pode demorar.");
@@ -231,14 +325,15 @@
         const data=await api("result",{},id);
         if(data.state==="running") continue;
         if(data.error) throw Error(data.error);
-        show(data);say(data.semantic.state==="error"?"DSP concluído; inferência falhou.":"Análise concluída.");return;
+        if(selectedProject!==projectId)return;
+        show(data,true,question);await saveProject();say(data.semantic.state==="error"?"DSP concluído; inferência falhou.":"Análise concluída.");return;
       }
       throw Error("Tempo de espera excedido.");
     } catch(e){say("Erro: "+e.message);}
     finally {busy=false;controls();await status();}
   }
 
-  let originalBuffer = null, previewUrl = null, monitor = null, monitorSource = null;
+  let originalBuffer = null, previewUrl = null;
   let bypass = false, undo = [], redo = [], committed = null;
   const eqFrequencies = [31.25,62.5,125,250,500,1000,2000,4000,8000,16000];
   const eqDefaults = [true,0,24000,...eqFrequencies.map(()=>0)];
@@ -251,7 +346,7 @@
   const editIds = ["trim-start", "trim-end", "fade-in", "fade-out", "gain-control", "normalize-edit", ...eqIds];
   const settings = () => editIds.map(id => $(id).type === "checkbox" ? $(id).checked : Number($(id).value));
   function stopMonitor() {
-    if (monitorSource) { monitorSource.onended = null; try { monitorSource.stop(); } catch (_) {} monitorSource.disconnect(); monitorSource = null; }
+    $("player").pause();
   }
   function resetSource() {
     stopMonitor(); originalBuffer = null;
@@ -355,16 +450,21 @@
   }
   async function playMonitor() {
     try {
-      if (monitorSource && monitor?.state === "suspended") { await monitor.resume(); $("realtime-status").textContent = bypass ? "Ouvindo original" : "Ouvindo edição"; return; }
-      const buffer = bypass ? originalBuffer : renderEdit();
-      if (!buffer) return;
-      stopMonitor(); $("player").pause();
-      monitor ||= new AudioContext(); await monitor.resume();
-      monitorSource = monitor.createBufferSource(); monitorSource.buffer = buffer;
-      monitorSource.connect(monitor.destination);
-      monitorSource.onended = () => { monitorSource = null; $("realtime-status").textContent = "Reprodução concluída"; };
-      monitorSource.start(); $("realtime-status").textContent = bypass ? "Ouvindo original" : "Ouvindo edição";
-    } catch(e) { $("edit-status").textContent = e.message; }
+      const player = $("player");
+      if (!file) return;
+      if (!bypass && !previewUrl) {
+        previewUrl = URL.createObjectURL(audioBufferToWav(renderEdit()));
+      }
+      const selected = bypass ? objectUrl : previewUrl;
+      if (player.src !== selected) {
+        player.src = selected;
+        player.currentTime = 0;
+      } else if (player.ended) {
+        player.currentTime = 0;
+      }
+      await player.play();
+      $("realtime-status").textContent = bypass ? "Ouvindo original" : "Ouvindo edição";
+    } catch(e) { $("realtime-status").textContent = "Falha na reprodução"; $("edit-status").textContent = e.message; }
   }
   function changed() {
     drawEqCurve();
@@ -379,6 +479,7 @@
     if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
     $("realtime-status").textContent = "Edição alterada · reproduza para conferir";
     try { renderEdit(); } catch(e) { $("edit-status").textContent=e.message; }
+    queueSave();
   }
   function restore(values) { editIds.forEach((id,i) => { if($(id).type === "checkbox") $(id).checked=values[i]; else $(id).value=values[i]; }); }
   editIds.forEach(id => $(id).addEventListener("change",changed));
@@ -392,11 +493,25 @@
     $("undo-edit").disabled=!undo.length; $("redo-edit").disabled=!redo.length;
     $("realtime-status").textContent="Edição alterada · reproduza para conferir";
     try {renderEdit();} catch(e) {$("edit-status").textContent=e.message;}
+    queueSave();
   }
   $("reset-edit").onclick = () => { restore([0,originalBuffer.duration,0,0,0,false,...eqDefaults]); changed(); };
   $("realtime-play").onclick = playMonitor;
-  $("realtime-pause").onclick = async () => { if(monitorSource) await monitor.suspend(); $("player").pause(); $("realtime-status").textContent="Pausado";};
-  $("realtime-ab").onclick = () => { bypass=!bypass; $("realtime-ab").textContent=bypass?"A/B: Original":"A/B: Editado"; $("realtime-ab").setAttribute("aria-pressed",String(bypass)); if(monitorSource) { stopMonitor(); playMonitor(); } };
+  $("realtime-pause").onclick = () => { $("player").pause(); $("realtime-status").textContent="Pausado";};
+  $("realtime-ab").onclick = () => {
+    const player = $("player"), wasPlaying = !player.paused, position = player.currentTime;
+    bypass=!bypass;
+    $("realtime-ab").textContent=bypass?"A/B: Original":"A/B: Editado";
+    $("realtime-ab").setAttribute("aria-pressed",String(bypass));
+    if (!file) return;
+    try {
+      if (!bypass && !previewUrl) previewUrl=URL.createObjectURL(audioBufferToWav(renderEdit()));
+      player.src=bypass?objectUrl:previewUrl;
+      player.currentTime=Math.min(position, bypass?originalBuffer.duration:Math.max(0,Number($("trim-end").value)-Number($("trim-start").value)));
+      if (wasPlaying) playMonitor();
+      else $("realtime-status").textContent=bypass?"Original selecionado":"Edição selecionada";
+    } catch(e) {$("edit-status").textContent=e.message;}
+  };
   function audioBufferToWav(buffer) {
     const channels = buffer.numberOfChannels;
     const length = buffer.length * channels * 2 + 44;
@@ -463,7 +578,8 @@
   $("prompt").addEventListener("keydown", event => {
     if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing) {event.preventDefault();if(!$("semantic").disabled&&$("prompt").value.trim()) analyze("semantic");}
   });
-  $("player").addEventListener("play",stopMonitor);
+  $("prompt").addEventListener("input",queueSave);
+  $("player").addEventListener("ended",()=>{$("realtime-status").textContent="Reprodução concluída";});
   $("dsp").onclick=()=>analyze("dsp");
   $("semantic").onclick=()=>analyze("semantic");
   $("unload").onclick=async()=>{busy=true;controls();try{await api("unload",{method:"POST"});say("Processo encerrado; consulte a telemetria GPU para confirmar VRAM.");}catch(e){say(e.message);}finally{busy=false;controls();await status();}};
@@ -488,12 +604,8 @@
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  $("clear-history").onclick=()=>{
-    sessionHistory=[];
-
-    renderHistory();
-  };
-  window.addEventListener("pagehide",()=>{stopMonitor(); if(monitor) monitor.close(); if(previewUrl) URL.revokeObjectURL(previewUrl); if(objectUrl)URL.revokeObjectURL(objectUrl);});
+  $("new-history").onclick=()=>{clearWorkspace();renderHistory();};
+  window.addEventListener("pagehide",()=>{stopMonitor(); if(previewUrl) URL.revokeObjectURL(previewUrl); if(objectUrl)URL.revokeObjectURL(objectUrl);});
   let windowZ=100, windowCount=0;
   const windows=new Map();
   for(const id of ["audio-editing","audio-equalizer","audio-spectrum","audio-analysis","audio-results","audio-history"]) {
@@ -508,21 +620,20 @@
     dialog.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();dialog.close();}});
     let drag=null;
     bar.addEventListener("pointerdown",event=>{if(event.target.closest("button")||event.button!==0)return;const r=dialog.getBoundingClientRect();drag={x:event.clientX-r.left,y:event.clientY-r.top};bar.setPointerCapture(event.pointerId);});
-    bar.addEventListener("pointermove",event=>{if(!drag)return;dialog.style.left=Math.max(0,Math.min(innerWidth-dialog.offsetWidth,event.clientX-drag.x))+"px";dialog.style.top=Math.max(0,Math.min(innerHeight-48,event.clientY-drag.y))+"px";});
+    bar.addEventListener("pointermove",event=>{if(!drag)return;const edge=innerWidth>=900?224:8;dialog.style.left=Math.max(edge,Math.min(innerWidth-dialog.offsetWidth-8,event.clientX-drag.x))+"px";dialog.style.top=Math.max(56,Math.min(innerHeight-48,event.clientY-drag.y))+"px";});
     bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);
   }
   function openWindow(id,opener) {
     const dialog=windows.get(id);if(!dialog)return;
-    if(!dialog.open) {dialog.show();dialog.style.left=Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,100+(windowCount%4)*28))+"px";dialog.style.top=90+(windowCount++%4)*24+"px";}
+    if(!dialog.open) {dialog.show();const edge=innerWidth>=900?224:8;dialog.style.left=Math.max(edge,Math.min(innerWidth-dialog.offsetWidth-8,edge+16+(windowCount%4)*28))+"px";dialog.style.top=90+(windowCount++%4)*24+"px";}
     dialog.style.zIndex=++windowZ;dialog.querySelector("button").focus();
     dialog.onclose=()=>opener?.focus();
   }
   document.querySelectorAll("[data-window]").forEach(button=>button.onclick=()=>openWindow(button.dataset.window,button));
-  document.querySelectorAll('.sidebar a[href^="#"]').forEach(link=>link.onclick=event=>{event.preventDefault();openWindow(link.hash.slice(1),$("toggle-studios"));document.body.classList.remove("show-studios");$("toggle-studios").setAttribute("aria-expanded","false");});
-  $("toggle-studios").onclick=()=>{const open=document.body.classList.toggle("show-studios");$("toggle-studios").setAttribute("aria-expanded",String(open));};
-  window.addEventListener("resize",()=>{for(const dialog of windows.values()) if(dialog.open) {const r=dialog.getBoundingClientRect();dialog.style.left=Math.max(8,Math.min(r.left,innerWidth-dialog.offsetWidth-8))+"px";dialog.style.top=Math.max(60,Math.min(r.top,innerHeight-100))+"px";}});
+  document.querySelectorAll('.sidebar a[href^="#"]').forEach(link=>link.onclick=event=>{event.preventDefault();openWindow(link.hash.slice(1),link);});
+  window.addEventListener("resize",()=>{for(const dialog of windows.values()) if(dialog.open) {const r=dialog.getBoundingClientRect(),edge=innerWidth>=900?224:8;dialog.style.left=Math.max(edge,Math.min(r.left,innerWidth-dialog.offsetWidth-8))+"px";dialog.style.top=Math.max(60,Math.min(r.top,innerHeight-100))+"px";}});
   $("audio-engine").classList.add("studio-export");$("audio-analysis").append($("audio-engine"));
   drawEqCurve();
-  renderHistory();
+  openHistoryDb().then(db=>{historyDb=db;renderHistory();}).catch(historyError);
   status();
 })();

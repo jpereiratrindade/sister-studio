@@ -7,9 +7,9 @@
 <title>Sister-Studio · Intelligence</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="studio-system.css">
-<link rel="stylesheet" href="audio-intelligence.css?v=studio03">
+<link rel="stylesheet" href="audio-intelligence.css?v=studio05">
 <script src="studio-navigation.js?v=exp01c" defer></script>
-<script src="audio-intelligence.js?v=studio03" defer></script>
+<script src="audio-intelligence.js?v=studio05" defer></script>
 </head>
 <body class="intelligence-page">
 <div class="system-layout">
@@ -90,7 +90,6 @@
 
 <header class="studio-heading"><div><span class="eyebrow">Intelligence / bancada de áudio</span><h1>Studio</h1></div><span class="local-badge">Local · original preservado</span></header>
 <nav class="studio-tools" aria-label="Ferramentas do estúdio">
-<button id="toggle-studios" aria-expanded="false">☰ Estúdios</button>
 <button data-window="audio-editing">Corte e fades</button><button data-window="audio-equalizer">Equalizador</button><button data-window="audio-spectrum">Espectro</button><button data-window="audio-analysis">Analisar</button><button data-window="audio-results">Resultados</button><button data-window="audio-history">Histórico</button>
 </nav>
 <section class="sis-panel" id="audio-source">
@@ -142,12 +141,12 @@
 </section>
 <section class="sis-panel" id="audio-history">
 <div class="sis-panel-heading">
-<h2>Histórico da sessão</h2>
-<button id="clear-history" type="button">Limpar histórico</button>
+<h2>Projetos e análises</h2>
+<button id="new-history" type="button">Novo projeto</button>
 </div>
-<div id="conversation-history" aria-live="polite">
-<p class="history-empty">Nenhuma pergunta enviada ainda.</p>
-</div>
+<p>Salvo neste navegador. Cada projeto guarda WAV, edição, medições e perguntas para retomar depois.</p>
+<output id="history-status" role="status"></output>
+<div id="conversation-history" aria-live="polite"></div>
 </section>
 <div class="sis-results" id="audio-results">
 <section class="sis-panel"><h2>Evidências acústicas</h2><dl id="metrics"><dt>Resultado</dt><dd>Aguardando análise</dd></dl></section>
