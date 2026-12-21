@@ -87,13 +87,86 @@ test('every Studio shell preserves all seven module destinations', () => {
 });
 
 test('module navigation uses the active LAN host while Learning stays loopback', () => {
-  const links = ['composition', 'sound-lab', 'animation', 'learning'].map(studio => ({dataset: {studio}}));
-  const navigation = fs.readFileSync(path.join(web, '../../../packages/ui/studio-navigation.js'), 'utf8');
-  vm.runInNewContext(navigation, {location: {hostname: 'studio.local'}, document: {querySelectorAll: () => links}});
-  assert.deepEqual(links.map(link => link.href), [
-    'http://studio.local:18013/composition.html',
-    'http://studio.local:18013/sound-lab.html',
-    'http://studio.local:18014/animation',
-    'http://127.0.0.1:18015/',
-  ]);
+  const links = ['composition', 'sound-lab', 'animation', 'learning']
+    .map(studio => ({dataset: {studio}}));
+
+  const group = {
+    children: links,
+    querySelector(selector) {
+      const match = selector.match(/data-studio="([^"]+)"/);
+      return match
+        ? this.children.find(link => link.dataset.studio === match[1]) || null
+        : null;
+    },
+    appendChild(link) {
+      this.children.push(link);
+    }
+  };
+
+  const document = {
+    querySelectorAll(selector) {
+      if (selector === '.studio-destinations') return [group];
+      if (selector === '[data-studio], [data-platform]')
+        return group.children;
+      return [];
+    },
+    createElement(tag) {
+      assert.equal(tag, 'a');
+      return {dataset: {}, className: '', href: '', innerHTML: ''};
+    }
+  };
+
+  const navigation = fs.readFileSync(
+    path.join(web, '../../../packages/ui/studio-navigation.js'),
+    'utf8'
+  );
+
+  const context = {
+    location: {hostname: 'studio.local'},
+    document
+  };
+
+  vm.runInNewContext(navigation, context);
+
+  const destinations = Object.fromEntries(
+    group.children.map(link => [link.dataset.studio, link.href])
+  );
+
+  assert.equal(
+    destinations.composition,
+    'http://studio.local:18013/composition.html'
+  );
+  assert.equal(
+    destinations['sound-lab'],
+    'http://studio.local:18013/sound-lab.html'
+  );
+  assert.equal(
+    destinations.animation,
+    'http://studio.local:18014/animation'
+  );
+  assert.equal(
+    destinations.learning,
+    'http://127.0.0.1:18015/'
+  );
+  assert.equal(
+    destinations.intelligence,
+    'http://studio.local:18013/audio-intelligence.html'
+  );
+
+  assert.equal(
+    group.children.filter(link =>
+      link.dataset.studio === 'intelligence'
+    ).length,
+    1
+  );
+
+  vm.runInNewContext(navigation, context);
+
+  assert.equal(
+    group.children.filter(link =>
+      link.dataset.studio === 'intelligence'
+    ).length,
+    1,
+    'Intelligence must not be duplicated'
+  );
 });
