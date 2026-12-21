@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SIS AUDIO IR EXP01-B",
+  "type": "object",
+  "required": ["schema", "source_sha256", "evidence", "semantic", "uncertainties", "extensions"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "sis.audio-ir/1.0"},
+    "source_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "evidence": {
+      "type": "object",
+      "required": ["sample_rate_hz", "channels", "duration_s", "rms_linear", "peak_linear", "dominant_hz", "centroid_hz", "fft_bin_hz", "waveform_peak", "method"],
+      "properties": {
+        "sample_rate_hz": {"type": "integer", "minimum": 8000, "maximum": 96000},
+        "channels": {"enum": [1, 2]},
+        "duration_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 30},
+        "rms_linear": {"type": "number", "minimum": 0, "maximum": 1},
+        "peak_linear": {"type": "number", "minimum": 0, "maximum": 1},
+        "dominant_hz": {"type": ["number", "null"], "minimum": 0},
+        "centroid_hz": {"type": ["number", "null"], "minimum": 0},
+        "fft_bin_hz": {"type": "number", "exclusiveMinimum": 0},
+        "waveform_peak": {"type": "array", "minItems": 1, "maxItems": 240, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+        "method": {"type": "string"}
+      }
+    },
+    "semantic": {
+      "oneOf": [
+        {"type": "object", "required": ["state"], "properties": {"state": {"const": "not_requested"}}},
+        {"type": "object", "required": ["state", "code"], "properties": {"state": {"const": "error"}, "code": {"type": "string"}}},
+        {"type": "object", "required": ["state", "model", "text", "prompt", "precision", "architecture", "elapsed_s", "peak_allocated_gib", "cooperative_lease", "classification"],
+          "properties": {
+            "state": {"const": "complete"},
+            "model": {"const": "Qwen/Qwen2-Audio-7B-Instruct"},
+            "text": {"type": "string", "minLength": 1},
+            "prompt": {"type": "string", "minLength": 1},
+            "precision": {"const": "fp16"},
+            "architecture": {"const": "gfx1100"},
+            "elapsed_s": {"type": "number", "minimum": 0},
+            "peak_allocated_gib": {"type": "number", "minimum": 0},
+            "cooperative_lease": {"type": "boolean"},
+            "classification": {"const": "unverified_interpretation"}
+          }
+        }
+      ]
+    },
+    "uncertainties": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "extensions": {"type": "object", "required": ["voice", "music"], "properties": {"voice": {"const": "reserved"}, "music": {"const": "reserved"}}}
+  }
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071e38">
+<title>Sister-Studio · Intelligence</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="studio-system.css">
+<link rel="stylesheet" href="audio-intelligence.css?v=exp01c">
+<script src="studio-navigation.js?v=exp01c" defer></script>
+<script src="audio-intelligence.js" defer></script>
+</head>
+<body class="intelligence-page">
+<div class="system-layout">
+<header class="app-topbar">
+        <a class="mini-brand" href="./" aria-label="Início do Sister-Studio">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2.8">
+              <path d="M32 5 55 18v28L32 59 9 46V18z"/>
+              <path d="M32 5v54M9 18l46 28M55 18 9 46"/>
+            </g>
+            <g fill="currentColor">
+              <circle cx="32" cy="5" r="4"/><circle cx="55" cy="18" r="4"/>
+              <circle cx="55" cy="46" r="4"/><circle cx="32" cy="59" r="4"/>
+              <circle cx="9" cy="46" r="4"/><circle cx="9" cy="18" r="4"/>
+              <circle cx="32" cy="32" r="5"/>
+            </g>
+          </svg>
+          <span class="brand-text">
+            <span class="brand-super">PLATAFORMA</span>
+            <strong>Sister-Studio</strong>
+          </span>
+        </a>
+        <div class="top-center-label">Inteligência acústica e semântica</div>
+        <div class="top-actions">
+          <span class="status-dot"><i></i><span id="runtime-status">Consultando motor</span></span>
+          <a id="versionBadge" class="top-button version-badge" href="https://github.com/jpereiratrindade/sister-studio/releases" target="_blank" rel="noreferrer" title="Verificar atualizações no GitHub">v0.3.0</a>
+          <a class="top-button" href="api/health">API</a>
+          <span class="account-name">Rede local · sem login</span>
+        </div>
+      </header>
+<aside class="sidebar">
+        <nav class="studio-navigation" aria-label="Navegação do Sister-Studio">
+        <span class="nav-section-title">Estúdios criativos</span>
+        <div class="studio-destinations">
+<a class="studio-destination nav-item app-item" data-studio="podcast" id="podcast-module-link" href="podcast.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6m4-10v14m6-12v10m4-7v4"/></svg><span>Podcast<small>Conte histórias</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="voice" id="voice-module-link" href="https://127.0.0.1:18043/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM5 11a7 7 0 0 0 14 0M12 19v3"/></svg><span>Voz<small>Dê voz às ideias</small></span></a>
+          <a class="studio-destination nav-item app-item " data-studio="composition" href="http://127.0.0.1:18013/composition.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V7m5 13V4m6 14V9m5 6V6"/></svg><span>Composição<small>Encontre seu ritmo</small></span></a>
+          <a class="studio-destination nav-item app-item" data-studio="video" id="video-module-link" href="http://127.0.0.1:18014/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v14H3zM16 10l5-3v10l-5-3"/></svg><span>Vídeo<small>Crie em movimento</small></span></a><a class="studio-destination nav-item app-item" data-studio="sound-lab" href="sound-lab.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l3-8 4 16 4-13 3 5h2"/></svg><span>Sound Lab<small>Experimente o som</small></span></a>
+
+<a class="studio-destination nav-item app-item" data-studio="animation" id="animation-module-link" href="http://127.0.0.1:18014/animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10l4 2-4 2zM14 14h3"/><path d="M7 3v3m5-3v3m5-3v3"/></svg><span>Animation<small>Takes e camadas</small></span></a>
+
+<a class="studio-destination nav-item app-item" data-studio="learning" href="http://127.0.0.1:18015/" title="Inicie com ./sister learning start no computador local"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15"/></svg><span>Aprendizagem<small>Estude idiomas</small></span></a>
+
+<a class="studio-destination nav-item app-item selected active"
+   data-studio="intelligence" aria-current="page"
+   href="audio-intelligence.html">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 12h3l3-7 4 14 4-10 2 3h2"/>
+    <circle cx="12" cy="12" r="10"/>
+  </svg>
+  <span>Intelligence<small>Compreenda o som</small></span>
+</a>
+</div>
+
+<div class="context-menu active" data-context="intelligence">
+  <span class="nav-section-title">Área de trabalho</span>
+  <a class="nav-item subitem selected"
+     href="#audio-source">Inteligência sonora</a>
+  <a class="nav-item subitem"
+     href="#audio-analysis">Análise semântica</a>
+  <a class="nav-item subitem"
+     href="#audio-results">Evidências acústicas</a>
+  <a class="nav-item subitem"
+     href="#audio-engine">Sobre o motor</a>
+</div>
+
+        <a id="media-settings-link" class="studio-settings nav-item" href="settings.html"><span aria-hidden="true">⚙</span> Configurações</a>
+      </nav>
+        <div class="sidebar-footer">
+          <span>Modo local</span>
+          <strong>Sem gateway · sem login</strong>
+          <small>C++20 · voz · vídeo</small>
+        </div>
+      </aside>
+<main class="workspace">
+<div class="sis-audio">
+
+
+<header class="section-head sis-heading">
+  <div>
+    <span class="eyebrow">Seu estúdio · Intelligence</span>
+    <h1>Compreenda o que você ouve.</h1>
+    <p>Explore, meça e interprete seus áudios
+       com inteligência local.</p>
+  </div>
+</header>
+
+<section class="sis-panel" id="audio-source">
+<h2>Arquivo de áudio</h2>
+<label for="audio-file">Selecione WAV PCM16 · até 30 s e 8 MiB</label>
+<input id="audio-file" type="file" accept=".wav,audio/wav">
+<audio id="player" controls preload="metadata"></audio>
+<canvas id="wave" width="900" height="150" aria-label="Forma de onda: picos de amplitude por intervalo" role="img"></canvas>
+<p id="file-info"></p>
+</section>
+<section class="sis-panel" id="audio-analysis">
+<h2>Análise</h2>
+<label for="prompt">Pergunta sobre o áudio</label>
+<textarea id="prompt" maxlength="1000" rows="3">Descreva em português o que você ouve. Separe observações de hipóteses e indique incertezas.</textarea>
+<div class="sis-actions"><button id="dsp" disabled>Medir acústica</button><button id="semantic" disabled>Analisar com Qwen2-Audio</button><button id="unload" disabled>Liberar VRAM</button></div>
+<p>Modelo residente por até 3 minutos de inatividade. Não execute outros trabalhos GPU simultaneamente sem o controle cooperativo habilitado.</p>
+<output id="progress" role="status" aria-live="polite"></output>
+</section>
+<div class="sis-results" id="audio-results">
+<section class="sis-panel"><h2>Evidências acústicas</h2><dl id="metrics"><dt>Resultado</dt><dd>Aguardando análise</dd></dl></section>
+<section class="sis-panel"><h2>Interpretação semântica</h2><p id="interpretation">Aguardando análise</p><p id="uncertainty">A interpretação do modelo não é uma medição acústica.</p><p id="timing"></p></section>
+</div>
+<div class="sis-actions" id="audio-engine"><button id="export" disabled>Exportar SIS AUDIO IR (JSON)</button><span>VOICE e MUSIC: reservados</span></div>
+
+</div>
+</main>
+</div>
+</body>
+</html>

@@ -140,3 +140,12 @@ aplica saturação fixa, sem compensar o master. A fonte, sua normalização ini
 e a edição corrente são campos separados do registro privado. Imagens e fixture
 são recursos locais de produto; referências visuais ficam em `docs/experiments`.
 A evolução permanece experimental e não integra MIDI/SoundFont à Composição.
+
+### SIS AUDIO Intelligence EXP01-B
+
+Extensão local experimental do Sound Lab; o C++20 continua responsável por
+admissão, IPC e ciclo de vida. Python é exclusivamente fronteira de DSP/inferência.
+Sem serviço/listener independente. API local não publicada pelo gateway.
+O motor só inicia por solicitação explícita e o modelo só carrega em análise
+semântica. Contrato SIS AUDIO IR em contracts/sis_audio_ir_v1.json.
+Detalhes e limites em apps/audio/docs/SIS_AUDIO_ENGINE_EXP01_B.md.

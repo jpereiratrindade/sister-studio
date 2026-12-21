@@ -8,6 +8,7 @@
 #include "sister_audio/music.hpp"
 #include "sister_audio/podcast.hpp"
 #include "sister_audio/sound_lab.hpp"
+#include "audio_intelligence.hpp"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -190,7 +191,8 @@ HttpRequest read_request(int client) {
                 content_length = static_cast<std::size_t>(std::stoul(match[1].str()));
             }
             const bool upload = raw.rfind("POST /api/podcast/assets/upload ", 0) == 0;
-            if (content_length > (upload ? 50U * 1024 * 1024 : 1024U * 1024)) { throw std::runtime_error("Arquivo ou requisição excede o limite."); }
+            const bool intelligence_upload = raw.rfind("POST /api/sound-lab/intelligence/analyze ", 0) == 0;
+            if (content_length > (upload ? 50U * 1024 * 1024 : intelligence_upload ? 8U * 1024 * 1024 : 1024U * 1024)) { throw std::runtime_error("Arquivo ou requisição excede o limite."); }
             if (raw.size() >= header_end + 4 + content_length) {
                 break;
             }
@@ -578,7 +580,7 @@ void send_podcast_media(int client, const HttpRequest& request, const PodcastRes
 }
 
 void handle_client(int client, const std::filesystem::path& web_root, const std::filesystem::path& generated_root,
-                   std::map<std::string, Generation>& generations, std::uint64_t& sequence, PodcastStudio* podcasts) {
+                   std::map<std::string, Generation>& generations, std::uint64_t& sequence, PodcastStudio* podcasts, intelligence::Coordinator& audio_intelligence) {
     const auto request = read_request(client);
     if (request.method.empty()) {
         return;
@@ -592,6 +594,25 @@ void handle_client(int client, const std::filesystem::path& web_root, const std:
             sister_media::MediaCapabilityManager manager;
             send_all(client,response(200,"OK",manager.inventory(diagnose).dump(),"application/json; charset=utf-8"));
         } catch(const std::exception& error) { send_all(client,json_error(503,"MEDIA_UNAVAILABLE",error.what())); }
+        return;
+    }
+    if (request.path.rfind("/api/sound-lab/intelligence/", 0) == 0) {
+        const char* enabled = std::getenv("SISTER_SOUND_LAB_ENABLED");
+        if (enabled && std::string(enabled) == "0") {
+            send_all(client, json_error(503, "SOUND_LAB_DISABLED", "Sound Lab desativado."));
+            return;
+        }
+        sockaddr_in peer{};
+        socklen_t length = sizeof(peer);
+        const bool local = getpeername(client, reinterpret_cast<sockaddr*>(&peer), &length) == 0 &&
+            peer.sin_family == AF_INET && ntohl(peer.sin_addr.s_addr) == INADDR_LOOPBACK;
+        if (!intelligence::local_request(local, request.headers)) {
+            send_all(client, json_error(403, "LOCAL_ONLY", "Use o Sound Lab diretamente em localhost."));
+            return;
+        }
+        const auto reply = audio_intelligence.handle(request.method, request.path, request.body, request.headers);
+        send_all(client, response(reply.status, reply.status < 400 ? "OK" : "Error", reply.body,
+                                 "application/json; charset=utf-8"));
         return;
     }
     if (request.path.rfind("/api/sound-lab/", 0) == 0) {
@@ -665,6 +686,9 @@ int run_server(const std::string& host, int port, const std::filesystem::path& w
         return 1;
     }
 
+    const auto intelligence_root = std::getenv("SISTER_STUDIO_ROOT");
+    intelligence::Coordinator audio_intelligence(intelligence_root ? std::filesystem::path(intelligence_root) :
+        std::filesystem::weakly_canonical(web_root).parent_path().parent_path().parent_path());
     std::unique_ptr<PodcastStudio> podcasts;
     if (!request_user({}).empty()) {
         const auto configured_root = std::getenv("SISTER_STUDIO_ROOT");
@@ -691,7 +715,7 @@ int run_server(const std::string& host, int port, const std::filesystem::path& w
             timeval io_timeout{15, 0};
             setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &io_timeout, sizeof(io_timeout));
             setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &io_timeout, sizeof(io_timeout));
-            try { handle_client(client, web_root, generated_root, generations, sequence, podcasts.get()); }
+            try { handle_client(client, web_root, generated_root, generations, sequence, podcasts.get(), audio_intelligence); }
             catch (const std::exception&) { send_all(client, json_error(400, "INVALID_REQUEST", "Requisição inválida, incompleta ou excede o limite.")); }
             close(client);
         }

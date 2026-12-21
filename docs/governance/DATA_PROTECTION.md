@@ -910,3 +910,12 @@ histórico ilimitado de revisões nem persistência automática de WAV.
 A edição pode manter em memória o áudio da última renderização para escuta,
 com aviso explícito de desatualização. Nova renderização ou troca de projeto
 revoga a URL anterior; saída da página descarta esse áudio e a fonte em memória.
+
+### SIS AUDIO Intelligence EXP01-B
+
+Análise de áudio somente em localhost, sem download do modelo, sem publicar
+nova API no gateway. Upload temporário privado, remoção após análise e
+exportação do último IR somente por ação explícita. Sessões residuais podem
+existir após falha abrupta; seguir limpeza seletiva descrita em
+apps/audio/docs/SIS_AUDIO_ENGINE_EXP01_B.md. Hipóteses semânticas não são
+evidência acústica nem identificadores de pessoas.

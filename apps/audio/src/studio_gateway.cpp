@@ -461,6 +461,15 @@ void handle_client(int client, SSL_CTX* context, const std::string& integration_
         return;
     }
     const auto destination = route(path, headers);
+    // EXP01-B is intentionally direct-loopback only; never proxy private media from LAN.
+    if (clean_path.rfind("/api/sound-lab/intelligence/", 0) == 0 ||
+        destination.path.rfind("/api/sound-lab/intelligence/", 0) == 0) {
+        fail(ssl, 403, "audio_intelligence_local_only");
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(client);
+        return;
+    }
     std::cerr << "gateway_route path=" << path << " upstream_port=" << destination.port
               << " upstream_path=" << destination.path << '\n';
     const auto length_header = header_value(headers, "Content-Length");

@@ -1,0 +1,128 @@
+.intelligence-page .sis-audio {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    gap: 20px;
+    color: #142c4d;
+    box-sizing: border-box;
+}
+.intelligence-page .sis-heading {
+    margin-bottom: 8px;
+}
+.intelligence-page .sis-panel {
+    background: #fff;
+    border: 1px solid #dce3ed;
+    border-radius: 14px;
+    padding: clamp(16px, 2vw, 28px);
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    min-width: 0;
+    box-shadow: 0 3px 12px rgba(20,44,77,.035);
+}
+.intelligence-page .sis-panel h2 {
+    font-size: 19px;
+    margin: 0;
+    color: #142c4d;
+}
+.intelligence-page .sis-panel p,
+.intelligence-page .sis-panel label,
+.intelligence-page .sis-actions span {
+    color: #617187;
+    line-height: 1.6;
+    margin: 0;
+}
+.intelligence-page .sis-panel audio,
+.intelligence-page .sis-panel canvas,
+.intelligence-page .sis-panel textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+.intelligence-page .sis-panel canvas {
+    height: 150px;
+    background: #edf3fc;
+    border: 1px solid #dce6f5;
+    border-radius: 10px;
+}
+.intelligence-page .sis-panel textarea {
+    background: #f7f9fc;
+    color: #142c4d;
+    border: 1px solid #ccd7e6;
+    border-radius: 8px;
+    padding: 14px;
+    resize: vertical;
+    font: inherit;
+}
+.intelligence-page .sis-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.intelligence-page .sis-actions button {
+    background: #fff;
+    color: #285cba;
+    border: 1px solid #cbd8eb;
+    border-radius: 8px;
+    padding: 11px 18px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.intelligence-page #semantic {
+    background: #326ce5;
+    border-color: #326ce5;
+    color: #fff;
+}
+.intelligence-page .sis-actions button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+.intelligence-page .sis-actions button:focus-visible,
+.intelligence-page textarea:focus-visible {
+    outline: 3px solid #8eb5ff;
+    outline-offset: 2px;
+}
+.intelligence-page .sis-results {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+.intelligence-page .sis-panel dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 0;
+}
+.intelligence-page .sis-panel dd {
+    margin: 0;
+    text-align: right;
+    color: #285cba;
+    font-variant-numeric: tabular-nums;
+}
+.intelligence-page #interpretation {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #142c4d;
+}
+.intelligence-page #progress {
+    color: #285cba;
+}
+.intelligence-page #runtime-status {
+    color: inherit;
+}
+.intelligence-page #uncertainty {
+    background: #f1f5fb;
+    padding: 12px;
+    border-radius: 8px;
+}
+@media (max-width: 900px) {
+    .intelligence-page .sis-results {
+        grid-template-columns: 1fr;
+    }
+    .intelligence-page .sis-audio {
+        padding: 12px;
+    }
+}
