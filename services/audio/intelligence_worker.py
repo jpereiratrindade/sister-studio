@@ -29,8 +29,43 @@ def measure(path):
     if len(raw) != frames * channels * width:
         raise ValueError("truncated WAV")
     samples = np.frombuffer(raw, dtype="<i2").astype(np.float64).reshape(-1, channels) / 32768
-    # Power averaged per channel avoids cancellation of opposite-phase stereo.
+
+    absolute = np.abs(samples)
     rms = float(np.sqrt(np.mean(samples ** 2)))
+    clipping_ratio = float(np.mean(absolute >= 0.999))
+    silence_ratio = float(np.mean(absolute < 0.01))
+
+    mono = samples.mean(axis=1)
+    envelope = np.abs(mono)
+
+    smooth_size = max(1, int(rate * 0.010))
+    smooth = np.convolve(
+        envelope,
+        np.ones(smooth_size) / smooth_size,
+        mode="same"
+    )
+
+    threshold = max(
+        float(np.percentile(smooth, 85)) * 0.45,
+        0.03
+    )
+
+    refractory = max(1, int(rate * 0.080))
+    transient_count = 0
+    last_transient = -refractory
+
+    for index in range(1, len(smooth)):
+        rising = smooth[index] >= threshold
+        previous = smooth[index - 1] < threshold
+
+        if rising and previous and index - last_transient >= refractory:
+            transient_count += 1
+            last_transient = index
+
+    rms_db = 20 * np.log10(max(float(np.sqrt(np.mean(mono ** 2))), 1e-9))
+    peak_db = 20 * np.log10(max(float(np.max(envelope)), 1e-9))
+    dynamic_range_db = max(0.0, peak_db - rms_db)
+
     power = np.mean(abs(np.fft.rfft((samples - samples.mean(axis=0)) *
                                    np.hanning(frames)[:, None], axis=0)) ** 2, axis=1)
     freq = np.fft.rfftfreq(frames, 1 / rate)
@@ -76,6 +111,13 @@ def measure(path):
         "fft_bin_hz": rate / frames,
         "waveform_peak": peaks,
         "energy_bands": bands,
+        "diagnostics": {
+            "clipping_ratio": clipping_ratio,
+            "silence_ratio": silence_ratio,
+            "transient_count": transient_count,
+            "dynamic_range_db": dynamic_range_db,
+            "method": "PCM16 threshold diagnostics; no modification",
+        },
         "method": "PCM16, channel power average, DC removal, Hann, FFT",
     }
 

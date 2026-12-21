@@ -91,6 +91,40 @@
         },
         "method": {
           "type": "string"
+        },
+        "diagnostics": {
+          "type": "object",
+          "required": [
+            "clipping_ratio",
+            "silence_ratio",
+            "transient_count",
+            "dynamic_range_db",
+            "method"
+          ],
+          "properties": {
+            "clipping_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "silence_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "transient_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dynamic_range_db": {
+              "type": "number",
+              "minimum": 0
+            },
+            "method": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       }
     },

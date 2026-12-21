@@ -76,4 +76,49 @@ class TestDSP(unittest.TestCase):
             result=worker.analyze(BrokenRuntime(),p,"semantic")
             self.assertEqual(result["semantic"]["state"],"error")
             self.assertEqual(result["evidence"]["rms_linear"],0)
+
+    def test_diagnostics_clipping(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp) / "clipping.wav"
+            data = np.zeros(16000)
+            data[::200] = 32767
+            self.wav(p, data)
+
+            result = worker.measure(p)
+            diagnostics = result["diagnostics"]
+
+            self.assertGreater(diagnostics["clipping_ratio"], 0)
+            self.assertGreaterEqual(diagnostics["silence_ratio"], 0)
+            self.assertGreaterEqual(diagnostics["dynamic_range_db"], 0)
+
+    def test_diagnostics_silence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp) / "silence.wav"
+            self.wav(p, np.zeros(16000))
+
+            diagnostics = worker.measure(p)["diagnostics"]
+
+            self.assertEqual(diagnostics["clipping_ratio"], 0)
+            self.assertEqual(diagnostics["silence_ratio"], 1)
+            self.assertEqual(diagnostics["transient_count"], 0)
+
+    def test_diagnostics_transients(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp) / "transients.wav"
+            data = np.zeros(16000)
+
+            for index in (1000, 4000, 7000, 10000, 13000):
+                data[index:index + 80] = 24000
+
+            self.wav(p, data)
+
+            diagnostics = worker.measure(p)["diagnostics"]
+
+            self.assertGreaterEqual(
+                diagnostics["transient_count"], 5
+            )
+            self.assertGreater(
+                diagnostics["silence_ratio"], 0
+            )
+
 if __name__=="__main__":unittest.main()

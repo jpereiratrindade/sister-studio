@@ -3,10 +3,7 @@
   const $ = id => document.getElementById(id);
   const base = "api/sound-lab/intelligence/";
   let file = null, objectUrl = null, result = null, busy = false, available = false, generation = 0;
-  const HISTORY_KEY = "sister-studio.sis-audio.history";
-  let sessionHistory = JSON.parse(
-    localStorage.getItem(HISTORY_KEY) || "[]"
-  );
+  let sessionHistory = [];
   const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
   const local = ["localhost","127.0.0.1"].includes(location.hostname) && location.protocol === "http:";
   const say = message => { $("progress").textContent = message; };
@@ -34,110 +31,43 @@
     } catch (_) { available = false; $("runtime-status").textContent = "Motor indisponível"; }
     controls();
   }
-  function drawSpectrum(audioBuffer) {
-    const canvas = $("spectrum");
-    const info = $("spectrum-info");
-    if (!canvas || !audioBuffer) return;
-
-    const ctx = canvas.getContext("2d");
-    const data = audioBuffer.getChannelData(0);
-    const size = 2048;
-    const bins = size / 2;
-    const magnitude = new Float32Array(bins);
-    let maximum = 0;
-    let dominant = 0;
-
-    for (let k = 1; k < bins; k++) {
-      let real = 0;
-      let imag = 0;
-
-      for (let n = 0; n < size; n++) {
-        const index = Math.floor(n * data.length / size);
-        const window = 0.5 - 0.5 *
-          Math.cos(2 * Math.PI * n / (size - 1));
-        const phase = 2 * Math.PI * k * n / size;
-        const sample = data[index] * window;
-        real += sample * Math.cos(phase);
-        imag -= sample * Math.sin(phase);
-      }
-
-      magnitude[k] = Math.sqrt(real * real + imag * imag);
-
-      if (magnitude[k] > maximum) {
-        maximum = magnitude[k];
-        dominant = k;
+  function spectrumAt(data, start, size = 1024) {
+    const real = new Float64Array(size), imag = new Float64Array(size);
+    for(let i=0;i<size;i++) real[i]=(data[start+i] || 0)*(.5-.5*Math.cos(2*Math.PI*i/(size-1)));
+    for(let i=1,j=0;i<size;i++) {let bit=size>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j)[real[i],real[j]]=[real[j],real[i]];}
+    for(let len=2;len<=size;len<<=1) {
+      for(let i=0;i<size;i+=len) for(let j=0;j<len/2;j++) {
+        const angle=-2*Math.PI*j/len, c=Math.cos(angle), d=Math.sin(angle), k=i+j, l=k+len/2;
+        const r=real[l]*c-imag[l]*d, im=real[l]*d+imag[l]*c;
+        real[l]=real[k]-r;imag[l]=imag[k]-im;real[k]+=r;imag[k]+=im;
       }
     }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#10213b";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "#6dcad2";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-
-    for (let k = 1; k < bins; k++) {
-      const x = k / bins * canvas.width;
-      const value = magnitude[k] / Math.max(maximum, 1e-9);
-      const y = canvas.height - value * (canvas.height - 10) - 5;
-
-      if (k === 1) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-
-    ctx.stroke();
-
-    const frequency = dominant * audioBuffer.sampleRate / size;
-    info.textContent =
-      "Pico espectral local: " + frequency.toFixed(1) + " Hz";
+    return Float64Array.from({length:size/2},(_,i)=>Math.hypot(real[i],imag[i]));
   }
-
-  function drawSpectrogram(audioBuffer) {
-    const canvas = $("spectrogram");
-    if (!canvas || !audioBuffer) return;
-
-    const ctx = canvas.getContext("2d");
-    const data = audioBuffer.getChannelData(0);
-    const width = canvas.width;
-    const height = canvas.height;
-    const windowSize = 1024;
-    const hop = Math.max(1, Math.floor(
-      (data.length - windowSize) / width
-    ));
-
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#10213b";
-    ctx.fillRect(0, 0, width, height);
-
-    for (let x = 0; x < width; x++) {
-      const start = Math.min(x * hop, data.length - windowSize);
-
-      for (let y = 0; y < height; y++) {
-        const bin = Math.floor(
-          (1 - y / height) * windowSize / 2
-        );
-
-        let real = 0;
-        let imag = 0;
-
-        for (let n = 0; n < windowSize; n += 4) {
-          const sample = data[start + n] *
-            (0.5 - 0.5 * Math.cos(
-              2 * Math.PI * n / (windowSize - 1)
-            ));
-          const phase = 2 * Math.PI * bin * n / windowSize;
-          real += sample * Math.cos(phase);
-          imag -= sample * Math.sin(phase);
-        }
-
-        const power = Math.sqrt(real * real + imag * imag);
-        const intensity = Math.min(1, power * 2.5);
-        const red = Math.round(35 + 210 * intensity);
-        const green = Math.round(55 + 150 * intensity);
-        const blue = Math.round(90 + 130 * (1 - intensity));
-
-        ctx.fillStyle = `rgb(${red},${green},${blue})`;
-        ctx.fillRect(x, y, 1, 1);
+  function drawSpectrum(buffer) {
+    const canvas=$("spectrum"), ctx=canvas.getContext("2d"), data=buffer.getChannelData(0), size=2048;
+    const bins=new Float64Array(size/2);
+    const frames=Math.min(32,Math.max(1,Math.ceil(data.length/size)));
+    for(let frame=0;frame<frames;frame++) {
+      const values=spectrumAt(data,Math.floor(frame*Math.max(0,data.length-size)/Math.max(1,frames-1)),size);
+      values.forEach((v,i)=>bins[i]+=v/frames);
+    }
+    let dominant=1;for(let i=2;i<bins.length;i++)if(bins[i]>bins[dominant])dominant=i;
+    const maximum=Math.max(...bins,1e-9);
+    ctx.fillStyle="#10213b";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#6dcad2";ctx.beginPath();
+    bins.forEach((v,i)=>{const x=i/bins.length*canvas.width,y=canvas.height-5-v/maximum*(canvas.height-10);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();
+    $("spectrum-info").textContent=maximum>1e-8?"Espectro médio · pico: "+(dominant*buffer.sampleRate/size).toFixed(1)+" Hz · resolução: "+(buffer.sampleRate/size).toFixed(1)+" Hz":"Sem pico detectável (silêncio).";
+  }
+  function drawSpectrogram(buffer) {
+    const canvas=$("spectrogram"), ctx=canvas.getContext("2d"), data=buffer.getChannelData(0);
+    const columns=300, width=canvas.width, height=canvas.height;
+    for(let x=0;x<columns;x++) {
+      const bins=spectrumAt(data,Math.floor(x*Math.max(0,data.length-1024)/(columns-1)));
+      for(let y=0;y<height;y++) {
+        const bin=Math.min(bins.length-1,Math.floor((1-y/height)*(bins.length-1)));
+        const intensity=Math.max(0,Math.min(1,(20*Math.log10(Math.max(1e-9,bins[bin]/256))+85)/85));
+        ctx.fillStyle=`rgb(${Math.round(16+90*intensity)},${Math.round(33+180*intensity)},${Math.round(59+170*intensity)})`;
+        ctx.fillRect(x*width/columns,y,Math.ceil(width/columns),1);
       }
     }
   }
@@ -183,7 +113,7 @@
   function clearResult() {
     result=null; $("metrics").replaceChildren(); $("interpretation").textContent="Aguardando análise";
     $("timing").textContent=""; $("uncertainty").textContent="A interpretação do modelo não é uma medição acústica.";
-    draw([]); controls();
+    controls();
   }
   function renderHistory() {
     const target = $("conversation-history");
@@ -213,7 +143,7 @@
   }
   $("audio-file").addEventListener("change", async () => {
     const epoch = ++generation;
-    file = null; clearResult(); $("file-info").textContent="";
+    resetSource(); file = null; clearResult(); $("file-info").textContent="";
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     $("player").removeAttribute("src"); $("player").load();
     const candidate = $("audio-file").files[0];
@@ -234,16 +164,40 @@
             for(let j=Math.floor(i*a.length/240);j<Math.floor((i+1)*a.length/240);j++) peak=Math.max(peak,Math.abs(a[j]));
           } return peak;
         });
-        draw(peaks); drawSpectrum(audio); drawSpectrogram(audio); file=candidate; objectUrl=URL.createObjectURL(file); $("player").src=objectUrl;
+        originalBuffer = audio; initializeEditor();
+    draw(peaks); drawSpectrum(audio); drawSpectrogram(audio); file=candidate; objectUrl=URL.createObjectURL(file); $("player").src=objectUrl;
         $("file-info").textContent=file.name+" · "+audio.duration.toFixed(2)+" s";
         say("Pronto para analisar.");
       } finally { await ac.close(); }
     } catch(e) { if(epoch===generation) say(e.message); }
     controls();
   });
+  function showDiagnostics(diagnostics) {
+    if (!diagnostics) return;
+
+    const target = $("diagnostic-metrics");
+    const values = [
+      ["Clipping", (diagnostics.clipping_ratio * 100).toFixed(3) + "%"],
+      ["Silêncio", (diagnostics.silence_ratio * 100).toFixed(1) + "%"],
+      ["Transientes", String(diagnostics.transient_count)],
+      ["Dinâmica", diagnostics.dynamic_range_db.toFixed(2) + " dB"]
+    ];
+
+    target.replaceChildren();
+
+    for (const [label, value] of values) {
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = label;
+      dd.textContent = value;
+      target.append(dt, dd);
+    }
+  }
+
   function show(data) {
     result=data; const v=data.evidence, s=data.semantic;
     drawEnergyBands(v.energy_bands);
+    showDiagnostics(v.diagnostics);
     if (s.state === "complete") {
       sessionHistory.push({
         question: $("prompt").value.trim(),
@@ -252,10 +206,6 @@
         source_sha256: data.source_sha256 || null,
         created_at: new Date().toISOString()
       });
-      localStorage.setItem(
-        HISTORY_KEY,
-        JSON.stringify(sessionHistory)
-      );
       renderHistory();
     }
     const values = [["Duração",v.duration_s,"s"],["Frequência dominante",v.dominant_hz,"Hz"],["Centroide",v.centroid_hz,"Hz"],["RMS",v.rms_linear,""],["Pico",v.peak_linear,""],["Taxa de amostragem",v.sample_rate_hz,"Hz"],["Resolução FFT",v.fft_bin_hz,"Hz"]];
@@ -287,6 +237,169 @@
     } catch(e){say("Erro: "+e.message);}
     finally {busy=false;controls();await status();}
   }
+
+  let originalBuffer = null, previewUrl = null, monitor = null, monitorSource = null;
+  let bypass = false, undo = [], redo = [], committed = null;
+  const editIds = ["trim-start", "trim-end", "fade-in", "fade-out", "gain-control", "normalize-edit"];
+  const settings = () => editIds.map(id => $(id).type === "checkbox" ? $(id).checked : Number($(id).value));
+  function stopMonitor() {
+    if (monitorSource) { monitorSource.onended = null; try { monitorSource.stop(); } catch (_) {} monitorSource.disconnect(); monitorSource = null; }
+  }
+  function resetSource() {
+    stopMonitor(); originalBuffer = null;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    for (const id of [...editIds, "preview-edit", "export-edit", "realtime-play", "realtime-pause", "realtime-ab", "reset-edit", "undo-edit", "redo-edit"]) $(id).disabled = true;
+    for (const id of ["wave", "spectrum", "spectrogram"]) { const c = $(id); c.getContext("2d").clearRect(0, 0, c.width, c.height); }
+    $("energy-bands").textContent = "Bandas aguardando análise.";
+    $("diagnostic-metrics").textContent = "Aguardando análise";
+    $("spectrum-info").textContent = "Espectro aguardando áudio.";
+    $("edit-status").textContent = "Importe um áudio para editar.";
+    $("realtime-status").textContent = "Monitor desligado";
+  }
+  function initializeEditor() {
+    editIds.forEach(id => { $(id).disabled = false; $(id).value = 0; });
+    $("normalize-edit").checked = false;
+    $("trim-end").value = originalBuffer.duration.toFixed(5);
+    for (const id of ["trim-start", "trim-end", "fade-in", "fade-out"]) $(id).max = originalBuffer.duration;
+    bypass = false; undo = []; redo = []; committed = settings();
+    $("realtime-ab").textContent = "A/B: Editado"; $("realtime-ab").setAttribute("aria-pressed", "false");
+    $("gain-value").textContent = "0 dB";
+    for (const id of ["preview-edit", "export-edit", "realtime-play", "realtime-pause", "realtime-ab", "reset-edit"]) $(id).disabled = false;
+    $("edit-status").textContent = "Pronto para editar. Original preservado.";
+  }
+  function renderEdit() {
+    if (!originalBuffer) throw Error("Importe um áudio primeiro.");
+    const [start, end, fadeIn, fadeOut, gain, normalize] = settings();
+    const first = Math.round(start * originalBuffer.sampleRate);
+    const last = Math.min(originalBuffer.length, Math.round(end * originalBuffer.sampleRate));
+    if (![start,end,fadeIn,fadeOut,gain].every(Number.isFinite) || start < 0 || end > originalBuffer.duration + .00001 || last <= first || fadeIn < 0 || fadeOut < 0 || fadeIn + fadeOut > (last-first)/originalBuffer.sampleRate) throw Error("Confira o corte: fim após início; fades devem caber no trecho.");
+    const output = new AudioBuffer({length:last-first, numberOfChannels:originalBuffer.numberOfChannels, sampleRate:originalBuffer.sampleRate});
+    let peak = 0;
+    for (let ch=0; ch<output.numberOfChannels; ch++) {
+      const source = originalBuffer.getChannelData(ch), target = output.getChannelData(ch);
+      for (let i=0; i<target.length; i++) {
+        const envelope = Math.min(1, fadeIn ? i/(fadeIn*output.sampleRate) : 1, fadeOut ? (target.length-1-i)/(fadeOut*output.sampleRate) : 1);
+        target[i] = source[first+i] * envelope; peak = Math.max(peak, Math.abs(target[i]));
+      }
+    }
+    const factor = Math.pow(10,gain/20) * (normalize && peak > 0 ? Math.pow(10,-1/20)/peak : 1);
+    let clipped = 0;
+    for (let ch=0;ch<output.numberOfChannels;ch++) {
+      const data=output.getChannelData(ch);
+      for(let i=0;i<data.length;i++) { const value=data[i]*factor; if(Math.abs(value)>1) clipped++; data[i]=Math.max(-1,Math.min(1,value)); }
+    }
+    $("edit-status").textContent = output.duration.toFixed(2)+" s · "+gain+" dB · "+(clipped ? "Atenção: "+clipped+" amostras saturadas. Reduza o ganho." : "Sem saturação na edição.");
+    return output;
+  }
+  async function playMonitor() {
+    try {
+      if (monitorSource && monitor?.state === "suspended") { await monitor.resume(); $("realtime-status").textContent = bypass ? "Ouvindo original" : "Ouvindo edição"; return; }
+      const buffer = bypass ? originalBuffer : renderEdit();
+      if (!buffer) return;
+      stopMonitor(); $("player").pause();
+      monitor ||= new AudioContext(); await monitor.resume();
+      monitorSource = monitor.createBufferSource(); monitorSource.buffer = buffer;
+      monitorSource.connect(monitor.destination);
+      monitorSource.onended = () => { monitorSource = null; $("realtime-status").textContent = "Reprodução concluída"; };
+      monitorSource.start(); $("realtime-status").textContent = bypass ? "Ouvindo original" : "Ouvindo edição";
+    } catch(e) { $("edit-status").textContent = e.message; }
+  }
+  function changed() {
+    const next = settings();
+    if(JSON.stringify(next) === JSON.stringify(committed)) return;
+    undo.push(committed); if(undo.length>100) undo.shift(); redo=[]; committed=next;
+    $("undo-edit").disabled = !undo.length; $("redo-edit").disabled = true;
+    $("gain-value").textContent = $("gain-control").value+" dB";
+    stopMonitor(); $("player").pause();
+    if (objectUrl) $("player").src = objectUrl;
+    if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
+    $("realtime-status").textContent = "Edição alterada · reproduza para conferir";
+    try { renderEdit(); } catch(e) { $("edit-status").textContent=e.message; }
+  }
+  function restore(values) { editIds.forEach((id,i) => { if($(id).type === "checkbox") $(id).checked=values[i]; else $(id).value=values[i]; }); }
+  editIds.forEach(id => $(id).addEventListener("change",changed));
+  $("gain-control").oninput = () => { $("gain-value").textContent = $("gain-control").value+" dB"; };
+  $("undo-edit").onclick = () => { if(!undo.length)return; redo.push(committed); committed=undo.pop(); restore(committed); refreshRestored(); };
+  $("redo-edit").onclick = () => { if(!redo.length)return; undo.push(committed); committed=redo.pop(); restore(committed); refreshRestored(); };
+  function refreshRestored() {
+    stopMonitor(); $("player").pause(); if(objectUrl) $("player").src=objectUrl;
+    $("gain-value").textContent=$("gain-control").value+" dB";
+    $("undo-edit").disabled=!undo.length; $("redo-edit").disabled=!redo.length;
+    $("realtime-status").textContent="Edição alterada · reproduza para conferir";
+    try {renderEdit();} catch(e) {$("edit-status").textContent=e.message;}
+  }
+  $("reset-edit").onclick = () => { restore([0,originalBuffer.duration,0,0,0,false]); changed(); };
+  $("realtime-play").onclick = playMonitor;
+  $("realtime-pause").onclick = async () => { if(monitorSource) await monitor.suspend(); $("player").pause(); $("realtime-status").textContent="Pausado";};
+  $("realtime-ab").onclick = () => { bypass=!bypass; $("realtime-ab").textContent=bypass?"A/B: Original":"A/B: Editado"; $("realtime-ab").setAttribute("aria-pressed",String(bypass)); if(monitorSource) { stopMonitor(); playMonitor(); } };
+  function audioBufferToWav(buffer) {
+    const channels = buffer.numberOfChannels;
+    const length = buffer.length * channels * 2 + 44;
+    const output = new ArrayBuffer(length);
+    const view = new DataView(output);
+
+    const write = (offset, text) => {
+      for (let i = 0; i < text.length; i++) {
+        view.setUint8(offset + i, text.charCodeAt(i));
+      }
+    };
+
+    write(0, "RIFF");
+    view.setUint32(4, length - 8, true);
+    write(8, "WAVE");
+    write(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, channels, true);
+    view.setUint32(24, buffer.sampleRate, true);
+    view.setUint32(28, buffer.sampleRate * channels * 2, true);
+    view.setUint16(32, channels * 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, length - 44, true);
+
+    let offset = 44;
+
+    for (let i = 0; i < buffer.length; i++) {
+      for (let channel = 0; channel < channels; channel++) {
+        const sample = Math.max(-1, Math.min(
+          1,
+          buffer.getChannelData(channel)[i]
+        ));
+
+        view.setInt16(
+          offset,
+          sample < 0 ? sample * 32768 : sample * 32767,
+          true
+        );
+
+        offset += 2;
+      }
+    }
+
+    return new Blob([view], {type: "audio/wav"});
+  }
+
+  $("preview-edit").onclick = async () => {
+    try {
+      const buffer = renderEdit(); stopMonitor();
+      if(previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl=URL.createObjectURL(audioBufferToWav(buffer));
+      $("player").src=previewUrl; await $("player").play();
+    } catch(e) {$("edit-status").textContent=e.message;}
+  };
+  $("export-edit").onclick = () => {
+    try {
+      const url=URL.createObjectURL(audioBufferToWav(renderEdit()));
+      const a=document.createElement("a"); a.href=url; a.download=(file.name.replace(/\.wav$/i,""))+"-editado.wav"; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch(e) {$("edit-status").textContent=e.message;}
+  };
+  $("prompt").addEventListener("keydown", event => {
+    if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing) {event.preventDefault();if(!$("semantic").disabled&&$("prompt").value.trim()) analyze("semantic");}
+  });
+  $("player").addEventListener("play",stopMonitor);
   $("dsp").onclick=()=>analyze("dsp");
   $("semantic").onclick=()=>analyze("semantic");
   $("unload").onclick=async()=>{busy=true;controls();try{await api("unload",{method:"POST"});say("Processo encerrado; consulte a telemetria GPU para confirmar VRAM.");}catch(e){say(e.message);}finally{busy=false;controls();await status();}};
@@ -313,28 +426,10 @@
   };
   $("clear-history").onclick=()=>{
     sessionHistory=[];
-    localStorage.removeItem(HISTORY_KEY);
+
     renderHistory();
   };
-  window.addEventListener("pagehide",()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);});
+  window.addEventListener("pagehide",()=>{stopMonitor(); if(monitor) monitor.close(); if(previewUrl) URL.revokeObjectURL(previewUrl); if(objectUrl)URL.revokeObjectURL(objectUrl);});
   renderHistory();
   status();
 })();
-
-
-// SIS AUDIO: keyboard submission
-document.getElementById('prompt').addEventListener(
-    'keydown', (event) => {
-        if (event.key !== 'Enter' ||
-            event.shiftKey ||
-            event.isComposing) return;
-
-        event.preventDefault();
-
-        const button = document.getElementById('semantic');
-        if (!button.disabled &&
-            event.currentTarget.value.trim()) {
-            button.click();
-        }
-    }
-);
