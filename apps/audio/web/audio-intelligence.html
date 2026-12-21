@@ -7,9 +7,9 @@
 <title>Sister-Studio · Intelligence</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="studio-system.css">
-<link rel="stylesheet" href="audio-intelligence.css?v=editor02">
+<link rel="stylesheet" href="audio-intelligence.css?v=studio03">
 <script src="studio-navigation.js?v=exp01c" defer></script>
-<script src="audio-intelligence.js?v=editor02" defer></script>
+<script src="audio-intelligence.js?v=studio03" defer></script>
 </head>
 <body class="intelligence-page">
 <div class="system-layout">
@@ -88,21 +88,18 @@
 <div class="sis-audio">
 
 
-<header class="section-head sis-heading">
-  <div>
-    <span class="eyebrow">Seu estúdio · Intelligence</span>
-    <h1>Seu áudio. Sob seu controle.</h1>
-    <p>Edite com precisão, compare versões e investigue o som com análise local.</p>
-  </div>
-</header>
-<nav class="workspace-tabs" aria-label="Etapas do Intelligence"><a href="#audio-source">01 · Áudio</a><a href="#audio-editing">02 · Edição</a><a href="#audio-analysis">03 · Análise</a><a href="#audio-results">04 · Resultados</a></nav>
+<header class="studio-heading"><div><span class="eyebrow">Intelligence / bancada de áudio</span><h1>Studio</h1></div><span class="local-badge">Local · original preservado</span></header>
+<nav class="studio-tools" aria-label="Ferramentas do estúdio">
+<button id="toggle-studios" aria-expanded="false">☰ Estúdios</button>
+<button data-window="audio-editing">Corte e fades</button><button data-window="audio-equalizer">Equalizador</button><button data-window="audio-spectrum">Espectro</button><button data-window="audio-analysis">Analisar</button><button data-window="audio-results">Resultados</button><button data-window="audio-history">Histórico</button>
+</nav>
 <section class="sis-panel" id="audio-source">
-<div class="sis-panel-heading"><h2>Arquivo de áudio</h2><span class="local-badge">Original preservado</span></div>
-<label for="audio-file">Selecione WAV PCM16 · até 30 s e 8 MiB</label>
+<div class="sis-panel-heading"><h2>Faixa 01 <small> / áudio original</small></h2><span class="track-format">WAV PCM16 · 30 s · 8 MiB</span></div>
+<label class="sr-only" for="audio-file">Importar áudio WAV PCM16</label>
 <input id="audio-file" type="file" accept=".wav,audio/wav">
 <audio id="player" controls preload="metadata"></audio>
 <canvas id="wave" width="900" height="150" aria-label="Forma de onda: picos de amplitude por intervalo" role="img"></canvas>
-<details class="technical-view"><summary>Inspecionar espectro e espectrograma</summary><canvas id="spectrum" width="900" height="150"
+<section class="sis-panel" id="audio-spectrum"><h2>Espectro e espectrograma</h2><canvas id="spectrum" width="900" height="150"
  aria-label="Espectro de frequência"
  role="img"></canvas>
 <small id="spectrum-info">Espectro aguardando áudio.</small>
@@ -111,11 +108,11 @@
 <div id="energy-bands" aria-label="Energia por faixa de frequência">
   <p class="bands-empty">Bandas aguardando análise.</p>
 </div>
-</details><p id="file-info">Importe um arquivo para começar a editar.</p>
+</section><p id="file-info">Importe um arquivo para começar a editar.</p><div class="realtime-toolbar"><button id="realtime-play" disabled>▶ Reproduzir</button><button id="realtime-pause" disabled>⏸ Pausar</button><button id="realtime-ab" aria-pressed="false" disabled>A/B: Editado</button><output id="realtime-status" role="status">Importe um áudio</output></div><div class="sis-actions"><button id="preview-edit" disabled>Ouvir edição</button><button id="export-edit" disabled>Exportar WAV editado</button></div><output id="studio-status" role="status">Pronto · edição não destrutiva</output>
 </section>
 <section class="sis-panel" id="audio-editing">
-<div class="sis-panel-heading"><div><span class="eyebrow">Editor não destrutivo</span><h2>Lapide seu áudio</h2></div><div class="sis-actions"><button id="undo-edit" disabled>Desfazer</button><button id="redo-edit" disabled>Refazer</button><button id="reset-edit" disabled>Restaurar</button></div></div>
-<div class="realtime-toolbar"><button id="realtime-play" disabled>▶ Reproduzir</button><button id="realtime-pause" disabled>⏸ Pausar</button><button id="realtime-ab" aria-pressed="false" disabled>A/B: Editado</button><output id="realtime-status" role="status">Importe um áudio</output></div>
+<div class="sis-panel-heading"><div><span class="eyebrow">Editor não destrutivo</span><h2>Corte e fades</h2></div><div class="sis-actions"><button id="undo-edit" disabled>Desfazer</button><button id="redo-edit" disabled>Refazer</button><button id="reset-edit" disabled>Restaurar</button></div></div>
+
 <div class="editor-fields">
 <label>Início do corte <span>segundos</span><input id="trim-start" type="number" min="0" step="0.01" value="0" disabled></label>
 <label>Fim do corte <span>segundos</span><input id="trim-end" type="number" min="0" step="0.01" value="0" disabled></label>
@@ -124,8 +121,15 @@
 </div>
 <div class="gain-row"><label for="gain-control">Ganho</label><input id="gain-control" type="range" min="-24" max="24" step="0.5" value="0" disabled><output id="gain-value">0 dB</output></div>
 <label class="normalize-option"><input id="normalize-edit" type="checkbox" disabled> Normalizar pico para −1 dBFS antes do ganho</label>
-<div class="sis-actions"><button id="preview-edit" disabled>Ouvir edição</button><button id="export-edit" disabled>Exportar WAV editado</button></div>
+
 <p id="edit-status" role="status">Corte, ajuste volume e aplique fades. Original preservado; edição fica nesta aba.</p>
+</section>
+<section class="sis-panel" id="audio-equalizer"><h2>Equalizador gráfico</h2>
+<div class="eq-toolbar"><label><input id="eq-enabled" type="checkbox" checked> EQ ativo</label><label>Preset <select id="eq-preset"><option value="flat">Flat</option><option value="voice">Clareza de voz</option><option value="warm">Calor</option><option value="bass">Graves</option><option value="bright">Brilho</option><option value="custom" disabled>Personalizado</option></select></label><button id="eq-reset">Zerar EQ</button></div>
+<canvas id="eq-curve" width="800" height="160" role="img" aria-label="Resposta em frequência do equalizador, 20 Hz a 20 kHz"></canvas>
+<div id="eq-bands" class="eq-bands"></div>
+<div class="eq-cuts"><label>Corta-graves (Hz)<input id="eq-lowcut" type="number" min="0" max="1000" step="1" value="0"></label><label>Corta-agudos (Hz)<input id="eq-highcut" type="number" min="1000" max="24000" step="100" value="24000"></label></div>
+<p>10 bandas · ±12 dB · filtros de corte 12 dB/oitava. A/B compara toda edição com original. Alterações param a escuta; reproduza para conferir.</p>
 </section>
 <section class="sis-panel" id="audio-analysis">
 <h2>Investigue o som</h2><p>Análises usam o arquivo original. Exporte e importe a edição para analisá-la.</p>

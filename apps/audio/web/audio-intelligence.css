@@ -307,3 +307,50 @@
 .intelligence-page #audio-engine {padding:0 4px 8px;font-size:12px;}
 @media(max-width:1100px) {.intelligence-page .sis-audio {padding:20px;}.intelligence-page .editor-fields {grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:600px) {.intelligence-page .sis-audio {padding:12px;gap:16px;}.intelligence-page .sis-panel-heading {align-items:flex-start;flex-wrap:wrap;}.intelligence-page .sis-actions {gap:8px;}.intelligence-page .sis-actions button {padding:9px 12px;font-size:12px;}.intelligence-page .editor-fields {padding:12px;gap:12px;}.intelligence-page .workspace-tabs a {padding:8px;font-size:11px;}.intelligence-page .local-badge {white-space:normal;}}
+
+/* Compact studio and modeless tool windows, Intelligence only. */
+.intelligence-page {background:#0e1724;}
+.intelligence-page .system-layout {display:block;}
+.intelligence-page .sidebar {display:none;}
+.intelligence-page.show-studios .sidebar {display:flex;position:fixed;top:56px;left:0;bottom:0;width:216px;z-index:400;box-shadow:12px 0 60px #0009;}
+.intelligence-page .workspace {margin-left:0!important;padding:0!important;background:#0e1724;min-height:calc(100vh - 56px);}
+.intelligence-page .sis-audio {max-width:none;padding:18px 24px;gap:12px;color:#d9e4f2;}
+.intelligence-page .studio-heading {display:flex;justify-content:space-between;align-items:center;}
+.intelligence-page .studio-heading h1 {font-size:22px;margin:3px 0;letter-spacing:-.5px;color:#edf4ff;}
+.intelligence-page .studio-heading .eyebrow {font-size:10px;color:#8aa5c8;}
+.intelligence-page .studio-tools {display:flex;gap:6px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #2a394d;}
+.intelligence-page .studio-tools button {padding:9px 14px;border:1px solid #35475e;background:#1b2a3d;color:#d7e5f7;border-radius:6px;font:inherit;font-size:12px;cursor:pointer;}
+.intelligence-page .studio-tools button:hover {background:#29415e;}
+.intelligence-page #audio-source {background:#142235;border:1px solid #30435d;border-radius:9px;padding:18px;gap:12px;box-shadow:none;}
+.intelligence-page #audio-source h2 {font-size:15px;color:#e1edfb;}
+.intelligence-page #audio-source h2 small,.intelligence-page .track-format {font-size:11px;font-weight:400;color:#8fa4c1;}
+.intelligence-page #audio-source #audio-file {padding:8px;background:#101c2c;border-color:#354d6e;color:#b9c9df;font-size:12px;}
+.intelligence-page #audio-source #wave {height:clamp(100px,22vh,230px);border-color:#30435d;border-radius:5px;}
+.intelligence-page #audio-source audio {height:34px;}
+.intelligence-page #audio-source p,.intelligence-page #audio-source output {color:#9eb5d1;font-size:12px;}
+.intelligence-page #audio-source .realtime-toolbar {margin:0;gap:8px;}
+.intelligence-page #audio-source .realtime-toolbar button,.intelligence-page #audio-source .sis-actions button {padding:8px 12px;font-size:12px;}
+.intelligence-page #audio-source #studio-status {padding:8px 0 0;border-top:1px solid #2a3c52;}
+.intelligence-page .sr-only {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+.intelligence-page .studio-window {position:fixed;margin:0;padding:0;border:1px solid #7186a4;border-radius:10px;background:#f5f8fd;color:#142c4d;width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 16px);max-height:calc(100dvh - 110px);overflow:auto;resize:both;min-width:280px;box-shadow:0 22px 80px #0008;}
+.intelligence-page .studio-window:not([open]) {display:none;}
+.intelligence-page .studio-window .window-titlebar {position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#1d324e;color:#dce9fa;cursor:move;touch-action:none;z-index:1;font-size:12px;}
+.intelligence-page .window-titlebar button {border:0;background:transparent;color:#dce9fa;font-size:24px;line-height:1;cursor:pointer;border-radius:4px;padding:0 6px;}
+.intelligence-page .studio-window .sis-panel {border:0;border-radius:0;padding:18px;gap:12px;box-shadow:none;}
+.intelligence-page .studio-window h2 {font-size:16px;}
+.intelligence-page .studio-window p,.intelligence-page .studio-window label {font-size:12px;}
+.intelligence-page .studio-window .sis-results {gap:1px;background:#d8e1ef;grid-template-columns:1fr 1fr;}
+.intelligence-page .studio-window .sis-results section:last-child {grid-column:1/-1;}
+.intelligence-page .studio-window .editor-fields {padding:12px;gap:10px;}
+.intelligence-page .eq-toolbar {display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.intelligence-page .eq-toolbar select,.intelligence-page .eq-toolbar button,.intelligence-page .eq-cuts input {padding:7px;border:1px solid #bbcbe0;border-radius:5px;background:#fff;color:#24476e;}
+.intelligence-page #eq-curve {height:135px;background:#0b1728;border:0;border-radius:5px;}
+.intelligence-page .eq-bands {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;padding:12px 4px;border:1px solid #dae3ee;border-radius:6px;background:#ecf1f8;}
+.intelligence-page .eq-bands label {display:flex;flex-direction:column;align-items:center;gap:10px;font-size:10px;white-space:nowrap;}
+.intelligence-page .eq-bands output {font-size:10px;color:#285cba;font-variant-numeric:tabular-nums;}
+.intelligence-page .eq-bands input {writing-mode:vertical-lr;direction:rtl;height:125px;width:22px;accent-color:#2876c9;cursor:ns-resize;}
+.intelligence-page .eq-cuts {display:flex;gap:20px;}
+.intelligence-page .eq-cuts label {display:grid;gap:5px;flex:1;min-width:0;}
+.intelligence-page .eq-cuts input {width:100%;box-sizing:border-box;}
+@media(max-width:600px) {.intelligence-page .sis-audio {padding:12px;}.intelligence-page .studio-tools button {padding:8px 10px;}.intelligence-page .studio-window .sis-results {grid-template-columns:1fr;}.intelligence-page .studio-window .sis-panel {padding:12px;}.intelligence-page .eq-bands {gap:0;overflow-x:auto;grid-template-columns:repeat(10,minmax(36px,1fr));}.intelligence-page .eq-cuts {gap:10px;}.intelligence-page .studio-heading .local-badge {font-size:9px;}.intelligence-page .track-format {display:none;}}
+.intelligence-page .studio-window > .sis-panel > h2:first-child {display:none;}

@@ -6,7 +6,7 @@
   let sessionHistory = [];
   const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
   const local = ["localhost","127.0.0.1"].includes(location.hostname) && location.protocol === "http:";
-  const say = message => { $("progress").textContent = message; };
+  const say = message => { $("progress").textContent = message; $("studio-status").textContent = message; };
   function controls() {
     $("audio-file").disabled = busy;
     $("prompt").disabled = busy;
@@ -240,7 +240,15 @@
 
   let originalBuffer = null, previewUrl = null, monitor = null, monitorSource = null;
   let bypass = false, undo = [], redo = [], committed = null;
-  const editIds = ["trim-start", "trim-end", "fade-in", "fade-out", "gain-control", "normalize-edit"];
+  const eqFrequencies = [31.25,62.5,125,250,500,1000,2000,4000,8000,16000];
+  const eqDefaults = [true,0,24000,...eqFrequencies.map(()=>0)];
+  eqFrequencies.forEach((hz,i) => {
+    const label=document.createElement("label");
+    label.innerHTML=`<output id="eq-value-${i}">0 dB</output><input id="eq-band-${i}" type="range" min="-12" max="12" step="0.5" value="0" aria-label="Ganho ${hz} Hz"><span>${hz>=1000?hz/1000+"k":Math.round(hz)} Hz</span>`;
+    $("eq-bands").append(label);
+  });
+  const eqIds=["eq-enabled","eq-lowcut","eq-highcut",...eqFrequencies.map((_,i)=>"eq-band-"+i)];
+  const editIds = ["trim-start", "trim-end", "fade-in", "fade-out", "gain-control", "normalize-edit", ...eqIds];
   const settings = () => editIds.map(id => $(id).type === "checkbox" ? $(id).checked : Number($(id).value));
   function stopMonitor() {
     if (monitorSource) { monitorSource.onended = null; try { monitorSource.stop(); } catch (_) {} monitorSource.disconnect(); monitorSource = null; }
@@ -260,6 +268,8 @@
   function initializeEditor() {
     editIds.forEach(id => { $(id).disabled = false; $(id).value = 0; });
     $("normalize-edit").checked = false;
+    eqIds.forEach((id,i)=>{if($(id).type==="checkbox") $(id).checked=eqDefaults[i]; else $(id).value=eqDefaults[i];});
+    $("eq-preset").value="flat"; drawEqCurve();
     $("trim-end").value = originalBuffer.duration.toFixed(5);
     for (const id of ["trim-start", "trim-end", "fade-in", "fade-out"]) $(id).max = originalBuffer.duration;
     bypass = false; undo = []; redo = []; committed = settings();
@@ -268,6 +278,52 @@
     for (const id of ["preview-edit", "export-edit", "realtime-play", "realtime-pause", "realtime-ab", "reset-edit"]) $(id).disabled = false;
     $("edit-status").textContent = "Pronto para editar. Original preservado.";
   }
+  function eqCoefficients(rate) {
+    if(!$("eq-enabled").checked) return [];
+    const result=[];
+    function biquad(type,hz,db=0) {
+      if(hz>=rate/2*.98) return;
+      const w=2*Math.PI*hz/rate, cos=Math.cos(w), sin=Math.sin(w);
+      const alpha=sin/(2*(type==="peak"?Math.SQRT2:Math.SQRT1_2)), A=Math.pow(10,db/40);
+      let b0,b1,b2,a0,a1,a2;
+      if(type==="peak") {b0=1+alpha*A;b1=-2*cos;b2=1-alpha*A;a0=1+alpha/A;a1=-2*cos;a2=1-alpha/A;}
+      else {const high=type==="highpass"; b0=(1+(high?cos:-cos))/2;b1=high?-(1+cos):1-cos;b2=b0;a0=1+alpha;a1=-2*cos;a2=1-alpha;}
+      result.push([b0/a0,b1/a0,b2/a0,a1/a0,a2/a0]);
+    }
+    eqFrequencies.forEach((hz,i)=>{const db=Number($("eq-band-"+i).value);if(db)biquad("peak",hz,db);});
+    const low=Number($("eq-lowcut").value), high=Number($("eq-highcut").value);
+    if(!Number.isFinite(low)||!Number.isFinite(high)||low<0||low>1000||high<1000||high>24000||low>=high) throw Error("Confira frequências de corte do EQ.");
+    if(low>0) biquad("highpass",low);
+    if(high<rate/2*.98) biquad("lowpass",high);
+    return result;
+  }
+  function filterSamples(samples,c) {
+    const [b0,b1,b2,a1,a2]=c;let x1=0,x2=0,y1=0,y2=0;
+    for(let i=0;i<samples.length;i++) {const x=samples[i], y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;samples[i]=y;}
+  }
+  function drawEqCurve() {
+    eqFrequencies.forEach((_,i)=>$("eq-value-"+i).textContent=$("eq-band-"+i).value+" dB");
+    $("eq-preset").value=Object.keys(presets).find(name=>presets[name].every((v,i)=>v===Number($("eq-band-"+i).value))) || "custom";
+    const canvas=$("eq-curve"),ctx=canvas.getContext("2d"),rate=originalBuffer?.sampleRate||48000;
+    ctx.fillStyle="#0b1728";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.font="11px sans-serif";ctx.fillStyle="#8094ad";
+    for(const db of [-12,0,12]) {const y=canvas.height/2-db*4;ctx.strokeStyle="#27384d";ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();ctx.fillText(db+" dB",5,y-4);}
+    let coefficients;try {coefficients=eqCoefficients(rate);}catch(_){return;}
+    ctx.strokeStyle="#5ce0c5";ctx.lineWidth=2;ctx.beginPath();
+    for(let x=0;x<canvas.width;x++) {
+      const f=20*Math.pow(1000,x/(canvas.width-1)),w=2*Math.PI*Math.min(f,rate/2)/rate;let db=0;
+      for(const [b0,b1,b2,a1,a2] of coefficients) {
+        const numerator=Math.hypot(b0+b1*Math.cos(w)+b2*Math.cos(2*w),b1*Math.sin(w)+b2*Math.sin(2*w));
+        const denominator=Math.hypot(1+a1*Math.cos(w)+a2*Math.cos(2*w),a1*Math.sin(w)+a2*Math.sin(2*w));
+        db+=20*Math.log10(Math.max(1e-9,numerator/denominator));
+      }
+      const y=Math.max(0,Math.min(canvas.height,canvas.height/2-db*4));if(x)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+    }ctx.stroke();
+  }
+  const presets={flat:[0,0,0,0,0,0,0,0,0,0],voice:[-6,-4,-2,-1,0,2,3,2,0,-2],warm:[2,3,2,1,0,0,-1,-1,-2,-2],bass:[5,4,3,1,0,0,0,0,-1,-1],bright:[-2,-1,0,0,0,1,2,3,3,2]};
+  $("eq-preset").onchange=()=>{const values=presets[$("eq-preset").value];if(values){values.forEach((v,i)=>$("eq-band-"+i).value=v);changed();}};
+  $("eq-reset").onclick=()=>{eqIds.forEach((id,i)=>{if($(id).type==="checkbox")$(id).checked=eqDefaults[i];else $(id).value=eqDefaults[i];});$("eq-preset").value="flat";changed();};
+  eqIds.forEach(id=>$(id).addEventListener("input",drawEqCurve));
   function renderEdit() {
     if (!originalBuffer) throw Error("Importe um áudio primeiro.");
     const [start, end, fadeIn, fadeOut, gain, normalize] = settings();
@@ -280,8 +336,13 @@
       const source = originalBuffer.getChannelData(ch), target = output.getChannelData(ch);
       for (let i=0; i<target.length; i++) {
         const envelope = Math.min(1, fadeIn ? i/(fadeIn*output.sampleRate) : 1, fadeOut ? (target.length-1-i)/(fadeOut*output.sampleRate) : 1);
-        target[i] = source[first+i] * envelope; peak = Math.max(peak, Math.abs(target[i]));
+        target[i] = source[first+i] * envelope;
       }
+    }
+    for(let ch=0;ch<output.numberOfChannels;ch++) {
+      const samples=output.getChannelData(ch);
+      for(const c of eqCoefficients(output.sampleRate)) filterSamples(samples,c);
+      for(const v of samples) peak=Math.max(peak,Math.abs(v));
     }
     const factor = Math.pow(10,gain/20) * (normalize && peak > 0 ? Math.pow(10,-1/20)/peak : 1);
     let clipped = 0;
@@ -306,6 +367,8 @@
     } catch(e) { $("edit-status").textContent = e.message; }
   }
   function changed() {
+    drawEqCurve();
+    if (!originalBuffer) return;
     const next = settings();
     if(JSON.stringify(next) === JSON.stringify(committed)) return;
     undo.push(committed); if(undo.length>100) undo.shift(); redo=[]; committed=next;
@@ -323,13 +386,14 @@
   $("undo-edit").onclick = () => { if(!undo.length)return; redo.push(committed); committed=undo.pop(); restore(committed); refreshRestored(); };
   $("redo-edit").onclick = () => { if(!redo.length)return; undo.push(committed); committed=redo.pop(); restore(committed); refreshRestored(); };
   function refreshRestored() {
+    drawEqCurve();
     stopMonitor(); $("player").pause(); if(objectUrl) $("player").src=objectUrl;
     $("gain-value").textContent=$("gain-control").value+" dB";
     $("undo-edit").disabled=!undo.length; $("redo-edit").disabled=!redo.length;
     $("realtime-status").textContent="Edição alterada · reproduza para conferir";
     try {renderEdit();} catch(e) {$("edit-status").textContent=e.message;}
   }
-  $("reset-edit").onclick = () => { restore([0,originalBuffer.duration,0,0,0,false]); changed(); };
+  $("reset-edit").onclick = () => { restore([0,originalBuffer.duration,0,0,0,false,...eqDefaults]); changed(); };
   $("realtime-play").onclick = playMonitor;
   $("realtime-pause").onclick = async () => { if(monitorSource) await monitor.suspend(); $("player").pause(); $("realtime-status").textContent="Pausado";};
   $("realtime-ab").onclick = () => { bypass=!bypass; $("realtime-ab").textContent=bypass?"A/B: Original":"A/B: Editado"; $("realtime-ab").setAttribute("aria-pressed",String(bypass)); if(monitorSource) { stopMonitor(); playMonitor(); } };
@@ -430,6 +494,35 @@
     renderHistory();
   };
   window.addEventListener("pagehide",()=>{stopMonitor(); if(monitor) monitor.close(); if(previewUrl) URL.revokeObjectURL(previewUrl); if(objectUrl)URL.revokeObjectURL(objectUrl);});
+  let windowZ=100, windowCount=0;
+  const windows=new Map();
+  for(const id of ["audio-editing","audio-equalizer","audio-spectrum","audio-analysis","audio-results","audio-history"]) {
+    const panel=$(id), dialog=document.createElement("dialog");
+    dialog.className="studio-window";dialog.id="window-"+id;dialog.setAttribute("aria-label",panel.querySelector("h2")?.textContent || "Resultados");
+    const bar=document.createElement("div");bar.className="window-titlebar";
+    const title=document.createElement("strong");title.textContent=id==="audio-results"?"Resultados da análise":panel.querySelector("h2")?.textContent;
+    const close=document.createElement("button");close.textContent="×";close.setAttribute("aria-label","Fechar "+title.textContent);bar.append(title,close);
+    dialog.append(bar,panel);document.body.append(dialog);windows.set(id,dialog);
+    close.onclick=()=>dialog.close();
+    dialog.addEventListener("pointerdown",()=>dialog.style.zIndex=++windowZ);
+    dialog.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();dialog.close();}});
+    let drag=null;
+    bar.addEventListener("pointerdown",event=>{if(event.target.closest("button")||event.button!==0)return;const r=dialog.getBoundingClientRect();drag={x:event.clientX-r.left,y:event.clientY-r.top};bar.setPointerCapture(event.pointerId);});
+    bar.addEventListener("pointermove",event=>{if(!drag)return;dialog.style.left=Math.max(0,Math.min(innerWidth-dialog.offsetWidth,event.clientX-drag.x))+"px";dialog.style.top=Math.max(0,Math.min(innerHeight-48,event.clientY-drag.y))+"px";});
+    bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);
+  }
+  function openWindow(id,opener) {
+    const dialog=windows.get(id);if(!dialog)return;
+    if(!dialog.open) {dialog.show();dialog.style.left=Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,100+(windowCount%4)*28))+"px";dialog.style.top=90+(windowCount++%4)*24+"px";}
+    dialog.style.zIndex=++windowZ;dialog.querySelector("button").focus();
+    dialog.onclose=()=>opener?.focus();
+  }
+  document.querySelectorAll("[data-window]").forEach(button=>button.onclick=()=>openWindow(button.dataset.window,button));
+  document.querySelectorAll('.sidebar a[href^="#"]').forEach(link=>link.onclick=event=>{event.preventDefault();openWindow(link.hash.slice(1),$("toggle-studios"));document.body.classList.remove("show-studios");$("toggle-studios").setAttribute("aria-expanded","false");});
+  $("toggle-studios").onclick=()=>{const open=document.body.classList.toggle("show-studios");$("toggle-studios").setAttribute("aria-expanded",String(open));};
+  window.addEventListener("resize",()=>{for(const dialog of windows.values()) if(dialog.open) {const r=dialog.getBoundingClientRect();dialog.style.left=Math.max(8,Math.min(r.left,innerWidth-dialog.offsetWidth-8))+"px";dialog.style.top=Math.max(60,Math.min(r.top,innerHeight-100))+"px";}});
+  $("audio-engine").classList.add("studio-export");$("audio-analysis").append($("audio-engine"));
+  drawEqCurve();
   renderHistory();
   status();
 })();

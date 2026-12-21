@@ -1,0 +1,44 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || require('node:path').resolve('var/tests/browser-review/node_modules/playwright'));
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(process.env.INTELLIGENCE_URL || 'http://127.0.0.1:18013/audio-intelligence.html');
+  const wav=Buffer.alloc(44+48000*2);
+  wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(48000,24);wav.writeUInt32LE(96000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(96000,40);
+  for(let i=0;i<48000;i++)wav.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*1000*i/48000)),44+i*2);
+  await page.locator('#audio-file').setInputFiles({name:'eq-tone.wav',mimeType:'audio/wav',buffer:wav});
+  await page.waitForFunction(()=>!document.getElementById('export-edit').disabled);
+  assert(await page.locator('.sidebar').isHidden());
+  assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),'studio should fit desktop viewport');
+  const open=async id=>page.locator(`[data-window=${id}]`).click();
+  const close=async id=>page.locator(`#window-${id} .window-titlebar button`).click();
+  async function exportRms(name){
+    const pending=page.waitForEvent('download');await page.locator('#export-edit').click();const download=await pending;
+    const dest=`var/tests/intelligence-ui/${name}.wav`;await download.saveAs(dest);const bytes=await fs.readFile(dest);
+    let sum=0,n=0;for(let i=44+4000;i<bytes.length;i+=2){sum+=bytes.readInt16LE(i)**2;n++;}return Math.sqrt(sum/n);
+  }
+  const flat=await exportRms('eq-flat');
+  await open('audio-equalizer');assert.equal(await page.locator('#eq-bands input').count(),10);
+  await page.locator('#eq-band-5').fill('-12');await page.locator('#eq-band-5').dispatchEvent('change');
+  await close('audio-equalizer');const cut=await exportRms('eq-cut');
+  assert(Math.abs(20*Math.log10(cut/flat)+12)<0.15,'1 kHz EQ attenuation must be -12 dB');
+  await open('audio-equalizer');await page.locator('#eq-enabled').uncheck();await close('audio-equalizer');
+  const bypass=await exportRms('eq-bypass');assert(Math.abs(bypass-flat)<1,'EQ bypass must preserve original');
+  await open('audio-equalizer');await page.locator('#eq-reset').click();await page.locator('#eq-highcut').fill('1000');await page.locator('#eq-highcut').dispatchEvent('change');await close('audio-equalizer');
+  const lowpass=await exportRms('eq-lowpass');assert(Math.abs(20*Math.log10(lowpass/flat)+3.01)<0.15,'Butterworth cutoff must be -3 dB');
+  await open('audio-equalizer');await page.locator('#eq-reset').click();await page.locator('#eq-preset').selectOption('voice');assert.equal(await page.locator('#eq-band-6').inputValue(),'3');
+  await open('audio-editing');assert.equal(await page.locator('dialog[open]').count(),2);
+  await page.locator('#undo-edit').click();assert.equal(await page.locator('#eq-band-6').inputValue(),'0');await page.locator('#redo-edit').click();assert.equal(await page.locator('#eq-band-6').inputValue(),'3');
+  const bar=page.locator('#window-audio-editing .window-titlebar');const before=await bar.boundingBox();await page.mouse.move(before.x+80,before.y+12);await page.mouse.down();await page.mouse.move(before.x+200,before.y+82);await page.mouse.up();const after=await bar.boundingBox();assert(after.x>before.x+100,'window must drag');
+  await page.screenshot({path:'var/tests/intelligence-ui/studio-desktop.png',fullPage:true});
+  await page.keyboard.press('Escape');assert.equal(await page.locator('dialog[open]').count(),1);
+  await close('audio-equalizer');await page.setViewportSize({width:390,height:844});await open('audio-equalizer');
+  const bounds=await page.locator('#window-audio-equalizer').boundingBox();assert(bounds.x>=0&&bounds.x+bounds.width<=391,'window must fit mobile width');
+  await page.screenshot({path:'var/tests/intelligence-ui/studio-mobile.png',fullPage:true});
+  await page.keyboard.press('Escape');assert(await page.locator('[data-window=audio-equalizer]').evaluate(el=>el===document.activeElement),'close must restore focus');
+  assert.deepEqual(errors,[]);await browser.close();
+  console.log('PASS: compact desktop, 10-band EQ, measured -12 dB cut, bypass, -3 dB lowpass, presets, EQ undo/redo, overlapping draggable windows, Escape/focus, mobile.');
+})().catch(e=>{console.error(e);process.exit(1)});
