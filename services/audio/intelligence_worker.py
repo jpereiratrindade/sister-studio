@@ -35,13 +35,47 @@ def measure(path):
                                    np.hanning(frames)[:, None], axis=0)) ** 2, axis=1)
     freq = np.fft.rfftfreq(frames, 1 / rate)
     total = float(power.sum())
-    peaks = [float(np.max(np.abs(block))) for block in np.array_split(samples, min(240, frames))]
+    peaks = [
+        float(np.max(np.abs(block)))
+        for block in np.array_split(samples, min(240, frames))
+    ]
+
+    spectrum = np.mean(
+        abs(np.fft.rfft(
+            (samples - samples.mean(axis=0)) *
+            np.hanning(frames)[:, None],
+            axis=0
+        )) ** 2,
+        axis=1
+    )
+
+    bands = {}
+    for name, low, high in (
+        ("sub_bass", 20, 60),
+        ("bass", 60, 250),
+        ("low_mid", 250, 500),
+        ("mid", 500, 2000),
+        ("high_mid", 2000, 4000),
+        ("presence", 4000, 6000),
+        ("brilliance", 6000, rate / 2),
+    ):
+        mask = (freq >= low) & (freq < high)
+        bands[name] = float(spectrum[mask].sum()) if mask.any() else 0.0
+
+    total_band_energy = sum(bands.values()) or 1.0
+    bands = {
+        name: value / total_band_energy
+        for name, value in bands.items()
+    }
+
     return {
         "sample_rate_hz": rate, "channels": channels, "duration_s": frames / rate,
         "rms_linear": rms, "peak_linear": float(np.max(np.abs(samples))),
         "dominant_hz": float(freq[int(np.argmax(power))]) if total > 1e-15 else None,
         "centroid_hz": float(np.dot(freq, power) / total) if total > 1e-15 else None,
-        "fft_bin_hz": rate / frames, "waveform_peak": peaks,
+        "fft_bin_hz": rate / frames,
+        "waveform_peak": peaks,
+        "energy_bands": bands,
         "method": "PCM16, channel power average, DC removal, Hann, FFT",
     }
 

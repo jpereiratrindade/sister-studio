@@ -211,7 +211,27 @@
   $("dsp").onclick=()=>analyze("dsp");
   $("semantic").onclick=()=>analyze("semantic");
   $("unload").onclick=async()=>{busy=true;controls();try{await api("unload",{method:"POST"});say("Processo encerrado; consulte a telemetria GPU para confirmar VRAM.");}catch(e){say(e.message);}finally{busy=false;controls();await status();}};
-  $("export").onclick=()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="sis-audio-ir.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  $("export").onclick=()=>{
+    if(!result) return;
+
+    const exported = {
+      ...result,
+      session_history: sessionHistory,
+      exported_at: new Date().toISOString()
+    };
+
+    const url = URL.createObjectURL(new Blob(
+      [JSON.stringify(exported, null, 2)],
+      {type:"application/json"}
+    ));
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sis-audio-ir.json";
+    a.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   $("clear-history").onclick=()=>{
     sessionHistory=[];
     localStorage.removeItem(HISTORY_KEY);
