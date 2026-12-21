@@ -3,6 +3,10 @@
   const $ = id => document.getElementById(id);
   const base = "api/sound-lab/intelligence/";
   let file = null, objectUrl = null, result = null, busy = false, available = false, generation = 0;
+  const HISTORY_KEY = "sister-studio.sis-audio.history";
+  let sessionHistory = JSON.parse(
+    localStorage.getItem(HISTORY_KEY) || "[]"
+  );
   const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,"0")).join("");
   const local = ["localhost","127.0.0.1"].includes(location.hostname) && location.protocol === "http:";
   const say = message => { $("progress").textContent = message; };
@@ -30,6 +34,64 @@
     } catch (_) { available = false; $("runtime-status").textContent = "Motor indisponível"; }
     controls();
   }
+  function drawSpectrum(audioBuffer) {
+    const canvas = $("spectrum");
+    const info = $("spectrum-info");
+    if (!canvas || !audioBuffer) return;
+
+    const ctx = canvas.getContext("2d");
+    const data = audioBuffer.getChannelData(0);
+    const size = 2048;
+    const bins = size / 2;
+    const magnitude = new Float32Array(bins);
+    let maximum = 0;
+    let dominant = 0;
+
+    for (let k = 1; k < bins; k++) {
+      let real = 0;
+      let imag = 0;
+
+      for (let n = 0; n < size; n++) {
+        const index = Math.floor(n * data.length / size);
+        const window = 0.5 - 0.5 *
+          Math.cos(2 * Math.PI * n / (size - 1));
+        const phase = 2 * Math.PI * k * n / size;
+        const sample = data[index] * window;
+        real += sample * Math.cos(phase);
+        imag -= sample * Math.sin(phase);
+      }
+
+      magnitude[k] = Math.sqrt(real * real + imag * imag);
+
+      if (magnitude[k] > maximum) {
+        maximum = magnitude[k];
+        dominant = k;
+      }
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#10213b";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "#6dcad2";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    for (let k = 1; k < bins; k++) {
+      const x = k / bins * canvas.width;
+      const value = magnitude[k] / Math.max(maximum, 1e-9);
+      const y = canvas.height - value * (canvas.height - 10) - 5;
+
+      if (k === 1) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+
+    ctx.stroke();
+
+    const frequency = dominant * audioBuffer.sampleRate / size;
+    info.textContent =
+      "Pico espectral local: " + frequency.toFixed(1) + " Hz";
+  }
+
   function draw(peaks) {
     const c = $("wave"), ctx = c.getContext("2d");
     ctx.clearRect(0,0,c.width,c.height);
@@ -44,6 +106,32 @@
     result=null; $("metrics").replaceChildren(); $("interpretation").textContent="Aguardando análise";
     $("timing").textContent=""; $("uncertainty").textContent="A interpretação do modelo não é uma medição acústica.";
     draw([]); controls();
+  }
+  function renderHistory() {
+    const target = $("conversation-history");
+    target.replaceChildren();
+    if (!sessionHistory.length) {
+      const empty = document.createElement("p");
+      empty.className = "history-empty";
+      empty.textContent = "Nenhuma pergunta enviada ainda.";
+      target.append(empty);
+      return;
+    }
+    for (const entry of sessionHistory) {
+      const card = document.createElement("article");
+      card.className = "history-entry";
+      const question = document.createElement("div");
+      question.className = "history-question";
+      question.textContent = "Pergunta: " + entry.question;
+      const answer = document.createElement("div");
+      answer.className = "history-answer";
+      answer.textContent = entry.answer;
+      const meta = document.createElement("div");
+      meta.className = "history-meta";
+      meta.textContent = "Qwen2-Audio · " + entry.elapsed;
+      card.append(question, answer, meta);
+      target.append(card);
+    }
   }
   $("audio-file").addEventListener("change", async () => {
     const epoch = ++generation;
@@ -68,7 +156,7 @@
             for(let j=Math.floor(i*a.length/240);j<Math.floor((i+1)*a.length/240);j++) peak=Math.max(peak,Math.abs(a[j]));
           } return peak;
         });
-        draw(peaks); file=candidate; objectUrl=URL.createObjectURL(file); $("player").src=objectUrl;
+        draw(peaks); drawSpectrum(audio); file=candidate; objectUrl=URL.createObjectURL(file); $("player").src=objectUrl;
         $("file-info").textContent=file.name+" · "+audio.duration.toFixed(2)+" s";
         say("Pronto para analisar.");
       } finally { await ac.close(); }
@@ -77,6 +165,20 @@
   });
   function show(data) {
     result=data; const v=data.evidence, s=data.semantic;
+    if (s.state === "complete") {
+      sessionHistory.push({
+        question: $("prompt").value.trim(),
+        answer: s.text,
+        elapsed: s.elapsed_s.toFixed(2) + " s",
+        source_sha256: data.source_sha256 || null,
+        created_at: new Date().toISOString()
+      });
+      localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify(sessionHistory)
+      );
+      renderHistory();
+    }
     const values = [["Duração",v.duration_s,"s"],["Frequência dominante",v.dominant_hz,"Hz"],["Centroide",v.centroid_hz,"Hz"],["RMS",v.rms_linear,""],["Pico",v.peak_linear,""],["Taxa de amostragem",v.sample_rate_hz,"Hz"],["Resolução FFT",v.fft_bin_hz,"Hz"]];
     $("metrics").replaceChildren();
     for(const [name,value,unit] of values) {
@@ -110,7 +212,13 @@
   $("semantic").onclick=()=>analyze("semantic");
   $("unload").onclick=async()=>{busy=true;controls();try{await api("unload",{method:"POST"});say("Processo encerrado; consulte a telemetria GPU para confirmar VRAM.");}catch(e){say(e.message);}finally{busy=false;controls();await status();}};
   $("export").onclick=()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="sis-audio-ir.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  $("clear-history").onclick=()=>{
+    sessionHistory=[];
+    localStorage.removeItem(HISTORY_KEY);
+    renderHistory();
+  };
   window.addEventListener("pagehide",()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);});
+  renderHistory();
   status();
 })();
 

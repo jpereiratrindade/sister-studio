@@ -103,6 +103,10 @@
 <input id="audio-file" type="file" accept=".wav,audio/wav">
 <audio id="player" controls preload="metadata"></audio>
 <canvas id="wave" width="900" height="150" aria-label="Forma de onda: picos de amplitude por intervalo" role="img"></canvas>
+<canvas id="spectrum" width="900" height="150"
+ aria-label="Espectro de frequência"
+ role="img"></canvas>
+<small id="spectrum-info">Espectro aguardando áudio.</small>
 <p id="file-info"></p>
 </section>
 <section class="sis-panel" id="audio-analysis">
@@ -113,6 +117,15 @@
 <div class="sis-actions"><button id="dsp" disabled>Medir acústica</button><button id="semantic" disabled>Enviar pergunta ↗</button><button id="unload" disabled>Liberar VRAM</button></div>
 <p>Modelo residente por até 3 minutos de inatividade. Não execute outros trabalhos GPU simultaneamente sem o controle cooperativo habilitado.</p>
 <output id="progress" role="status" aria-live="polite"></output>
+</section>
+<section class="sis-panel" id="audio-history">
+<div class="sis-panel-heading">
+<h2>Histórico da sessão</h2>
+<button id="clear-history" type="button">Limpar histórico</button>
+</div>
+<div id="conversation-history" aria-live="polite">
+<p class="history-empty">Nenhuma pergunta enviada ainda.</p>
+</div>
 </section>
 <div class="sis-results" id="audio-results">
 <section class="sis-panel"><h2>Evidências acústicas</h2><dl id="metrics"><dt>Resultado</dt><dd>Aguardando análise</dd></dl></section>
