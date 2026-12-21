@@ -3,6 +3,7 @@ Description=Sister-Studio - Estúdio Audiovisual Local
 Documentation=https://github.com/jpereiratrindade/sister-studio
 After=network.target network-online.target
 Wants=network-online.target
+Wants=sister-studio-health.timer
 StartLimitIntervalSec=0
 
 [Service]

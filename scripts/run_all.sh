@@ -32,6 +32,7 @@ rollback() {
   "$ROOT_DIR/services/voice/scripts/stop.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/scripts/stop_voice_worker.sh" >/dev/null 2>&1 || true
   "$ROOT_DIR/services/video/scripts/stop.sh" >/dev/null 2>&1 || true
+  "$ROOT_DIR/scripts/learning.sh" stop >/dev/null 2>&1 || true
   exit "$result"
 }
 trap rollback ERR INT TERM
@@ -44,13 +45,16 @@ trap rollback ERR INT TERM
 if [[ "${SKIP_QUALITY:-false}" != "true" && "${1:-}" != "--fast" && "${1:-}" != "--quick" ]]; then
   "$ROOT_DIR/scripts/run_quality.sh"
 fi
-"$ROOT_DIR/scripts/run_voice_worker.sh" >/dev/null 2>&1 || true
+"$ROOT_DIR/scripts/run_voice_worker.sh"
 "$ROOT_DIR/services/voice/scripts/serve.sh"
 "$ROOT_DIR/services/video/scripts/serve.sh"
 "$ROOT_DIR/apps/audio/scripts/serve.sh"
+"$ROOT_DIR/scripts/learning.sh" start
+cmake --build "$ROOT_DIR/apps/audio/build" --target sister_studio_health -j 2
 "$ROOT_DIR/apps/audio/scripts/smoke.sh"
 "$ROOT_DIR/services/video/scripts/smoke.sh"
 curl -kfsS "https://127.0.0.1:${PORT}/" >/dev/null
+"$ROOT_DIR/apps/audio/build/sister_studio_health" "$ROOT_DIR"
 trap - ERR INT TERM
 echo
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
@@ -59,6 +63,9 @@ echo "Sister-Studio pronto para a rede local (sem login e sem gateway):"
 echo "Composição: http://${LAN_IP}:${SISTER_AUDIO_PORT}"
 echo "Voz: https://${LAN_IP}:${PORT}"
 echo "Vídeo: http://${LAN_IP}:${SISTER_VIDEO_PORT}"
+echo "Sound Lab: http://${LAN_IP}:${SISTER_AUDIO_PORT}/sound-lab.html"
+echo "Animação: http://${LAN_IP}:${SISTER_VIDEO_PORT}/animation"
+echo "Learning (local): http://127.0.0.1:18015/"
 echo
 if [[ -x "$ROOT_DIR/scripts/check_updates.sh" ]]; then
   "$ROOT_DIR/scripts/check_updates.sh" --startup || true

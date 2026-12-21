@@ -1,0 +1,7 @@
+[Unit]
+Description=Sister-Studio recovery after repeated readiness failure
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl --user is-active --quiet sister-studio.service
+ExecStart=/usr/bin/systemctl --user --no-block try-restart sister-studio.service

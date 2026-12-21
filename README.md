@@ -107,6 +107,19 @@ O comando `./scripts/run_all.sh` continua disponível para inicializações comp
 
 A inicialização automática usa `--fast`, mantendo os testes de disponibilidade dos módulos, e tenta novamente após falhas. Execute `./sister autostart enable` para atualizar uma unidade já instalada. O PostgreSQL e seus auxiliares de rede permanecem independentes do serviço do Studio.
 
+O ciclo completo inclui Composição/Podcast, Sound Lab e camadas, Voz, Vídeo,
+Animação, Learning (somente loopback) e o worker de inferência. Falha do worker
+impede o anúncio de prontidão. Os modelos neurais continuam carregados sob
+demanda, conforme a política de memória do worker.
+
+O autostart instala também um timer de saúde a cada minuto. O verificador C++20
+consulta as APIs e páginas locais; após duas verificações consecutivas malsucedidas
+(com intervalo de dez segundos), o systemd reinicia o conjunto. `./sister stop`
+desativa o timer junto do serviço, sem recuperação contra uma parada voluntária.
+Com `Linger=yes`, a unidade inicia no boot mesmo sem login gráfico. O monitor
+detecta indisponibilidade; não substitui a suíte de testes nem garante ausência
+de falhas em toda produção.
+
 Acesse diretamente na sua rede local:
 
 - composição: `http://<ip-da-maquina>:18013`;

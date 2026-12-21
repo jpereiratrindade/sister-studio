@@ -36,6 +36,8 @@ cmd_urls() {
   echo -e "  ${CYAN}🎵 Composição & Podcast:${RESET} http://${ip}:18013  ${YELLOW}(ou http://localhost:18013)${RESET}"
   echo -e "  ${CYAN}🎙️  Estúdio de Voz:${RESET}       https://${ip}:18043 ${YELLOW}(ou https://localhost:18043)${RESET}"
   echo -e "  ${CYAN}🎬 Produção de Vídeo:${RESET}     http://${ip}:18014  ${YELLOW}(ou http://localhost:18014)${RESET}"
+  echo -e "  ${CYAN}Sound Lab:${RESET}               http://${ip}:18013/sound-lab.html"
+  echo -e "  ${CYAN}Animação:${RESET}                http://${ip}:18014/animation"
   echo -e "  ${CYAN}Aprendizagem (local):${RESET}   http://127.0.0.1:18015  ${YELLOW}(./sister learning start)${RESET}"
 }
 
@@ -49,23 +51,36 @@ cmd_status() {
 }
 
 cmd_start() {
-  local fast_flag=""
   if [[ "${1:-}" == "--test" || "${1:-}" == "--quality" ]]; then
-    echo -e "${BLUE}Iniciando com validação completa de qualidade...${RESET}"
-  else
-    fast_flag="--fast"
-    echo -e "${BLUE}Iniciando o Sister-Studio em modo rápido...${RESET}"
+    ./scripts/run_quality.sh
   fi
-
-  ./scripts/run_all.sh $fast_flag
+  if systemctl --user cat sister-studio.service >/dev/null 2>&1; then
+    if systemctl --user is-active --quiet sister-studio.service && ! ./scripts/status.sh; then
+      systemctl --user restart sister-studio.service
+    else
+      systemctl --user start sister-studio.service
+    fi
+    ./scripts/status.sh
+  else
+    ./scripts/run_all.sh --fast
+  fi
 }
 
 cmd_stop() {
   echo -e "${YELLOW}Parando serviços do Sister-Studio...${RESET}"
-  ./scripts/stop_all.sh
+  if systemctl --user is-active --quiet sister-studio.service; then
+    systemctl --user stop sister-studio.service
+  else
+    ./scripts/stop_all.sh
+  fi
 }
 
 cmd_restart() {
+  if systemctl --user is-active --quiet sister-studio.service && [[ $# -eq 0 ]]; then
+    systemctl --user restart sister-studio.service
+    ./scripts/status.sh
+    return
+  fi
   cmd_stop
   sleep 1
   cmd_start "${1:-}"

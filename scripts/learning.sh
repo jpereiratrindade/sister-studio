@@ -42,7 +42,7 @@ api_post(){
 }
 start(){
   if systemctl --user is-active --quiet "$unit" && health; then echo "Learning ativo: $url"; return; fi
-  compile; install_unit; systemctl --user start "$unit"
+  compile; install_unit; systemctl --user restart "$unit"
   for _ in {1..30}; do if health; then echo "Learning pronto: $url"; return; fi; sleep .2; done
   echo 'Learning não respondeu. Consulte ./sister learning logs' >&2; return 1
 }

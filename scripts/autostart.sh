@@ -20,12 +20,17 @@ cmd_enable() {
   echo "Configurando inicialização automática do Sister-Studio via systemd user service..."
   mkdir -p "$SYSTEMD_USER_DIR"
 
-  local template
-  template="$(cat "$ROOT_DIR/config/systemd/sister-studio.service.template")"
-  printf '%s\n' "${template//__SISTER_ROOT__/$ROOT_DIR}" > "$SERVICE_DEST"
+  local template unit
+  for unit in sister-studio.service sister-studio-health.service sister-studio-health.timer sister-studio-recover.service; do
+    template="$(cat "$ROOT_DIR/config/systemd/$unit.template")"
+    printf '%s\n' "${template//__SISTER_ROOT__/$ROOT_DIR}" > "$SYSTEMD_USER_DIR/$unit"
+  done
 
   systemctl --user daemon-reload
   systemctl --user enable "$SERVICE_NAME"
+  if systemctl --user is-active --quiet "$SERVICE_NAME"; then
+    systemctl --user start sister-studio-health.timer
+  fi
 
   echo
   echo "=========================================================="
@@ -45,6 +50,7 @@ cmd_enable() {
 
 cmd_disable() {
   echo "Desativando inicialização automática do Sister-Studio..."
+  systemctl --user stop sister-studio-health.timer sister-studio-health.service sister-studio-recover.service 2>/dev/null || true
   if systemctl --user is-enabled "$SERVICE_NAME" >/dev/null 2>&1; then
     systemctl --user disable "$SERVICE_NAME"
   fi
@@ -54,6 +60,8 @@ cmd_disable() {
     echo "Arquivo $SERVICE_DEST removido."
   fi
 
+  rm -f "$SYSTEMD_USER_DIR/sister-studio-health.timer" "$SYSTEMD_USER_DIR/sister-studio-health.service" \
+    "$SYSTEMD_USER_DIR/sister-studio-recover.service"
   systemctl --user daemon-reload
   echo "✅ Inicialização automática desativada."
 }

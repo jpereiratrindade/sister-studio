@@ -32,6 +32,15 @@ falha cedo, testa antes de publicar o estado "pronto" e pode ser executado
 novamente. `stop_all.sh` encerra somente processos pertencentes ao workspace; o
 banco persistente permanece.
 
+O ciclo canônico inclui Learning em loopback, Sound Lab/camadas e Animação nas
+portas existentes. Worker de inferência e verificador `sister_studio_health`
+(C++20) precisam responder antes de anunciar prontidão. O autostart usa timer
+systemd para executar verificações somente leitura a cada minuto e recuperar
+o conjunto após duas falhas consecutivas. Parada explícita da unidade interrompe
+o timer. Verificações não carregam modelos, leem mídia nem alteram produções;
+os modelos mantêm carregamento sob demanda. A recuperação reinicia processos e
+pode interromper trabalhos ativos; não apaga originais nem dados persistentes.
+
 O runtime padrão não inicia gateway, não consulta o SisTer e não autentica
 usuários. Os três módulos usam um identificador técnico local fixo e são
 publicados diretamente na rede local. Essa implantação não pode ser exposta à

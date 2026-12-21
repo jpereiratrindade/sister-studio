@@ -1,0 +1,12 @@
+[Unit]
+Description=Sister-Studio full readiness check
+Requisite=sister-studio.service
+After=sister-studio.service
+OnFailure=sister-studio-recover.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=__SISTER_ROOT__
+ExecStart="__SISTER_ROOT__/apps/audio/build/sister_studio_health" "__SISTER_ROOT__" --retry
+TimeoutStartSec=90
+UMask=0077

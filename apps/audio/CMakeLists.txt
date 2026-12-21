@@ -38,6 +38,9 @@ configure_project_target(sister_video_records)
 add_executable(sister_record_labels src/record_labels.cpp)
 target_link_libraries(sister_record_labels PRIVATE nlohmann_json::nlohmann_json)
 configure_project_target(sister_record_labels)
+add_executable(sister_studio_health src/studio_health.cpp)
+target_link_libraries(sister_studio_health PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
+configure_project_target(sister_studio_health)
 
 add_executable(sister_gpu_observe src/gpu_observe.cpp)
 target_link_libraries(sister_gpu_observe PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
@@ -210,6 +213,9 @@ include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME sister_studio_health_tests
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_studio_health.py
+                $<TARGET_FILE:sister_studio_health>)
         add_test(NAME sister_sound_lab_tests
             COMMAND ${CMAKE_COMMAND} -E env
                 "SISTER_STUDIO_TEST_SERVER=$<TARGET_FILE:sister_audio>"

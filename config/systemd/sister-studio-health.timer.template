@@ -1,0 +1,9 @@
+[Unit]
+Description=Sister-Studio periodic readiness checks
+PartOf=sister-studio.service
+
+[Timer]
+OnActiveSec=60
+OnUnitInactiveSec=60
+AccuracySec=5
+Unit=sister-studio-health.service
