@@ -106,10 +106,11 @@
 <p id="file-info"></p>
 </section>
 <section class="sis-panel" id="audio-analysis">
-<h2>Análise</h2>
-<label for="prompt">Pergunta sobre o áudio</label>
+<h2>Converse com seu áudio</h2>
+<label for="prompt">O que você deseja saber sobre este áudio?</label>
 <textarea id="prompt" maxlength="1000" rows="3">Descreva em português o que você ouve. Separe observações de hipóteses e indique incertezas.</textarea>
-<div class="sis-actions"><button id="dsp" disabled>Medir acústica</button><button id="semantic" disabled>Analisar com Qwen2-Audio</button><button id="unload" disabled>Liberar VRAM</button></div>
+<small>Enter para enviar · Shift+Enter para nova linha</small>
+<div class="sis-actions"><button id="dsp" disabled>Medir acústica</button><button id="semantic" disabled>Enviar pergunta ↗</button><button id="unload" disabled>Liberar VRAM</button></div>
 <p>Modelo residente por até 3 minutos de inatividade. Não execute outros trabalhos GPU simultaneamente sem o controle cooperativo habilitado.</p>
 <output id="progress" role="status" aria-live="polite"></output>
 </section>

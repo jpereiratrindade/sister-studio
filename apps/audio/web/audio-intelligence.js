@@ -113,3 +113,21 @@
   window.addEventListener("pagehide",()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);});
   status();
 })();
+
+
+// SIS AUDIO: keyboard submission
+document.getElementById('prompt').addEventListener(
+    'keydown', (event) => {
+        if (event.key !== 'Enter' ||
+            event.shiftKey ||
+            event.isComposing) return;
+
+        event.preventDefault();
+
+        const button = document.getElementById('semantic');
+        if (!button.disabled &&
+            event.currentTarget.value.trim()) {
+            button.click();
+        }
+    }
+);
